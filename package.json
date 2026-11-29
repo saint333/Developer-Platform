@@ -12,11 +12,26 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
-    "clean": "turbo run clean && rm -rf node_modules"
+    "storybook": "storybook dev -p 6006 --no-open",
+    "build:storybook": "storybook build --quiet",
+    "clean": "turbo run clean && rm -rf node_modules storybook-static"
   },
   "devDependencies": {
+    "@developer-platform/layouts": "workspace:*",
+    "@developer-platform/ui": "workspace:*",
+    "@storybook/addon-docs": "10.6.9",
+    "@storybook/react-vite": "10.6.9",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "5.2.0",
     "prettier": "3.8.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "storybook": "10.6.9",
+    "tailwindcss": "4.3.5",
     "turbo": "2.11.13",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "vite": "7.3.8"
   }
 }

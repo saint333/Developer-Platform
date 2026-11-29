@@ -10,7 +10,9 @@ Todos los comandos se ejecutan desde la raíz del repositorio, salvo que se indi
 | `pnpm run build` | Compila todos los paquetes y apps | Verificado |
 | `pnpm run lint` | ESLint en todos los workspaces | Verificado |
 | `pnpm run typecheck` | `tsc --noEmit` en todos los workspaces | Verificado |
-| `pnpm run test` | Ejecuta `test` de cada workspace | Sin tests todavía: no ejecuta ninguna prueba (ADR 008, FASE 3) |
+| `pnpm run test` | Ejecuta `test` de cada workspace | Verificado: 17 tests de `packages/ui` (Vitest + RTL) |
+| `pnpm run storybook` | Storybook en `http://localhost:6006` | Definido; no ejecutado en esta sesión |
+| `pnpm run build:storybook` | Build estático en `storybook-static/` | Verificado |
 | `pnpm run dev` | Arranca `dev` de las apps (persistente) | Pendiente de verificación manual |
 | `pnpm run clean` | Limpia artefactos y `node_modules` | Definido; no ejecutado |
 
@@ -22,6 +24,16 @@ Todos los comandos se ejecutan desde la raíz del repositorio, salvo que se indi
 | `pnpm --filter @developer-platform/api run db:generate` | Genera el cliente Prisma | Verificado |
 | `pnpm --filter @developer-platform/api run db:check` | Comprueba la conexión real con PostgreSQL | Verificado |
 | `pnpm --filter @developer-platform/api run db:migrate` | Crea y aplica migraciones de desarrollo | Definido; sin migraciones todavía |
+
+## Design System
+
+| Comando | Qué hace | Estado |
+|---|---|---|
+| `pnpm --filter @developer-platform/ui run test` | Tests de primitivas y compuestos | Verificado |
+| `pnpm --filter @developer-platform/ui run typecheck` | Typecheck del paquete UI (incluye historias) | Verificado |
+
+Storybook usa un único `.storybook/` en la raíz y lee las historias de `packages/ui` y `packages/layouts`.
+Las historias importan `@developer-platform/ui/styles.css`, que carga Tailwind y los tokens.
 
 ## Por aplicación
 

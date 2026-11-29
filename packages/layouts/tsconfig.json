@@ -1,0 +1,5 @@
+{
+  "extends": "@developer-platform/config-typescript/react-library.json",
+  "include": ["src/**/*.ts", "src/**/*.tsx"],
+  "exclude": ["node_modules"]
+}

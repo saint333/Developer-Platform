@@ -2,7 +2,7 @@
 
 Instrucciones permanentes para cualquier agente de IA que trabaje en este repositorio. Son obligatorias en todas las sesiones. Fuente de referencia: `plan_maestro.md`. Documentación detallada: `README.md` y `DEVELOPER-PLATFORM-ARCHITECTURE.md`.
 
-**Estado actual:** FASE 0 (diseño). El repositorio contiene solo documentación. No existe `package.json`, código ni comandos ejecutables todavía.
+**Estado actual:** FASE 2 (Design System) completada. Monorepo con `apps/api`, `apps/web` y los paquetes `design-system`, `config-tailwind`, `ui` y `layouts`, más Storybook en la raíz. Lint, typecheck, tests, build y `build:storybook` verificados.
 
 Convención de este archivo: **[DEFINITIVO]** = decisión tomada, no se cambia sin ADR nuevo. **[PENDIENTE]** = aún no decidido o no implementado; no asumirlo como existente.
 
@@ -220,4 +220,4 @@ Roadmap: FASE 0 Diseño → FASE 1 Fundación técnica → FASE 2 Design System 
 | Estrategia CSRF concreta | Pendiente, FASE 3 |
 | Proveedor S3 y almacenamiento local | Pendiente, FASE 3 |
 | Estrategia de multi-tenant (RLS u otra) | Pendiente, solo si se requiere SaaS (ADR 006) |
-| Convención de ramas y commits | Pendiente, FASE 2 (antes del primer commit de FASE 2) |
+| Convención de ramas y commits | Resuelto en FASE 1 · sección 13 (Conventional Commits) |

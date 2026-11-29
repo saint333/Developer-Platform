@@ -1,0 +1,6 @@
+@import "@developer-platform/config-tailwind";
+
+/* Fondo transparente en el canvas para que cada historia decida su superficie. */
+body {
+  background-color: var(--color-background);
+}

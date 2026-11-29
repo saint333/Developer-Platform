@@ -11,13 +11,20 @@
     "clean": "rm -rf .next"
   },
   "dependencies": {
+    "@developer-platform/layouts": "workspace:*",
+    "@developer-platform/ui": "workspace:*",
+    "@tanstack/react-table": "8.21.3",
+    "lucide-react": "1.84.0",
     "next": "16.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@developer-platform/config-eslint": "workspace:*",
+    "@developer-platform/config-tailwind": "workspace:*",
     "@developer-platform/config-typescript": "workspace:*",
+    "@tailwindcss/postcss": "4.3.5",
+    "tailwindcss": "4.3.5",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@types/node": "24.10.1",

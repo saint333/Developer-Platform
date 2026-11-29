@@ -2,7 +2,7 @@
 
 Plataforma propia para construir aplicaciones empresariales reutilizables (inventario, compras y ventas, administración, dashboards) a partir de una base técnica común y módulos de negocio independientes.
 
-> **Estado: FASE 1 (fundación técnica) completada.** Monorepo con `apps/api` (NestJS + Prisma + PostgreSQL), `apps/web` (Next.js) y configuraciones compartidas. El Design System pertenece a la FASE 2 y no está implementado.
+> **Estado: FASE 2 (Design System) completada.** Monorepo con `apps/api` (NestJS + Prisma + PostgreSQL), `apps/web` (Next.js) y los paquetes compartidos `design-system`, `config-tailwind`, `ui` y `layouts`. Storybook documenta tokens, primitivas, compuestos y layouts con temas Light/Dark/System.
 
 ## Documentación
 
@@ -14,6 +14,7 @@ Plataforma propia para construir aplicaciones empresariales reutilizables (inven
 | [docs/development/commands.md](docs/development/commands.md) | Comandos reales y su estado de verificación |
 | [docs/decisions/](docs/decisions/) | ADR (decisiones técnicas) |
 | [plan_maestro.md](plan_maestro.md) | Visión y especificación original del proyecto |
+| [docs/decisions/009-design-system.md](docs/decisions/009-design-system.md) | Arquitectura del Design System y de Storybook |
 
 ## Stack
 
@@ -29,6 +30,19 @@ Next.js, React, TypeScript (strict), Tailwind CSS, shadcn/ui, NestJS, PostgreSQL
 
 Node.js 24, pnpm 11.24.0, Docker y Git. Ver [setup.md](docs/development/setup.md).
 
+## Design System
+
+- Tokens semánticos y temas en `packages/design-system/src/tokens.css`.
+- Primitivas, compuestos, gráficos y tema en `packages/ui`.
+- Layouts de aplicación en `packages/layouts`.
+- Storybook único en `.storybook/`, con historias junto a cada componente.
+
+```bash
+pnpm run storybook        # Storybook en http://localhost:6006
+pnpm run build:storybook  # Build estático en storybook-static/
+```
+
 ## Próximo paso
 
-FASE 2: Design System (tokens, temas, componentes, layouts, formularios, tablas y Storybook).
+FASE 3: Backend Core (auth, usuarios, roles, permisos, auditoría, notificaciones, archivos,
+Swagger y health).

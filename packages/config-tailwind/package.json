@@ -1,0 +1,18 @@
+{
+  "name": "@developer-platform/config-tailwind",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.css"
+  },
+  "files": [
+    "index.css"
+  ],
+  "dependencies": {
+    "@developer-platform/design-system": "workspace:*"
+  },
+  "devDependencies": {
+    "tailwindcss": "4.3.5"
+  }
+}

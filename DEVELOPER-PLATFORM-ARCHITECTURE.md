@@ -62,7 +62,7 @@ La estructura objetivo es la de `plan_maestro.md` §4, sin cambios por ahora. Se
 | `packages/design-system` | Tokens y temas | FASE 2 |
 | `packages/ui` | Primitives y componentes compuestos | FASE 2 |
 | `packages/layouts` | Layouts de aplicación | FASE 2 |
-| `packages/validation` | Esquemas Zod compartidos | FASE 2 |
+| `packages/validation` | Esquemas Zod compartidos | FASE 3 (junto a los formularios con React Hook Form) |
 | `packages/contracts` | Tipos y contratos API | FASE 3 |
 | `packages/api-client` | Cliente generado desde OpenAPI | FASE 5 |
 | `packages/shared` | Utilidades realmente compartidas | Cuando exista un uso real |
@@ -109,7 +109,7 @@ Cada módulo expone solo su `index.ts`. El acceso a tablas de otro módulo está
 |---|---|---|
 | 0 | Diseño, ADR, roadmap | Completada |
 | 1 | Fundación técnica: monorepo, Next.js, NestJS, PostgreSQL, Prisma, Docker Compose, ESLint, Prettier, CI | **Completada** (ver [setup.md](docs/development/setup.md)) |
-| 2 | Design System: tokens, temas, primitives, compuestos, layouts, DataTable, gráficos, Storybook | Pendiente |
+| 2 | Design System: tokens, temas, primitives, compuestos, layouts, DataTable, gráficos, Storybook | **Completada** (ADR 009) |
 | 3 | Backend Core: auth, usuarios, roles, permisos, auditoría, notificaciones, archivos, Swagger, health | Pendiente |
 | 4 | Módulos de negocio: productos, categorías, variantes, clientes, proveedores, almacenes, inventario, compras, ventas, reportes | Pendiente |
 | 5 | Calidad y publicación: E2E, OpenAPI, cliente API, Changesets, publicación privada, CI/CD | Pendiente |
@@ -123,6 +123,14 @@ Cada módulo expone solo su `index.ts`. El acceso a tablas de otro módulo está
 - Instalación documentada en `docs/development/setup.md`.
 - Frontend y backend arrancan en modo `dev`: **no verificado en esta sesión**.
 - CI definida en `.github/workflows/ci.yml`: **no ejecutada en GitHub**.
+
+### Criterios de aceptación de FASE 2
+
+- Tokens semánticos y temas Light/Dark/System en `packages/design-system`, mapeados a utilidades Tailwind por `packages/config-tailwind` (verificado en build de `apps/web` y Storybook).
+- Primitivas, compuestos y layouts documentados con Storybook (`pnpm run build:storybook` verificado).
+- Tests de `packages/ui` en Vitest + React Testing Library: 17 pruebas en verde.
+- `pnpm run lint`, `pnpm run typecheck`, `pnpm run test` y `pnpm run build` pasan desde la raíz.
+- `apps/web` consume los estilos y el `ThemeProvider` del paquete `ui`.
 
 ## 8. Diagramas adicionales
 
@@ -139,6 +147,8 @@ Los diagramas de módulos de negocio (inventario, compras, ventas) se crearán e
 | [005](docs/decisions/005-versioning.md) | Changesets y SemVer | Aceptado |
 | [006](docs/decisions/006-multitenancy.md) | Multiempresa diferida | Aceptado |
 | [007](docs/decisions/007-authentication.md) | Autenticación con cookies y refresh rotativo | Aceptado |
+| [008](docs/decisions/008-backend-test-runner.md) | Jest en backend, Vitest en frontend | Aceptado |
+| [009](docs/decisions/009-design-system.md) | Design System: tokens, paquetes y Storybook único | Aceptado |
 
 ## 10. Pendientes (no decididos)
 
@@ -150,5 +160,5 @@ Los diagramas de módulos de negocio (inventario, compras, ventas) se crearán e
 | Biblioteca de rate limiting | FASE 3 |
 | Estrategia CSRF concreta | FASE 3 |
 | Proveedor S3 y almacenamiento local | FASE 3 |
-| Convención de ramas y commits | FASE 2 (a decidir antes del primer commit) |
+| Esquemas Zod compartidos (`packages/validation`) | FASE 3 |
 | Versiones exactas de Next.js, React, NestJS, Prisma, TypeScript | Resuelto en FASE 1 (ver `package.json`) |
