@@ -1,0 +1,9 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# Scripts de instalación permitidos: motores de Prisma y binario de esbuild (toolchain de tsx/Prisma).
+allowBuilds:
+  "@prisma/engines": true
+  esbuild: true
+  prisma: true

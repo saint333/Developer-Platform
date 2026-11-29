@@ -1,0 +1,223 @@
+# AGENTS.md
+
+Instrucciones permanentes para cualquier agente de IA que trabaje en este repositorio. Son obligatorias en todas las sesiones. Fuente de referencia: `plan_maestro.md`. Documentación detallada: `README.md` y `DEVELOPER-PLATFORM-ARCHITECTURE.md`.
+
+**Estado actual:** FASE 0 (diseño). El repositorio contiene solo documentación. No existe `package.json`, código ni comandos ejecutables todavía.
+
+Convención de este archivo: **[DEFINITIVO]** = decisión tomada, no se cambia sin ADR nuevo. **[PENDIENTE]** = aún no decidido o no implementado; no asumirlo como existente.
+
+---
+
+## 1. Objetivo y arquitectura general [DEFINITIVO]
+
+- Plataforma propia para construir aplicaciones empresariales reutilizables (inventario, ventas, compras, administración, dashboards).
+- **No es un ERP universal.** Es una plataforma de desarrollo con base técnica compartida y módulos de negocio independientes.
+- Monorepo con pnpm Workspaces y Turborepo.
+- Backend como **monolito modular** (NestJS). Sin microservicios.
+- Frontend Next.js consumiendo REST. Sin lógica de negocio duplicada en el frontend.
+- Cada proyecto generado es independiente: repositorio, base de datos, variables de entorno, despliegue y ciclo de desarrollo propios. Ningún proyecto depende en runtime de la plataforma.
+- Prioridades: simplicidad, reutilización real, independencia, mantenibilidad, seguridad, calidad.
+
+## 2. Stack tecnológico obligatorio [DEFINITIVO]
+
+- **Frontend:** Next.js, React, TypeScript, Tailwind CSS, shadcn/ui, Radix UI, Lucide Icons, React Hook Form, Zod, TanStack Table, TanStack Query, Recharts, Zustand, date-fns, Storybook, Vitest, React Testing Library, Playwright.
+- **Backend:** NestJS, TypeScript, PostgreSQL, Prisma ORM, REST, Swagger/OpenAPI, Passport, JWT, Argon2id, Pino.
+- **Infraestructura:** pnpm Workspaces, Turborepo, Docker, Docker Compose, Git, GitHub Actions, Changesets, Semantic Versioning.
+- **Reglas:**
+  - Versiones estables y compatibles entre sí. Verificar versión y compatibilidad antes de instalar (Next.js, React, NestJS, TypeScript, Prisma).
+  - Una sola librería por responsabilidad. No añadir alternativas duplicadas.
+  - TypeScript en modo `strict`.
+  - No usar `any` sin justificación escrita en el código.
+  - No añadir Redis, BullMQ, Kubernetes ni microservicios sin una necesidad concreta documentada.
+  - Toda tecnología nueva se justifica en un ADR.
+
+## 3. Estructura del monorepo [DEFINITIVO salvo indicación]
+
+```text
+apps/web        Next.js (App Router)
+apps/api        NestJS + prisma/
+apps/docs       Documentación (pendiente de decisión de herramienta)
+packages/       ui, design-system, layouts, api-client, contracts, shared,
+                validation, config-eslint, config-typescript, config-tailwind
+tooling/        cli, generators, templates (FASE 6)
+docs/           architecture, development, modules, standards, decisions
+scripts/
+.github/workflows/
+```
+
+- Crear un directorio o paquete solo cuando la fase activa lo requiera.
+- No crear paquetes "para organizar archivos".
+
+## 4. Reglas de dependencias entre paquetes [DEFINITIVO]
+
+- Las apps dependen de paquetes; los paquetes **nunca** dependen de una app.
+- `packages/ui` no depende de la aplicación ni de módulos de negocio.
+- `packages/shared` no contiene conocimiento de funcionalidades específicas.
+- `packages/contracts` y `packages/api-client` no importan entidades ni tipos de Prisma.
+- Dentro del monorepo, dependencias internas con `workspace:*`.
+- Sin dependencias circulares entre paquetes ni entre módulos.
+- Los módulos de backend no importan tablas ni repositorios internos de otros módulos; se comunican por servicios públicos (`index.ts`) o eventos.
+- Un módulo de negocio se extrae a paquete solo si cumple: responsabilidad clara, contratos estables, reutilizable en varios proyectos, con tests y sin dependencias circulares.
+
+## 5. Convenciones de frontend (Next.js + React) [DEFINITIVO]
+
+- Next.js con App Router. Rutas en `apps/web/src/app/` con grupos `(auth)`, `(dashboard)` y `settings/`.
+- Código de feature en `apps/web/src/features/<feature>/`. Componentes compartidos de la app en `src/components/`.
+- Datos remotos solo con TanStack Query. Zustand solo para estado global de interfaz realmente necesario.
+- Formularios: React Hook Form + Zod. Esquemas Zod reutilizables en `packages/validation`.
+- Tablas: TanStack Table. Gráficos: Recharts.
+- Los componentes visuales no contienen lógica de negocio ni llamadas directas a `fetch`.
+- No compartir entidades Prisma con React: usar tipos generados desde OpenAPI en `packages/api-client`.
+- Tokens de diseño: nunca colores literales en componentes; usar tokens semánticos (ver sección 7).
+- Componentes funcionales con tipos explícitos en props. Un componente por archivo cuando sea significativo.
+
+## 6. Convenciones de backend (NestJS) [DEFINITIVO]
+
+- Controllers delgados: validan entrada, llaman a un caso de uso, devuelven un DTO de respuesta.
+- Sin consultas a base de datos ni Prisma en controllers.
+- DTOs de entrada y respuesta explícitos. Nunca devolver entidades Prisma directamente.
+- Errores con una estructura de respuesta única. Manejo centralizado mediante filtros de excepción.
+- Logs con Pino. Nunca registrar contraseñas, tokens, cookies ni secretos.
+- Endpoints documentados con Swagger/OpenAPI.
+- Paginación y filtros estándar en listados.
+- Configuración validada al arrancar (ver sección 10).
+
+## 7. Design System y componentes reutilizables [DEFINITIVO]
+
+Cuatro niveles:
+
+1. **Design tokens** (`packages/design-system`): variables CSS semánticas (background, foreground, primary, secondary, muted, accent, destructive, success, warning, info, border, input, ring, radius, sombras, tipografía, espaciado, breakpoints, transiciones).
+2. **UI primitives** (`packages/ui`): base shadcn/ui + Radix UI, con API propia consistente.
+3. **Componentes compuestos** (`packages/ui`): FormField, DataTable, Pagination, SearchBar, FilterPanel, PageHeader, StatCard, ChartCard, ConfirmDialog, EmptyState, ErrorState, LoadingState, FileUploader, DateRangePicker, BreadcrumbNavigation, CommandMenu, NotificationCenter.
+4. **Layouts** (`packages/layouts`): DashboardLayout, AdminLayout, AuthLayout, SettingsLayout.
+
+- Temas: Light, Dark y System, mediante tokens y variables CSS. Un proyecto cambia la paleta sin tocar componentes.
+- Cada componente importante tiene historia en Storybook con variantes, estados y versiones Light y Dark.
+- Sin elementos específicos de un sector (tienda, fábrica, almacén) en el layout base.
+- Ninguna tabla gigante con cientos de props: API modular por composición.
+
+## 8. Arquitectura modular del backend [DEFINITIVO]
+
+Módulos núcleo previstos: `auth`, `users`, `roles`, `permissions`, `organizations`, `audit`, `notifications`, `files`, `health`.
+
+Estructura de un módulo complejo:
+
+```text
+modules/<nombre>/
+├── domain/          entities, value-objects, enums, events, interfaces
+├── application/     commands, queries, use-cases, dto
+├── infrastructure/  persistence/{repositories,prisma}, services
+├── presentation/    controllers, serializers
+├── <nombre>.module.ts
+└── index.ts         API pública del módulo
+```
+
+- Las reglas de negocio no dependen de Prisma.
+- Los casos de uso orquestan las operaciones.
+- Repositorios solo donde aporten valor. **No crear capas para CRUD simple.**
+- Para módulos sencillos, omitir subcarpetas que no se usen.
+- Documentar cada dependencia entre módulos en `docs/architecture/modular-system.md` (pendiente de crear).
+
+## 9. Prisma y PostgreSQL [DEFINITIVO]
+
+- PostgreSQL + Prisma ORM. Schema en `apps/api/prisma/schema.prisma`, migraciones en `apps/api/prisma/migrations/`, seeds de desarrollo en `apps/api/prisma/seed.ts`.
+- **Cada aplicación generada tiene su propia base de datos.** No usar una base compartida entre clientes.
+- Migraciones versionadas. No editar migraciones ya aplicadas; crear una nueva.
+- Índices, restricciones y claves foráneas explícitas.
+- Operaciones críticas (inventario, ventas, transferencias) en transacciones.
+- Inventario: no usar una columna de stock como único dato. Usar movimientos y control de concurrencia.
+- Idempotencia en operaciones que puedan reintentarse.
+- Multiempresa: la primera versión funciona para una sola empresa. Las organizaciones se diseñan para existir, pero el aislamiento multi-tenant solo se implementa mediante un ADR específico (ver sección 17).
+- Nunca confiar en filtros de organización enviados desde el frontend.
+
+## 10. Seguridad y autenticación [DEFINITIVO]
+
+- Contraseñas con **Argon2id**.
+- Access tokens de corta duración y refresh tokens **rotativos** y revocables.
+- Apps web: tokens en cookies `HttpOnly`, `Secure` en producción, `SameSite` apropiado. **Prohibido guardar tokens en `localStorage`.**
+- Protección CSRF y validación de origen en endpoints que usan cookies.
+- Rate limiting y limitación de intentos de login.
+- CORS configurado explícitamente, sin comodines en producción.
+- Validación de entrada en cada endpoint.
+- Autorización siempre en backend (Guards, decorators o servicios de permisos). El frontend solo oculta opciones.
+- Logs sin credenciales ni tokens. Errores sin detalles internos al cliente.
+- Validación de archivos por formato y tamaño.
+- **Secretos:** nunca en Git. Solo en `.env` locales (ignorados) y `.env.example` sin valores reales.
+- No desactivar controles de seguridad para facilitar desarrollo.
+- No inventar credenciales de producción.
+- Detalles de implementación pendientes (ver sección 17): librería de rate limiting, estrategia CSRF concreta.
+
+## 11. Roles y permisos [DEFINITIVO]
+
+- RBAC granular con permisos con formato `recurso.acción`, por ejemplo `users.read`, `users.create`, `inventory.create_movement`, `sales.cancel`.
+- Los roles son **configurables en datos**, no constantes codificadas. Roles de ejemplo: SUPER_ADMIN, ADMIN, MANAGER, WAREHOUSE_OPERATOR, SELLER, VIEWER.
+- Cada endpoint protegido declara el permiso que requiere.
+- Ocultar opciones en la UI no sustituye la comprobación en backend.
+
+## 12. Testing y quality gates [DEFINITIVO salvo indicación]
+
+- **Unit:** servicios, casos de uso, validaciones, reglas de negocio, componentes críticos.
+- **Integration:** repositorios, Prisma/PostgreSQL, autenticación, permisos, transacciones, comunicación entre módulos.
+- **E2E:** Playwright. Mínimo: login, logout, recuperación de contraseña, navegación protegida, gestión de usuarios, control de permisos.
+- Frontend: Vitest + React Testing Library.
+- Backend: **[DEFINITIVO]** Jest (ADR 008). Frontend: Vitest + React Testing Library (ADR 008). Los tests se implementan en FASE 3.
+- Quality gates antes de declarar una fase terminada: lint, typecheck, tests, build, validación de dependencias, migraciones (si aplica) y pruebas de integración afectadas.
+- No declarar una funcionalidad terminada sin haberla ejecutado.
+- No ocultar errores de TypeScript, tests ni compilación.
+
+**Comandos:** **[DEFINITIVO]** los scripts de la raíz (`build`, `dev`, `lint`, `typecheck`, `test`, `clean`) delegan en Turborepo. La lista exacta está en `docs/development/commands.md`. No inventar comandos fuera de los `package.json`.
+
+## 13. Git y versionado [DEFINITIVO salvo indicación]
+
+- Git es el control de versiones. Ramas cortas desde `main`. Commits pequeños y con mensaje descriptivo.
+- Versionado: Semantic Versioning (MAJOR.MINOR.PATCH). Mientras se desarrolle, versiones `0.x`.
+- Changesets para changelogs y versiones de paquetes compartidos.
+- Publicación de paquetes estables en registry privado compatible con npm.
+- **Commits [DEFINITIVO]:** Conventional Commits, `tipo(ámbito): descripción en imperativo`. Tipos: `feat`, `fix`, `refactor`, `test`, `docs`, `build`, `ci`, `chore`. Ámbitos: `api`, `web`, `config`, `docs`, `infra`, `root`. Ejemplo: `feat(api): validar variables de entorno al arrancar`.
+- **Ramas [DEFINITIVO]:** `main` es la rama protegida. Ramas cortas con prefijo del tipo: `feat/...`, `fix/...`, `docs/...`.
+- **[PENDIENTE]** Registry concreto (GitHub Packages u otro).
+- Los proyectos generados consumen versiones explícitas. Ninguna actualización automática.
+- No publicar paquetes innecesarios.
+
+## 14. Documentación [DEFINITIVO]
+
+- Documentación en `docs/`: `architecture/`, `development/`, `modules/`, `standards/`, `decisions/`.
+- Decisiones importantes en ADR (`docs/decisions/NNN-titulo.md`) con: decisión, alternativas, motivo, consecuencias.
+- Actualizar la documentación en el mismo cambio que modifica la arquitectura.
+- No duplicar contenido: enlazar en lugar de copiar.
+- Nuevos ADR se numeran de forma consecutiva.
+
+## 15. Reglas para trabajar por fases [DEFINITIVO]
+
+Roadmap: FASE 0 Diseño → FASE 1 Fundación técnica → FASE 2 Design System → FASE 3 Backend Core → FASE 4 Módulos de negocio → FASE 5 Calidad y publicación → FASE 6 CLI generador → FASE 7 Aplicaciones de validación.
+
+- Trabajar solo en la fase activa indicada en `DEVELOPER-PLATFORM-ARCHITECTURE.md`.
+- No implementar funcionalidades de fases futuras.
+- Una fase no se declara terminada si quedan errores importantes, o si sus criterios de aceptación no se han verificado.
+- Entregar cada incremento con: qué se hizo, archivos afectados, verificaciones ejecutadas, resultados y pendientes.
+- No usar `TODO` como sustituto de funcionalidades del alcance actual.
+- Preguntar al usuario solo ante decisiones bloqueantes sin criterio técnico razonable. En otro caso, decidir, documentar en ADR y continuar.
+
+## 16. Procedimiento obligatorio antes de modificar código
+
+1. Leer `AGENTS.md` y el documento de arquitectura.
+2. Identificar la fase activa y confirmar que el cambio pertenece a ella.
+3. Inspeccionar los archivos afectados antes de modificarlos. No sobrescribir archivos sin leerlos.
+4. Buscar referencias existentes (`code_search`) antes de crear funciones, componentes o módulos nuevos.
+5. Verificar la compatibilidad de cualquier dependencia nueva (sección 2).
+6. Implementar el cambio mínimo que cumpla la solicitud.
+7. Ejecutar las verificaciones disponibles (sección 12) y corregir fallos. Nunca omitir ni debilitar pruebas.
+8. Actualizar la documentación afectada.
+9. Informar de forma concisa: resultado, verificaciones reales, limitaciones y pendientes.
+
+## 17. Decisiones pendientes
+
+| Tema | Estado |
+|---|---|
+| Registry privado (GitHub Packages u otro) | Pendiente, FASE 5 |
+| Herramienta de `apps/docs` | Pendiente, FASE posterior a FASE 1 |
+| Biblioteca de rate limiting | Pendiente, FASE 3 |
+| Estrategia CSRF concreta | Pendiente, FASE 3 |
+| Proveedor S3 y almacenamiento local | Pendiente, FASE 3 |
+| Estrategia de multi-tenant (RLS u otra) | Pendiente, solo si se requiere SaaS (ADR 006) |
+| Convención de ramas y commits | Pendiente, FASE 2 (antes del primer commit de FASE 2) |

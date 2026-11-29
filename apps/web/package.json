@@ -1,0 +1,27 @@
+{
+  "name": "@developer-platform/web",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "build": "next build",
+    "dev": "next dev --port 3000",
+    "start": "next start --port 3000",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "clean": "rm -rf .next"
+  },
+  "dependencies": {
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@developer-platform/config-eslint": "workspace:*",
+    "@developer-platform/config-typescript": "workspace:*",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@types/node": "24.10.1",
+    "eslint": "10.16.0",
+    "typescript": "5.9.3"
+  }
+}

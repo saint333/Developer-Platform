@@ -1,0 +1,9 @@
+// Esquema base de la plataforma. Los modelos de dominio se añaden en fases posteriores.
+generator client {
+  provider = "prisma-client"
+  output   = "../src/infrastructure/prisma/generated"
+}
+
+datasource db {
+  provider = "postgresql"
+}

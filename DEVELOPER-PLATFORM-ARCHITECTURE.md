@@ -1,0 +1,154 @@
+# Developer Platform: arquitectura
+
+Documento de referencia de la FASE 0. Las reglas operativas para agentes están en [AGENTS.md](AGENTS.md). Las decisiones con su justificación están en [docs/decisions/](docs/decisions/).
+
+## 1. Principios
+
+1. Reutilización real, no abstracciones prematuras.
+2. Monolito modular en backend.
+3. Independencia de cada proyecto generado.
+4. Frontend sin lógica de negocio duplicada.
+5. Seguridad desde el diseño.
+
+## 2. Diagrama de contexto
+
+```text
+┌──────────────────────────────────────────────────────────────┐
+│                     Developer Platform                       │
+│                                                              │
+│  packages/*  (UI, tokens, layouts, contratos, cliente API)   │
+│  apps/web    apps/api    tooling/cli (FASE 6)                │
+└──────────────┬───────────────────────────────────────────────┘
+               │  copia / generación (no dependencia en runtime)
+               ▼
+┌──────────────────────────────┐   ┌──────────────────────────────┐
+│ Proyecto cliente A           │   │ Proyecto cliente B           │
+│ repo · BD · .env · deploy    │   │ repo · BD · .env · deploy    │
+└──────────────────────────────┘   └──────────────────────────────┘
+```
+
+## 3. Arquitectura de runtime
+
+```text
+Next.js (apps/web)
+   │  api-client (tipos desde OpenAPI)
+   ▼
+NestJS (apps/api)  ── REST + Swagger ──
+   │  Controllers (delgados)
+   ▼
+Application (casos de uso)
+   ▼
+Domain (reglas de negocio, sin Prisma)
+   ▼
+Infrastructure (Prisma, repositorios, servicios)
+   ▼
+PostgreSQL
+```
+
+Autenticación: cookies `HttpOnly` con access token corto y refresh token rotativo (ver [ADR 007](docs/decisions/007-authentication.md)).
+
+## 4. Estructura del monorepo
+
+La estructura objetivo es la de `plan_maestro.md` §4, sin cambios por ahora. Se crean directorios solo cuando la fase lo requiera.
+
+| Directorio | Responsabilidad | Cuándo |
+|---|---|---|
+| `apps/web` | Frontend Next.js | FASE 1 |
+| `apps/api` | Backend NestJS y Prisma | FASE 1 |
+| `apps/docs` | Documentación navegable | Pendiente |
+| `packages/config-typescript` | `tsconfig` base estricto | FASE 1 |
+| `packages/config-eslint` | ESLint compartido | FASE 1 |
+| `packages/config-tailwind` | Preset Tailwind | FASE 2 |
+| `packages/design-system` | Tokens y temas | FASE 2 |
+| `packages/ui` | Primitives y componentes compuestos | FASE 2 |
+| `packages/layouts` | Layouts de aplicación | FASE 2 |
+| `packages/validation` | Esquemas Zod compartidos | FASE 2 |
+| `packages/contracts` | Tipos y contratos API | FASE 3 |
+| `packages/api-client` | Cliente generado desde OpenAPI | FASE 5 |
+| `packages/shared` | Utilidades realmente compartidas | Cuando exista un uso real |
+| `tooling/cli`, `tooling/generators`, `tooling/templates` | Generador de proyectos | FASE 6 |
+
+Nota: `config-eslint`, `config-typescript` y `config-tailwind` se dividen por responsabilidad, tal como indica el plan maestro.
+
+## 5. Reglas de dependencias
+
+```text
+apps/*  ──►  packages/*
+packages/ui  ──►  design-system (tokens)
+packages/layouts  ──►  ui
+packages/api-client  ──►  contracts
+apps/api  ──►  contracts  (nunca al revés)
+```
+
+- Prohibido: `packages/*` → `apps/*`.
+- Prohibido: `packages/*` importando Prisma.
+- Prohibido: dependencias circulares.
+- Dependencias internas con `workspace:*`.
+
+## 6. Monolito modular (backend)
+
+Módulos núcleo: `auth`, `users`, `roles`, `permissions`, `organizations`, `audit`, `notifications`, `files`, `health`.
+
+Dependencias permitidas entre módulos núcleo:
+
+```text
+auth ──► users
+roles ──► permissions
+users ──► roles
+audit ◄── (cualquier módulo, por evento)
+notifications ◄── (cualquier módulo, por evento)
+files ──► (sin dependencias de negocio)
+health ──► (sin dependencias de negocio)
+```
+
+Cada módulo expone solo su `index.ts`. El acceso a tablas de otro módulo está prohibido.
+
+## 7. Alcance por fase
+
+| Fase | Objetivo | Estado |
+|---|---|---|
+| 0 | Diseño, ADR, roadmap | Completada |
+| 1 | Fundación técnica: monorepo, Next.js, NestJS, PostgreSQL, Prisma, Docker Compose, ESLint, Prettier, CI | **Completada** (ver [setup.md](docs/development/setup.md)) |
+| 2 | Design System: tokens, temas, primitives, compuestos, layouts, DataTable, gráficos, Storybook | Pendiente |
+| 3 | Backend Core: auth, usuarios, roles, permisos, auditoría, notificaciones, archivos, Swagger, health | Pendiente |
+| 4 | Módulos de negocio: productos, categorías, variantes, clientes, proveedores, almacenes, inventario, compras, ventas, reportes | Pendiente |
+| 5 | Calidad y publicación: E2E, OpenAPI, cliente API, Changesets, publicación privada, CI/CD | Pendiente |
+| 6 | CLI generador de proyectos | Pendiente |
+| 7 | Dos aplicaciones de validación (tienda de ropa y almacén de fábrica) | Pendiente |
+
+### Criterios de aceptación de FASE 1
+
+- Build, typecheck y lint pasan desde la raíz (verificado).
+- PostgreSQL en Docker y conexión de Prisma verificadas con `db:check` (verificado).
+- Instalación documentada en `docs/development/setup.md`.
+- Frontend y backend arrancan en modo `dev`: **no verificado en esta sesión**.
+- CI definida en `.github/workflows/ci.yml`: **no ejecutada en GitHub**.
+
+## 8. Diagramas adicionales
+
+Los diagramas de módulos de negocio (inventario, compras, ventas) se crearán en la FASE 4, cuando existan los módulos.
+
+## 9. Decisiones
+
+| ADR | Tema | Estado |
+|---|---|---|
+| [001](docs/decisions/001-monorepo.md) | Monorepo con pnpm y Turborepo | Aceptado |
+| [002](docs/decisions/002-modular-monolith.md) | Monolito modular | Aceptado |
+| [003](docs/decisions/003-database.md) | PostgreSQL y Prisma, una BD por aplicación | Aceptado |
+| [004](docs/decisions/004-api-contracts.md) | REST, OpenAPI y cliente generado | Aceptado |
+| [005](docs/decisions/005-versioning.md) | Changesets y SemVer | Aceptado |
+| [006](docs/decisions/006-multitenancy.md) | Multiempresa diferida | Aceptado |
+| [007](docs/decisions/007-authentication.md) | Autenticación con cookies y refresh rotativo | Aceptado |
+
+## 10. Pendientes (no decididos)
+
+| Tema | Cuándo se decide |
+|---|---|
+| Jest o Vitest para el backend | Resuelto: Jest (ADR 008) |
+| Herramienta de `apps/docs` | FASE 1 |
+| Registry privado concreto | FASE 5 |
+| Biblioteca de rate limiting | FASE 3 |
+| Estrategia CSRF concreta | FASE 3 |
+| Proveedor S3 y almacenamiento local | FASE 3 |
+| Convención de ramas y commits | FASE 2 (a decidir antes del primer commit) |
+| Versiones exactas de Next.js, React, NestJS, Prisma, TypeScript | Resuelto en FASE 1 (ver `package.json`) |
