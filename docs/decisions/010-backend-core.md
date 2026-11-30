@@ -44,6 +44,7 @@ Mantener la fase dentro de su alcance, con una sola librería por responsabilida
 ## Consecuencias
 
 - **Tests (Jest en ESM):** los paquetes de NestJS 12 son ESM, así que el script `test` de `apps/api` ejecuta Jest con `node --experimental-vm-modules node_modules/jest/bin/jest.js`. Se verifica con Node 24.13 (Jest declara `>=24.0.0` como motor; no se ha probado una versión inferior). No se usa `NODE_OPTIONS` porque falla en Windows con pnpm.
+- **Cobertura de seguridad:** pruebas de permisos (`PermissionsGuard`), CSRF, validación Zod, subida de archivos, rotación y reuso de refresh tokens (`SessionService`) y límite de intentos de login con 429 (`AuthController`).
 
 - Hay que mantener un `JWT_SECRET` y `API_CORS_ORIGIN` explícitos en `.env`.
 - El throttling en memoria no es compartido entre instancias.

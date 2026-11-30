@@ -2,7 +2,7 @@
 
 Instrucciones permanentes para cualquier agente de IA que trabaje en este repositorio. Son obligatorias en todas las sesiones. Fuente de referencia: `plan_maestro.md`. Documentación detallada: `README.md` y `DEVELOPER-PLATFORM-ARCHITECTURE.md`.
 
-**Estado actual:** FASE 3 (Backend Core) en curso de cierre: autenticación con cookies HttpOnly y refresh rotativo, RBAC, auditoría, archivos, notificaciones, Swagger y health. Monorepo con `apps/api`, `apps/web` y los paquetes `design-system`, `config-tailwind`, `ui` y `layouts`, más Storybook en la raíz. Lint, typecheck, tests (Jest, 15 pruebas) y build verificados.
+**Estado actual:** FASE 3 (Backend Core) completada: autenticación con cookies HttpOnly y refresh rotativo, RBAC, auditoría, archivos, notificaciones, Swagger y health. Monorepo con `apps/api`, `apps/web` y los paquetes `design-system`, `config-tailwind`, `ui` y `layouts`, más Storybook en la raíz. Lint, typecheck, tests (Jest, 6 suites y 20 pruebas) y build verificados.
 
 Convención de este archivo: **[DEFINITIVO]** = decisión tomada, no se cambia sin ADR nuevo. **[PENDIENTE]** = aún no decidido o no implementado; no asumirlo como existente.
 

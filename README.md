@@ -2,7 +2,7 @@
 
 Plataforma propia para construir aplicaciones empresariales reutilizables (inventario, compras y ventas, administración, dashboards) a partir de una base técnica común y módulos de negocio independientes.
 
-> **Estado: FASE 3 (Backend Core) en curso de cierre.** `apps/api` (NestJS + Prisma + PostgreSQL) incluye autenticación con cookies HttpOnly y refresh rotativo, RBAC verificado en backend, auditoría, subida de archivos con validación MIME/tamaño, notificaciones, Swagger en `/docs` y health checks. `apps/web` (Next.js) y los paquetes `design-system`, `config-tailwind`, `ui` y `layouts` se mantienen de la FASE 2.
+> **Estado: FASE 3 (Backend Core) completada.** `apps/api` (NestJS + Prisma + PostgreSQL) incluye autenticación con cookies HttpOnly y refresh rotativo, RBAC verificado en backend, auditoría, subida de archivos con validación MIME/tamaño, notificaciones, Swagger en `/docs` y health checks. `apps/web` (Next.js) y los paquetes `design-system`, `config-tailwind`, `ui` y `layouts` se mantienen de la FASE 2.
 
 ## Documentación
 

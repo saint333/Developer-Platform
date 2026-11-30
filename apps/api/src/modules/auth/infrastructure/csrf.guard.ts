@@ -1,5 +1,5 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from "@nestjs/common";
-import { Request } from "express";
+import type { Request } from "express";
 import { loadEnv } from "../../../config/env";
 
 export const CSRF_COOKIE = "csrf_token";

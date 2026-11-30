@@ -1,5 +1,5 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logger } from "@nestjs/common";
-import { Response } from "express";
+import type { Response } from "express";
 
 /**
  * Forma de error única para toda la API. Nunca expone stack traces ni detalles
