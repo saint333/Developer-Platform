@@ -7,9 +7,9 @@
 @import "@developer-platform/design-system/tokens.css";
 
 /* Tailwind no escanea node_modules: declaramos los paquetes del monorepo. */
-@source "../../ui/src";
-@source "../../layouts/src";
-@source "../../../apps/web";
+@source "../ui/src";
+@source "../layouts/src";
+@source "../../apps/web";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 

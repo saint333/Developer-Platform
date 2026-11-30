@@ -9,14 +9,16 @@
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev",
-    "lint": "turbo run lint",
-    "typecheck": "turbo run typecheck",
+    "lint": "turbo run lint && eslint --no-warn-ignored .storybook eslint.config.mjs postcss.config.mjs",
+    "typecheck": "turbo run typecheck && tsc --noEmit -p tsconfig.json",
     "test": "turbo run test",
     "storybook": "storybook dev -p 6006 --no-open",
     "build:storybook": "storybook build --quiet",
     "clean": "turbo run clean && rm -rf node_modules storybook-static"
   },
   "devDependencies": {
+    "@developer-platform/config-eslint": "workspace:*",
+    "@developer-platform/config-typescript": "workspace:*",
     "@developer-platform/layouts": "workspace:*",
     "@developer-platform/ui": "workspace:*",
     "@storybook/addon-docs": "10.6.9",
@@ -25,6 +27,7 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "5.2.0",
+    "eslint": "10.16.0",
     "prettier": "3.8.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",

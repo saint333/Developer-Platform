@@ -1,0 +1,6 @@
+{
+  "extends": "@developer-platform/config-typescript/react-library.json",
+  "compilerOptions": {},
+  "include": [".storybook/**/*.ts", ".storybook/**/*.tsx"],
+  "exclude": ["node_modules", "storybook-static"]
+}

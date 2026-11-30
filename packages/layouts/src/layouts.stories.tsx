@@ -78,7 +78,9 @@ export const Dashboard: Story = {
           <CardContent className="flex flex-col gap-3 text-sm text-muted-foreground">
             <p>Ada creó el proyecto «Design System».</p>
             <p>Grace invitó a 2 personas al equipo.</p>
-            <Badge variant="success">Todo en orden</Badge>
+            <Badge variant="success" className="self-start">
+              Todo en orden
+            </Badge>
           </CardContent>
         </Card>
       </div>
