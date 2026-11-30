@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Activity, CreditCard, Users } from "lucide-react";
 
-import { BarChart, LineChart, type ChartPoint } from "./charts";
+import { AreaChart, BarChart, DonutChart, LineChart, PieChart, type ChartPoint } from "./charts";
 import { ChartCard } from "./chart-card";
 import { StatCard } from "./stat-card";
 
@@ -44,6 +44,44 @@ export const Line: Story = {
           { key: "registros", label: "Registros" },
         ]}
       />
+    </ChartCard>
+  ),
+};
+
+export const Area: Story = {
+  render: () => (
+    <ChartCard title="Visitas" description="Tendencia mensual">
+      <AreaChart data={traffic} xKey="month" series={[{ key: "visitas", label: "Visitas" }]} />
+    </ChartCard>
+  ),
+};
+
+const sources = [
+  { name: "Orgánico", value: 540 },
+  { name: "Directo", value: 320 },
+  { name: "Referidos", value: 190 },
+];
+
+export const Pie: Story = {
+  render: () => (
+    <ChartCard title="Fuentes" description="Reparto de visitas">
+      <PieChart data={sources} />
+    </ChartCard>
+  ),
+};
+
+export const Donut: Story = {
+  render: () => (
+    <ChartCard title="Fuentes" description="Reparto de visitas">
+      <DonutChart data={sources} />
+    </ChartCard>
+  ),
+};
+
+export const EmptyChart: Story = {
+  render: () => (
+    <ChartCard title="Sin datos" description="Estado vacío">
+      <LineChart data={[]} xKey="month" series={[{ key: "visitas", label: "Visitas" }]} emptyMessage="Aún no hay visitas" />
     </ChartCard>
   ),
 };

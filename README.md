@@ -2,7 +2,7 @@
 
 Plataforma propia para construir aplicaciones empresariales reutilizables (inventario, compras y ventas, administración, dashboards) a partir de una base técnica común y módulos de negocio independientes.
 
-> **Estado: FASE 2 (Design System) completada.** Monorepo con `apps/api` (NestJS + Prisma + PostgreSQL), `apps/web` (Next.js) y los paquetes compartidos `design-system`, `config-tailwind`, `ui` y `layouts`. Storybook documenta tokens, primitivas, compuestos y layouts con temas Light/Dark/System.
+> **Estado: FASE 2 (Design System) completada.** Monorepo con `apps/api` (NestJS + Prisma + PostgreSQL), `apps/web` (Next.js) y los paquetes compartidos `design-system`, `config-tailwind`, `ui` y `layouts`. Storybook documenta tokens, primitivas, compuestos (incluidos gráficos Line/Area/Bar/Pie/Donut y DataTable con selección, orden y visibilidad controlados) y layouts con temas Light/Dark/System.
 
 ## Documentación
 

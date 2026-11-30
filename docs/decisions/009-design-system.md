@@ -30,8 +30,14 @@ layouts), temas Light/Dark/System y la prohibición de colores literales en los 
   duplicado.
 - `FormField` es presentacional: clona el control hijo para inyectar `id`, `aria-describedby` y
   `aria-invalid`. No acopla React Hook Form al paquete.
-- `DataTable` solo recibe `columns` y `data`; paginación, búsqueda y filtros se componen fuera.
-- Los gráficos usan Recharts con colores tomados de variables CSS del tema.
+- `DataTable` recibe `columns` y `data`; paginación, búsqueda y filtros se componen fuera.
+  Para casos de servidor admite, todo controlado por el consumidor: selección de filas
+  (`selection`), orden (`sorting`, `onSortingChange`, `manualSorting`) y visibilidad de columnas
+  (`columnVisibility`, `onColumnVisibilityChange`). Las acciones masivas se componen fuera con
+  `selection.selectedIds`.
+- Los gráficos usan Recharts con colores tomados de variables CSS del tema. Incluyen
+  `LineChart`, `AreaChart`, `BarChart`, `PieChart` y `DonutChart`; todos aceptan `showLegend` y
+  `emptyMessage` y muestran un estado vacío accesible (`role="status"`) sin datos.
 
 ### Storybook
 

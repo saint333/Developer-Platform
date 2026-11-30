@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ColumnDef } from "@tanstack/react-table";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { DataTable } from "./data-table";
 
@@ -54,5 +54,61 @@ describe("DataTable", () => {
     render(<DataTable columns={columns} data={data} enableSorting={false} />);
 
     expect(screen.queryByRole("button", { name: "Nombre" })).not.toBeInTheDocument();
+  });
+
+  it("permite seleccionar filas de forma controlada", async () => {
+    const onSelectedIdsChange = vi.fn();
+    render(
+      <DataTable
+        columns={columns}
+        data={data}
+        getRowId={(row) => row.id}
+        selection={{ selectedIds: [], onSelectedIdsChange }}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole("checkbox", { name: /Seleccionar fila 1/ }));
+    expect(onSelectedIdsChange).toHaveBeenLastCalledWith(["1"]);
+  });
+
+  it("selecciona todas las filas desde la cabecera", async () => {
+    const onSelectedIdsChange = vi.fn();
+    render(
+      <DataTable
+        columns={columns}
+        data={data}
+        getRowId={(row) => row.id}
+        selection={{ selectedIds: [], onSelectedIdsChange }}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "Seleccionar todas las filas" }));
+    expect(onSelectedIdsChange).toHaveBeenLastCalledWith(["1", "2"]);
+  });
+
+  it("delega el orden al consumidor en modo servidor", async () => {
+    const onSortingChange = vi.fn();
+    render(
+      <DataTable
+        columns={columns}
+        data={data}
+        sorting={[]}
+        onSortingChange={onSortingChange}
+        manualSorting
+      />,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Nombre" }));
+    expect(onSortingChange).toHaveBeenLastCalledWith([{ id: "name", desc: false }]);
+    // En modo manual la tabla no reordena las filas: conserva el orden recibido.
+    const cells = screen.getAllByRole("cell").map((cell) => cell.textContent);
+    expect(cells.indexOf("Ada")).toBeLessThan(cells.indexOf("Alan"));
+  });
+
+  it("oculta columnas según la visibilidad controlada", () => {
+    render(<DataTable columns={columns} data={data} columnVisibility={{ total: false }} />);
+
+    expect(screen.queryByRole("columnheader", { name: "Total" })).not.toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: /Nombre/ })).toBeInTheDocument();
   });
 });

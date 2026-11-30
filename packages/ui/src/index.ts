@@ -89,11 +89,16 @@ export { LoadingState, type LoadingStateProps } from "./composed/loading-state";
 export { StatCard, type StatCardProps } from "./composed/stat-card";
 export { ChartCard, type ChartCardProps } from "./composed/chart-card";
 export {
+  AreaChart,
   BarChart,
+  DonutChart,
   LineChart,
+  PieChart,
   type ChartPoint,
   type ChartProps,
   type ChartSeries,
+  type DonutChartProps,
+  type PieChartProps,
 } from "./composed/charts";
 export { FilterPanel, type FilterPanelProps } from "./composed/filter-panel";
 export { Pagination, type PaginationProps } from "./composed/pagination";

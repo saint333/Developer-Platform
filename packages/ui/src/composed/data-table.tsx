@@ -6,12 +6,15 @@ import {
   getSortedRowModel,
   useReactTable,
   type ColumnDef,
+  type RowSelectionState,
   type SortingState,
+  type VisibilityState,
 } from "@tanstack/react-table";
 import { ArrowUpDown } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { cn } from "../lib/utils";
+import { Checkbox } from "../primitives/checkbox";
 import { Skeleton } from "../primitives/skeleton";
 import { EmptyState } from "./empty-state";
 
@@ -26,11 +29,38 @@ export type DataTableProps<TData> = {
   isLoading?: boolean;
   className?: string;
   getRowId?: (row: TData) => string;
+  /**
+   * Selección de filas controlada por el consumidor. Si se pasa, aparece una
+   * columna de casillas. Las acciones masivas se componen fuera usando `selectedIds`.
+   */
+  selection?: {
+    selectedIds: string[];
+    onSelectedIdsChange: (ids: string[]) => void;
+    /** Etiqueta accesible de la columna de casillas. */
+    label?: string;
+  };
+  /**
+   * Orden controlado. Con `manualSorting` la tabla no ordena localmente y el
+   * consumidor debe ordenar los datos (modo servidor).
+   */
+  sorting?: SortingState;
+  onSortingChange?: (sorting: SortingState) => void;
+  manualSorting?: boolean;
+  /** Visibilidad de columnas controlada. Usa el `id` (o `accessorKey`) de cada columna. */
+  columnVisibility?: VisibilityState;
+  onColumnVisibilityChange?: (visibility: VisibilityState) => void;
 };
 
+type Updater<T> = T | ((previous: T) => T);
+
+function resolveUpdater<T>(updater: Updater<T>, previous: T): T {
+  return typeof updater === "function" ? (updater as (previous: T) => T)(previous) : updater;
+}
+
 /**
- * Tabla modular: solo recibe columnas y datos. Paginación, búsqueda y filtros
- * se componen fuera para no acumular props.
+ * Tabla modular: recibe columnas y datos. Paginación, búsqueda y filtros se
+ * componen fuera para no acumular props. Soporta selección, orden y visibilidad
+ * controladas para casos de servidor.
  */
 export function DataTable<TData>({
   columns,
@@ -42,18 +72,78 @@ export function DataTable<TData>({
   isLoading = false,
   className,
   getRowId,
+  selection,
+  sorting: controlledSorting,
+  onSortingChange,
+  manualSorting = false,
+  columnVisibility,
+  onColumnVisibilityChange,
 }: DataTableProps<TData>) {
-  const [sorting, setSorting] = useState<SortingState>([]);
+  const [localSorting, setLocalSorting] = useState<SortingState>([]);
+  const sorting = controlledSorting ?? localSorting;
+
+  const rowIdOf = (row: TData, index: number) => (getRowId ? getRowId(row) : String(index));
+
+  const rowSelection: RowSelectionState = {};
+  if (selection) {
+    for (const id of selection.selectedIds) rowSelection[id] = true;
+  }
+
+  const selectionColumn: ColumnDef<TData> | null = selection
+    ? {
+        id: "__select",
+        enableSorting: false,
+        header: ({ table }) => (
+          <Checkbox
+            aria-label="Seleccionar todas las filas"
+            checked={table.getIsAllPageRowsSelected() ? true : table.getIsSomePageRowsSelected() ? "indeterminate" : false}
+            onCheckedChange={(checked) => {
+              selection.onSelectedIdsChange(
+                checked === true ? data.map((row, index) => rowIdOf(row, index)) : [],
+              );
+            }}
+          />
+        ),
+        cell: ({ row }) => (
+          <Checkbox
+            aria-label={`${selection.label ?? "Seleccionar fila"} ${row.id}`}
+            checked={row.getIsSelected()}
+            onCheckedChange={(checked) => {
+              const id = row.id;
+              const next = checked === true
+                ? [...selection.selectedIds.filter((item) => item !== id), id]
+                : selection.selectedIds.filter((item) => item !== id);
+              selection.onSelectedIdsChange(next);
+            }}
+          />
+        ),
+      }
+    : null;
 
   const table = useReactTable({
     data,
-    columns,
-    state: { sorting },
-    onSortingChange: setSorting,
+    columns: selectionColumn ? [selectionColumn, ...columns] : columns,
+    state: {
+      sorting,
+      rowSelection,
+      ...(columnVisibility ? { columnVisibility } : {}),
+    },
+    onSortingChange: (updater) => {
+      const next = resolveUpdater(updater, sorting);
+      if (onSortingChange) onSortingChange(next);
+      else setLocalSorting(next);
+    },
+    onColumnVisibilityChange: onColumnVisibilityChange
+      ? (updater) => {
+          onColumnVisibilityChange(resolveUpdater(updater, columnVisibility ?? {}));
+        }
+      : undefined,
     getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: enableSorting ? getSortedRowModel() : undefined,
+    getSortedRowModel: enableSorting && !manualSorting ? getSortedRowModel() : undefined,
+    manualSorting,
     enableSorting,
-    getRowId: getRowId ? (row) => getRowId(row) : undefined,
+    getRowId: (row, index) => rowIdOf(row, index),
+    enableRowSelection: selection !== undefined,
   });
 
   if (isLoading) {
@@ -111,7 +201,8 @@ export function DataTable<TData>({
           {table.getRowModel().rows.map((row) => (
             <tr
               key={row.id}
-              className="border-b border-border transition-colors last:border-0 hover:bg-muted/40"
+              data-state={row.getIsSelected() ? "selected" : undefined}
+              className="border-b border-border transition-colors last:border-0 hover:bg-muted/40 data-[state=selected]:bg-muted/60"
             >
               {row.getVisibleCells().map((cell) => (
                 <td key={cell.id} className="px-3 py-2.5 align-middle">
