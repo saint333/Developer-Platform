@@ -1,0 +1,68 @@
+import { config } from "dotenv";
+import { PrismaPg } from "@prisma/adapter-pg";
+import * as argon2 from "argon2";
+import { PrismaClient } from "../src/infrastructure/prisma/generated/client";
+import { loadEnv } from "../src/config/env";
+
+config({ path: "../../.env" });
+
+/** Permisos base `recurso.acción` (AGENTS §11). Los roles se configuran en datos. */
+const PERMISSIONS = [
+  { code: "users.read", description: "Listar y ver usuarios" },
+  { code: "users.create", description: "Crear usuarios" },
+  { code: "users.update", description: "Editar usuarios" },
+  { code: "roles.read", description: "Ver roles" },
+  { code: "roles.manage", description: "Crear y asignar roles" },
+  { code: "audit.read", description: "Consultar auditoría" },
+];
+
+async function main(): Promise<void> {
+  const env = loadEnv();
+  const adminEmail = process.env["SEED_ADMIN_EMAIL"] ?? "admin@example.com";
+  const adminPassword = process.env["SEED_ADMIN_PASSWORD"];
+  if (!adminPassword || adminPassword.length < 8) {
+    throw new Error("Define SEED_ADMIN_PASSWORD (mínimo 8 caracteres) para crear el administrador inicial.");
+  }
+  const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: env.DATABASE_URL }) });
+  try {
+    const permissions = await Promise.all(
+      PERMISSIONS.map((p) =>
+        prisma.permission.upsert({ where: { code: p.code }, update: {}, create: p }),
+      ),
+    );
+    const role = await prisma.role.upsert({
+      where: { name: "SUPER_ADMIN" },
+      update: {},
+      create: { name: "SUPER_ADMIN", description: "Acceso completo" },
+    });
+    for (const permission of permissions) {
+      await prisma.rolePermission.upsert({
+        where: { roleId_permissionId: { roleId: role.id, permissionId: permission.id } },
+        update: {},
+        create: { roleId: role.id, permissionId: permission.id },
+      });
+    }
+    const user = await prisma.user.upsert({
+      where: { email: adminEmail },
+      update: {},
+      create: {
+        email: adminEmail,
+        name: "Administrador",
+        passwordHash: await argon2.hash(adminPassword, { type: argon2.argon2id }),
+      },
+    });
+    await prisma.userRole.upsert({
+      where: { userId_roleId: { userId: user.id, roleId: role.id } },
+      update: {},
+      create: { userId: user.id, roleId: role.id },
+    });
+    console.log(`Seed completado: administrador ${adminEmail} con rol SUPER_ADMIN.`);
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
+main().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : error);
+  process.exitCode = 1;
+});

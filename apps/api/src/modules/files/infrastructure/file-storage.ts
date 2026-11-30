@@ -1,0 +1,10 @@
+/**
+ * Puerto de almacenamiento de archivos. La implementación actual guarda en disco local;
+ * S3 queda pendiente detrás de esta misma interfaz (ADR 010).
+ */
+export interface FileStorage {
+  /** Guarda el contenido y devuelve la clave interna con la que se recupera. */
+  save(params: { key: string; content: Buffer }): Promise<void>;
+}
+
+export const FILE_STORAGE = Symbol("FILE_STORAGE");

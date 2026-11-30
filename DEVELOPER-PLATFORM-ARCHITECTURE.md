@@ -110,7 +110,7 @@ Cada módulo expone solo su `index.ts`. El acceso a tablas de otro módulo está
 | 0 | Diseño, ADR, roadmap | Completada |
 | 1 | Fundación técnica: monorepo, Next.js, NestJS, PostgreSQL, Prisma, Docker Compose, ESLint, Prettier, CI | **Completada** (ver [setup.md](docs/development/setup.md)) |
 | 2 | Design System: tokens, temas, primitives, compuestos, layouts, DataTable, gráficos, Storybook | **Completada** (ADR 009) |
-| 3 | Backend Core: auth, usuarios, roles, permisos, auditoría, notificaciones, archivos, Swagger, health | Pendiente |
+| 3 | Backend Core: auth, usuarios, roles, permisos, auditoría, notificaciones, archivos, Swagger, health | **En curso de cierre** (ADR 010) |
 | 4 | Módulos de negocio: productos, categorías, variantes, clientes, proveedores, almacenes, inventario, compras, ventas, reportes | Pendiente |
 | 5 | Calidad y publicación: E2E, OpenAPI, cliente API, Changesets, publicación privada, CI/CD | Pendiente |
 | 6 | CLI generador de proyectos | Pendiente |
@@ -149,6 +149,7 @@ Los diagramas de módulos de negocio (inventario, compras, ventas) se crearán e
 | [007](docs/decisions/007-authentication.md) | Autenticación con cookies y refresh rotativo | Aceptado |
 | [008](docs/decisions/008-backend-test-runner.md) | Jest en backend, Vitest en frontend | Aceptado |
 | [009](docs/decisions/009-design-system.md) | Design System: tokens, paquetes y Storybook único | Aceptado |
+| [010](docs/decisions/010-backend-core.md) | Alcance y decisiones de FASE 3 (Backend Core) | Aceptado |
 
 ## 10. Pendientes (no decididos)
 
@@ -157,8 +158,8 @@ Los diagramas de módulos de negocio (inventario, compras, ventas) se crearán e
 | Jest o Vitest para el backend | Resuelto: Jest (ADR 008) |
 | Herramienta de `apps/docs` | FASE 1 |
 | Registry privado concreto | FASE 5 |
-| Biblioteca de rate limiting | FASE 3 |
-| Estrategia CSRF concreta | FASE 3 |
-| Proveedor S3 y almacenamiento local | FASE 3 |
+| Biblioteca de rate limiting | Resuelto: `@nestjs/throttler` (ADR 010) |
+| Estrategia CSRF concreta | Resuelto: double-submit cookie + Origin (ADR 010) |
+| Proveedor S3 y almacenamiento local | Almacenamiento local resuelto; S3 pendiente (ADR 010) |
 | Esquemas Zod compartidos (`packages/validation`) | FASE 3 |
 | Versiones exactas de Next.js, React, NestJS, Prisma, TypeScript | Resuelto en FASE 1 (ver `package.json`) |

@@ -2,7 +2,7 @@
 
 Instrucciones permanentes para cualquier agente de IA que trabaje en este repositorio. Son obligatorias en todas las sesiones. Fuente de referencia: `plan_maestro.md`. Documentación detallada: `README.md` y `DEVELOPER-PLATFORM-ARCHITECTURE.md`.
 
-**Estado actual:** FASE 2 (Design System) completada. Monorepo con `apps/api`, `apps/web` y los paquetes `design-system`, `config-tailwind`, `ui` y `layouts`, más Storybook en la raíz. Lint, typecheck, tests, build y `build:storybook` verificados.
+**Estado actual:** FASE 3 (Backend Core) en curso de cierre: autenticación con cookies HttpOnly y refresh rotativo, RBAC, auditoría, archivos, notificaciones, Swagger y health. Monorepo con `apps/api`, `apps/web` y los paquetes `design-system`, `config-tailwind`, `ui` y `layouts`, más Storybook en la raíz. Lint, typecheck, tests (Jest, 15 pruebas) y build verificados.
 
 Convención de este archivo: **[DEFINITIVO]** = decisión tomada, no se cambia sin ADR nuevo. **[PENDIENTE]** = aún no decidido o no implementado; no asumirlo como existente.
 
@@ -160,7 +160,7 @@ modules/<nombre>/
 - **Integration:** repositorios, Prisma/PostgreSQL, autenticación, permisos, transacciones, comunicación entre módulos.
 - **E2E:** Playwright. Mínimo: login, logout, recuperación de contraseña, navegación protegida, gestión de usuarios, control de permisos.
 - Frontend: Vitest + React Testing Library.
-- Backend: **[DEFINITIVO]** Jest (ADR 008). Frontend: Vitest + React Testing Library (ADR 008). Los tests se implementan en FASE 3.
+- Backend: **[DEFINITIVO]** Jest (ADR 008). Frontend: Vitest + React Testing Library (ADR 008). Los tests del backend se ejecutan con `pnpm run test` en `apps/api` (FASE 3).
 - Quality gates antes de declarar una fase terminada: lint, typecheck, tests, build, validación de dependencias, migraciones (si aplica) y pruebas de integración afectadas.
 - No declarar una funcionalidad terminada sin haberla ejecutado.
 - No ocultar errores de TypeScript, tests ni compilación.
@@ -216,8 +216,8 @@ Roadmap: FASE 0 Diseño → FASE 1 Fundación técnica → FASE 2 Design System 
 |---|---|
 | Registry privado (GitHub Packages u otro) | Pendiente, FASE 5 |
 | Herramienta de `apps/docs` | Pendiente, FASE posterior a FASE 1 |
-| Biblioteca de rate limiting | Pendiente, FASE 3 |
-| Estrategia CSRF concreta | Pendiente, FASE 3 |
-| Proveedor S3 y almacenamiento local | Pendiente, FASE 3 |
+| Biblioteca de rate limiting | Resuelto: `@nestjs/throttler` (ADR 010) |
+| Estrategia CSRF concreta | Resuelto: double-submit cookie + Origin (ADR 010) |
+| Proveedor S3 y almacenamiento local | Almacenamiento local resuelto; S3 pendiente detrás de `FileStorage` (ADR 010) |
 | Estrategia de multi-tenant (RLS u otra) | Pendiente, solo si se requiere SaaS (ADR 006) |
 | Convención de ramas y commits | Resuelto en FASE 1 · sección 13 (Conventional Commits) |
