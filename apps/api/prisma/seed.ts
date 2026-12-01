@@ -11,9 +11,12 @@ const PERMISSIONS = [
   { code: "users.read", description: "Listar y ver usuarios" },
   { code: "users.create", description: "Crear usuarios" },
   { code: "users.update", description: "Editar usuarios" },
-  { code: "roles.read", description: "Ver roles" },
-  { code: "roles.manage", description: "Crear y asignar roles" },
+  { code: "roles.read", description: "Ver roles y permisos" },
+  { code: "roles.manage", description: "Crear roles y asignar permisos" },
   { code: "audit.read", description: "Consultar auditoría" },
+  { code: "files.upload", description: "Subir archivos" },
+  { code: "files.read", description: "Ver archivos de cualquier usuario" },
+  { code: "files.delete", description: "Eliminar archivos de cualquier usuario" },
 ];
 
 async function main(): Promise<void> {

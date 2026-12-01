@@ -5,6 +5,7 @@ import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import cookieParser from "cookie-parser";
 import { AuthController } from "./auth.controller";
 import { AuthService } from "../application/auth.service";
+import { SessionService } from "../application/session.service";
 import { loadEnv } from "../../../config/env";
 
 const LIMIT = loadEnv().LOGIN_THROTTLE_LIMIT;
@@ -24,6 +25,7 @@ describe("AuthController POST /auth/login (límite de intentos)", () => {
       controllers: [AuthController],
       providers: [
         { provide: AuthService, useValue: auth },
+        { provide: SessionService, useValue: { listActive: jest.fn().mockResolvedValue([]) } },
         { provide: APP_GUARD, useClass: ThrottlerGuard },
       ],
     }).compile();

@@ -59,4 +59,13 @@ describe("SessionService.rotate", () => {
     await expect(service.rotate("expired-token", meta)).rejects.toBeInstanceOf(UnauthorizedException);
     expect(prisma.session.create).not.toHaveBeenCalled();
   });
+
+  it("revoca todas las sesiones del usuario conservando la actual", async () => {
+    const { service, prisma } = build(null);
+    await service.revokeAllForUser("u1", "current");
+    expect(prisma.session.updateMany).toHaveBeenCalledWith({
+      where: { userId: "u1", revokedAt: null, id: { not: "current" } },
+      data: { revokedAt: expect.any(Date) as unknown },
+    });
+  });
 });

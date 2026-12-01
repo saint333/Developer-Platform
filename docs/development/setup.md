@@ -33,11 +33,23 @@
    pnpm --filter @developer-platform/api run db:check
    ```
 
-5. Verificar el monorepo:
+5. Aplicar la migración y el seed inicial (el seed exige `SEED_ADMIN_PASSWORD`, mínimo 8
+   caracteres):
+
+   ```bash
+   pnpm --filter @developer-platform/api run db:migrate
+   SEED_ADMIN_PASSWORD='una-contraseña-local' pnpm --filter @developer-platform/api run db:seed
+   ```
+
+   El seed crea el rol `SUPER_ADMIN`, el catálogo de permisos y el administrador. Es
+   idempotente.
+
+6. Verificar el monorepo:
 
    ```bash
    pnpm run lint
    pnpm run typecheck
+   pnpm run test
    pnpm run build
    ```
 
@@ -47,5 +59,6 @@
   `DATABASE_URL` en `.env` (el ejemplo usa 5433).
 - **Error de configuración de entorno:** la API valida `.env` al arrancar y lista las variables
   inválidas (`apps/api/src/config/env.ts`).
+- **Otros problemas:** ver [troubleshooting.md](troubleshooting.md).
 
 Comandos completos y su estado de verificación: `docs/development/commands.md`.

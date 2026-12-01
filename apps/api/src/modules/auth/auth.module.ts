@@ -2,9 +2,8 @@ import { Module } from "@nestjs/common";
 import { JwtModule } from "@nestjs/jwt";
 import { PassportModule } from "@nestjs/passport";
 import { loadEnv } from "../../config/env";
-import { AuditModule } from "../audit/audit.module";
+import { AuditModule } from "../audit";
 import { AuthService } from "./application/auth.service";
-import { PasswordService } from "./application/password.service";
 import { SessionService } from "./application/session.service";
 import { AuthController } from "./presentation/auth.controller";
 import { JwtStrategy } from "./infrastructure/jwt.strategy";
@@ -19,7 +18,7 @@ import { JwtStrategy } from "./infrastructure/jwt.strategy";
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, PasswordService, SessionService, JwtStrategy],
-  exports: [AuthService, PasswordService, SessionService],
+  providers: [AuthService, SessionService, JwtStrategy],
+  exports: [AuthService, SessionService],
 })
 export class AuthModule {}

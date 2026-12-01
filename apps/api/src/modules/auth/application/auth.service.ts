@@ -1,7 +1,7 @@
 import { Injectable, UnauthorizedException } from "@nestjs/common";
 import { PrismaService } from "../../../infrastructure/prisma/prisma.module";
 import { AuditService } from "../../audit/audit.service";
-import { PasswordService } from "./password.service";
+import { PasswordService } from "../../../common/security/password.service";
 import { SessionService, TokenPair, hashToken } from "./session.service";
 
 @Injectable()
@@ -51,5 +51,48 @@ export class AuthService {
   async logout(refreshToken: string): Promise<void> {
     await this.sessions.revokeByRefreshToken(refreshToken);
     await this.audit.record({ action: "auth.logout", entityType: "session" });
+  }
+
+  /** Revoca una sesión concreta del usuario autenticado. */
+  async revokeSession(userId: string, sessionId: string): Promise<boolean> {
+    const revoked = await this.sessions.revokeSession(userId, sessionId);
+    if (revoked) {
+      await this.audit.record({
+        actorId: userId,
+        action: "auth.session_revoked",
+        entityType: "session",
+        entityId: sessionId,
+      });
+    }
+    return revoked;
+  }
+
+  /** Cambia la contraseña y revoca el resto de sesiones del usuario. */
+  async changePassword(
+    userId: string,
+    currentSessionId: string,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<void> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { passwordHash: true, isActive: true },
+    });
+    if (!user?.isActive) {
+      throw new UnauthorizedException();
+    }
+    const valid = await this.passwords.verify(user.passwordHash, currentPassword);
+    if (!valid) {
+      throw new UnauthorizedException("La contraseña actual no es válida");
+    }
+    const passwordHash = await this.passwords.hash(newPassword);
+    await this.prisma.user.update({ where: { id: userId }, data: { passwordHash } });
+    await this.sessions.revokeAllForUser(userId, currentSessionId);
+    await this.audit.record({
+      actorId: userId,
+      action: "auth.password_changed",
+      entityType: "user",
+      entityId: userId,
+    });
   }
 }

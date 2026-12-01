@@ -13,7 +13,6 @@ async function bootstrap(): Promise<void> {
   app.useLogger(app.get(Logger));
   app.useGlobalFilters(new HttpExceptionFilter());
   app.use(cookieParser());
-  app.useGlobalFilters(new HttpExceptionFilter());
   app.enableCors({ origin: env.API_CORS_ORIGIN, credentials: true });
 
   if (env.NODE_ENV !== "production") {

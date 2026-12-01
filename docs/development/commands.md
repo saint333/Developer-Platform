@@ -10,7 +10,7 @@ Todos los comandos se ejecutan desde la raíz del repositorio, salvo que se indi
 | `pnpm run build` | Compila todos los paquetes y apps | Verificado |
 | `pnpm run lint` | ESLint en todos los workspaces | Verificado |
 | `pnpm run typecheck` | `tsc --noEmit` en todos los workspaces | Verificado |
-| `pnpm run test` | Ejecuta `test` de cada workspace | Verificado: 20 pruebas Jest en `apps/api` (6 suites) (`pnpm --filter api run test`) y 17 de `packages/ui` (Vitest + RTL) |
+| `pnpm run test` | Ejecuta `test` de cada workspace | Verificado: 38 pruebas Jest en `apps/api` (9 suites) y 25 de `packages/ui` (6 archivos, Vitest + RTL) |
 | `pnpm run storybook` | Storybook en `http://localhost:6006` | Definido; no ejecutado en esta sesión |
 | `pnpm run build:storybook` | Build estático en `storybook-static/` | Verificado |
 | `pnpm run dev` | Arranca `dev` de las apps (persistente) | Verificado: web en `:3000`, API en `:4000` (`GET /health` → 200) |
@@ -23,7 +23,8 @@ Todos los comandos se ejecutan desde la raíz del repositorio, salvo que se indi
 | `docker compose up -d postgres` | Levanta PostgreSQL 17 en el puerto `POSTGRES_PORT` | Verificado |
 | `pnpm --filter @developer-platform/api run db:generate` | Genera el cliente Prisma | Verificado |
 | `pnpm --filter @developer-platform/api run db:check` | Comprueba la conexión real con PostgreSQL | Verificado |
-| `pnpm --filter @developer-platform/api run db:migrate` | Crea y aplica migraciones de desarrollo | Definido; sin migraciones todavía |
+| `pnpm --filter @developer-platform/api run db:migrate` | Crea y aplica migraciones de desarrollo | Verificado: migración `20261130004323_init_core` aplicada |
+| `pnpm --filter @developer-platform/api run db:seed` | Crea permisos, rol `SUPER_ADMIN` y administrador | Verificado con `SEED_ADMIN_PASSWORD` definida; idempotente |
 
 ## Design System
 

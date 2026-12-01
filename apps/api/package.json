@@ -13,6 +13,7 @@
     "clean": "rm -rf dist",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
+    "db:seed": "tsx prisma/seed.ts",
     "db:check": "tsx scripts/check-db.ts"
   },
   "dependencies": {

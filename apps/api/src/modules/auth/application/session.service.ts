@@ -85,12 +85,27 @@ export class SessionService {
     return session !== null;
   }
 
-  async listActive(userId: string): Promise<{ id: string; createdAt: Date; expiresAt: Date }[]> {
+  async listActive(
+    userId: string,
+  ): Promise<{ id: string; createdAt: Date; expiresAt: Date; userAgent: string | null; ipAddress: string | null }[]> {
     return this.prisma.session.findMany({
       where: { userId, revokedAt: null, expiresAt: { gt: new Date() } },
-      select: { id: true, createdAt: true, expiresAt: true },
+      select: { id: true, createdAt: true, expiresAt: true, userAgent: true, ipAddress: true },
       orderBy: { createdAt: "desc" },
     });
+  }
+
+  /** Revoca todas las sesiones del usuario, opcionalmente conservando la actual. */
+  async revokeAllForUser(userId: string, exceptSessionId?: string): Promise<number> {
+    const result = await this.prisma.session.updateMany({
+      where: {
+        userId,
+        revokedAt: null,
+        ...(exceptSessionId ? { id: { not: exceptSessionId } } : {}),
+      },
+      data: { revokedAt: new Date() },
+    });
+    return result.count;
   }
 
   private async revokeFamily(familyId: string): Promise<void> {

@@ -7,3 +7,10 @@ export class UserResponseDto {
   @ApiProperty() isActive!: boolean;
   @ApiProperty({ format: "date-time" }) createdAt!: string;
 }
+
+export class PaginatedUsersDto {
+  @ApiProperty({ type: [UserResponseDto] }) items!: UserResponseDto[];
+  @ApiProperty() total!: number;
+  @ApiProperty() page!: number;
+  @ApiProperty() pageSize!: number;
+}

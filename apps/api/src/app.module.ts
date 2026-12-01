@@ -3,13 +3,16 @@ import { APP_GUARD } from "@nestjs/core";
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { LoggerModule } from "nestjs-pino";
 import { loadEnv } from "./config/env";
-import { AuthModule } from "./modules/auth/auth.module";
+import { AuthModule } from "./modules/auth";
 import { HealthModule } from "./modules/health/health.module";
-import { UsersModule } from "./modules/users/users.module";
-import { AuditModule } from "./modules/audit/audit.module";
-import { FilesModule } from "./modules/files/files.module";
-import { NotificationsModule } from "./modules/notifications/notifications.module";
+import { UsersModule } from "./modules/users";
+import { AuditModule } from "./modules/audit";
+import { FilesModule } from "./modules/files";
+import { NotificationsModule } from "./modules/notifications";
+import { RolesModule } from "./modules/roles";
+import { PermissionsModule } from "./modules/permissions";
 import { PrismaModule } from "./infrastructure/prisma/prisma.module";
+import { SecurityModule } from "./common/security/security.module";
 
 @Module({
   imports: [
@@ -27,8 +30,11 @@ import { PrismaModule } from "./infrastructure/prisma/prisma.module";
       { name: "login", ttl: 15 * 60 * 1000, limit: loadEnv().LOGIN_THROTTLE_LIMIT },
     ]),
     PrismaModule,
+    SecurityModule,
     AuthModule,
     UsersModule,
+    RolesModule,
+    PermissionsModule,
     AuditModule,
     FilesModule,
     NotificationsModule,

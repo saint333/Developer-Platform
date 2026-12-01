@@ -1,10 +1,20 @@
-import { BadRequestException, Inject, Injectable, PayloadTooLargeException, UnsupportedMediaTypeException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  PayloadTooLargeException,
+  UnsupportedMediaTypeException,
+} from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { extname } from "node:path";
 import { loadEnv } from "../../config/env";
-import { AuditService } from "../audit/audit.service";
+import type { StoredFile } from "../../infrastructure/prisma/generated/client";
+import { AuditService } from "../audit";
 import { PrismaService } from "../../infrastructure/prisma/prisma.module";
 import { FILE_STORAGE, FileStorage } from "./infrastructure/file-storage";
+import type { ListFilesQuery } from "./dto/file.dto";
 
 /** Tipos MIME permitidos para subidas (lista explícita, nunca "cualquiera"). */
 export const ALLOWED_MIME_TYPES = ["image/png", "image/jpeg", "application/pdf", "text/plain"] as const;
@@ -14,6 +24,12 @@ export interface UploadInput {
   mimeType: string;
   sizeBytes: number;
   content: Buffer;
+}
+
+/** Identidad mínima necesaria para autorizar el acceso a un archivo. */
+export interface FileActor {
+  id: string;
+  permissions: string[];
 }
 
 /** Valida tipo y tamaño antes de tocar el almacenamiento. Lanza 415 o 413 según el caso. */
@@ -37,7 +53,7 @@ export class FilesService {
     @Inject(FILE_STORAGE) private readonly storage: FileStorage,
   ) {}
 
-  async upload(ownerId: string, input: UploadInput) {
+  async upload(ownerId: string, input: UploadInput): Promise<StoredFile> {
     validateUpload(input, loadEnv().FILES_MAX_SIZE_BYTES);
 
     // La clave es un UUID: el nombre original nunca forma parte de la ruta en disco.
@@ -61,5 +77,60 @@ export class FilesService {
       metadata: { mimeType: input.mimeType, sizeBytes: input.sizeBytes },
     });
     return file;
+  }
+
+  async listForUser(actor: FileActor, query: ListFilesQuery): Promise<{ items: StoredFile[]; total: number }> {
+    const where = actor.permissions.includes("files.read") ? {} : { ownerId: actor.id };
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.storedFile.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        skip: (query.page - 1) * query.pageSize,
+        take: query.pageSize,
+      }),
+      this.prisma.storedFile.count({ where }),
+    ]);
+    return { items, total };
+  }
+
+  async getForUser(actor: FileActor, id: string): Promise<StoredFile> {
+    const file = await this.findOrThrow(id);
+    this.assertAccess(actor, file, "files.read");
+    return file;
+  }
+
+  async downloadForUser(actor: FileActor, id: string): Promise<{ file: StoredFile; content: Buffer }> {
+    const file = await this.getForUser(actor, id);
+    const content = await this.storage.read(file.storageKey);
+    return { file, content };
+  }
+
+  async deleteForUser(actor: FileActor, id: string): Promise<void> {
+    const file = await this.findOrThrow(id);
+    this.assertAccess(actor, file, "files.delete");
+    await this.storage.delete(file.storageKey);
+    await this.prisma.storedFile.delete({ where: { id } });
+    await this.audit.record({
+      actorId: actor.id,
+      action: "file.deleted",
+      entityType: "file",
+      entityId: id,
+      metadata: { ownerId: file.ownerId },
+    });
+  }
+
+  private async findOrThrow(id: string): Promise<StoredFile> {
+    const file = await this.prisma.storedFile.findUnique({ where: { id } });
+    if (!file) {
+      throw new NotFoundException("Archivo no encontrado");
+    }
+    return file;
+  }
+
+  /** El propietario siempre puede; el resto necesita el permiso indicado. */
+  private assertAccess(actor: FileActor, file: StoredFile, permission: string): void {
+    if (file.ownerId !== actor.id && !actor.permissions.includes(permission)) {
+      throw new ForbiddenException("No tienes acceso a este archivo");
+    }
   }
 }

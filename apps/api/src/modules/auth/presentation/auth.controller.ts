@@ -1,13 +1,41 @@
-import { Body, Controller, HttpCode, HttpStatus, Post, Req, Res, UnauthorizedException, UseGuards } from "@nestjs/common";
-import { ApiCookieAuth, ApiOkResponse, ApiTags, ApiUnauthorizedResponse } from "@nestjs/swagger";
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  NotFoundException,
+  Param,
+  Post,
+  Req,
+  Res,
+  UnauthorizedException,
+  UseGuards,
+} from "@nestjs/common";
+import {
+  ApiBearerAuth,
+  ApiCookieAuth,
+  ApiNoContentResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiTags,
+  ApiUnauthorizedResponse,
+} from "@nestjs/swagger";
 import { Throttle } from "@nestjs/throttler";
 import type { Request, Response } from "express";
 import { randomBytes } from "node:crypto";
 import { loadEnv } from "../../../config/env";
 import { AuthService } from "../application/auth.service";
+import { SessionService } from "../application/session.service";
 import { CSRF_COOKIE, CsrfGuard } from "../infrastructure/csrf.guard";
+import { JwtAuthGuard } from "../../../common/guards/jwt-auth.guard";
+import { CurrentUser } from "../../../common/decorators/current-user.decorator";
+import type { AuthenticatedUser } from "../infrastructure/jwt.strategy";
 import { TokenResponseDto } from "./dto/token-response.dto";
 import { LoginInput, loginSchema } from "./dto/login.dto";
+import { changePasswordSchema, type ChangePasswordInput } from "./dto/change-password.dto";
+import { SessionResponseDto } from "./dto/session-response.dto";
 import { ZodValidationPipe } from "../../../common/pipes/zod-validation.pipe";
 
 export const REFRESH_COOKIE = "refresh_token";
@@ -15,7 +43,10 @@ export const REFRESH_COOKIE = "refresh_token";
 @ApiTags("auth")
 @Controller("auth")
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly sessions: SessionService,
+  ) {}
 
   @Post("login")
   @HttpCode(HttpStatus.OK)
@@ -56,6 +87,51 @@ export class AuthController {
     }
     res.clearCookie(REFRESH_COOKIE, { path: "/auth" });
     res.clearCookie(CSRF_COOKIE, { path: "/" });
+  }
+
+  @Get("sessions")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOkResponse({ type: [SessionResponseDto] })
+  @ApiUnauthorizedResponse({ description: "Token ausente o no válido" })
+  async listSessions(@CurrentUser() user: AuthenticatedUser): Promise<SessionResponseDto[]> {
+    const rows = await this.sessions.listActive(user.id);
+    return rows.map((row) =>
+      Object.assign(new SessionResponseDto(), {
+        id: row.id,
+        createdAt: row.createdAt.toISOString(),
+        expiresAt: row.expiresAt.toISOString(),
+        userAgent: row.userAgent,
+        ipAddress: row.ipAddress,
+        current: row.id === user.sessionId,
+      }),
+    );
+  }
+
+  @Delete("sessions/:id")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiNoContentResponse({ description: "Sesión revocada" })
+  @ApiNotFoundResponse({ description: "Sesión no encontrada" })
+  async revokeSession(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string): Promise<void> {
+    const revoked = await this.auth.revokeSession(user.id, id);
+    if (!revoked) {
+      throw new NotFoundException("Sesión no encontrada");
+    }
+  }
+
+  @Post("change-password")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiNoContentResponse({ description: "Contraseña actualizada; las demás sesiones se revocaron" })
+  @ApiUnauthorizedResponse({ description: "Contraseña actual no válida" })
+  async changePassword(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(changePasswordSchema)) body: ChangePasswordInput,
+  ): Promise<void> {
+    await this.auth.changePassword(user.id, user.sessionId, body.currentPassword, body.newPassword);
   }
 
   private setCookies(res: Response, refreshToken: string): void {

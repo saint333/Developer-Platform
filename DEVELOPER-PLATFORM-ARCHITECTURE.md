@@ -62,8 +62,8 @@ La estructura objetivo es la de `plan_maestro.md` §4, sin cambios por ahora. Se
 | `packages/design-system` | Tokens y temas | FASE 2 |
 | `packages/ui` | Primitives y componentes compuestos | FASE 2 |
 | `packages/layouts` | Layouts de aplicación | FASE 2 |
-| `packages/validation` | Esquemas Zod compartidos | FASE 3 (junto a los formularios con React Hook Form) |
-| `packages/contracts` | Tipos y contratos API | FASE 3 |
+| `packages/validation` | Esquemas Zod compartidos | Cuando existan esquemas reutilizados por formularios (ADR 011) |
+| `packages/contracts` | Tipos y contratos API | FASE 5 |
 | `packages/api-client` | Cliente generado desde OpenAPI | FASE 5 |
 | `packages/shared` | Utilidades realmente compartidas | Cuando exista un uso real |
 | `tooling/cli`, `tooling/generators`, `tooling/templates` | Generador de proyectos | FASE 6 |
@@ -110,7 +110,7 @@ Cada módulo expone solo su `index.ts`. El acceso a tablas de otro módulo está
 | 0 | Diseño, ADR, roadmap | Completada |
 | 1 | Fundación técnica: monorepo, Next.js, NestJS, PostgreSQL, Prisma, Docker Compose, ESLint, Prettier, CI | **Completada** (ver [setup.md](docs/development/setup.md)) |
 | 2 | Design System: tokens, temas, primitives, compuestos, layouts, DataTable, gráficos, Storybook | **Completada** (ADR 009) |
-| 3 | Backend Core: auth, usuarios, roles, permisos, auditoría, notificaciones, archivos, Swagger, health | **En curso de cierre** (ADR 010) |
+| 3 | Backend Core: auth, usuarios, roles, permisos, auditoría, notificaciones, archivos, Swagger, health | **Completada** (ADR 010 y ADR 011) |
 | 4 | Módulos de negocio: productos, categorías, variantes, clientes, proveedores, almacenes, inventario, compras, ventas, reportes | Pendiente |
 | 5 | Calidad y publicación: E2E, OpenAPI, cliente API, Changesets, publicación privada, CI/CD | Pendiente |
 | 6 | CLI generador de proyectos | Pendiente |
@@ -132,6 +132,18 @@ Cada módulo expone solo su `index.ts`. El acceso a tablas de otro módulo está
 - `pnpm run lint`, `pnpm run typecheck`, `pnpm run test` y `pnpm run build` pasan desde la raíz.
 - `apps/web` consume los estilos y el `ThemeProvider` del paquete `ui`.
 
+### Criterios de aceptación de FASE 3
+
+- Autenticación con cookies `HttpOnly`, access token corto y refresh rotativo revocable.
+- Sesiones listables y revocables por el propio usuario, y cambio de contraseña autenticado.
+- CRUD de usuarios, roles y permisos; autorización comprobada en backend con `PermissionsGuard`.
+- Auditoría de acciones sensibles y notificaciones internas.
+- Archivos con validación MIME/tamaño, metadatos, descarga y borrado con control de acceso.
+- Swagger en `/docs`, health checks, validación de entorno y errores con estructura única.
+- Tests de API: 9 suites y 38 pruebas en Jest; autorización, CSRF, sesiones y archivos cubiertos.
+- `pnpm run lint`, `pnpm run typecheck`, `pnpm run test` y `pnpm run build` pasan desde la raíz.
+- Documentación de módulos y estándares en `docs/modules/core.md` y `docs/standards/conventions.md`.
+
 ## 8. Diagramas adicionales
 
 Los diagramas de módulos de negocio (inventario, compras, ventas) se crearán en la FASE 4, cuando existan los módulos.
@@ -150,16 +162,18 @@ Los diagramas de módulos de negocio (inventario, compras, ventas) se crearán e
 | [008](docs/decisions/008-backend-test-runner.md) | Jest en backend, Vitest en frontend | Aceptado |
 | [009](docs/decisions/009-design-system.md) | Design System: tokens, paquetes y Storybook único | Aceptado |
 | [010](docs/decisions/010-backend-core.md) | Alcance y decisiones de FASE 3 (Backend Core) | Aceptado |
+| [011](docs/decisions/011-phase-3-closure.md) | Cierre de FASE 3 y alcance diferido | Aceptado |
 
 ## 10. Pendientes (no decididos)
 
 | Tema | Cuándo se decide |
 |---|---|
 | Jest o Vitest para el backend | Resuelto: Jest (ADR 008) |
-| Herramienta de `apps/docs` | FASE 1 |
+| Herramienta de `apps/docs` | Pendiente |
 | Registry privado concreto | FASE 5 |
 | Biblioteca de rate limiting | Resuelto: `@nestjs/throttler` (ADR 010) |
 | Estrategia CSRF concreta | Resuelto: double-submit cookie + Origin (ADR 010) |
 | Proveedor S3 y almacenamiento local | Almacenamiento local resuelto; S3 pendiente (ADR 010) |
-| Esquemas Zod compartidos (`packages/validation`) | FASE 3 |
+| Proveedor de email y reset de contraseña | FASE 5; entretanto, cambio autenticado (ADR 011) |
+| Esquemas Zod compartidos (`packages/validation`) | Cuando existan consumidores reales (ADR 011) |
 | Versiones exactas de Next.js, React, NestJS, Prisma, TypeScript | Resuelto en FASE 1 (ver `package.json`) |
