@@ -128,7 +128,7 @@ Cada módulo expone solo su `index.ts`. El acceso a tablas de otro módulo está
 
 - Tokens semánticos y temas Light/Dark/System en `packages/design-system`, mapeados a utilidades Tailwind por `packages/config-tailwind` (verificado en build de `apps/web` y Storybook).
 - Primitivas, compuestos y layouts documentados con Storybook (`pnpm run build:storybook` verificado).
-- Tests de `packages/ui` en Vitest + React Testing Library: 32 pruebas en verde (9 archivos).
+- Tests de `packages/ui` en Vitest + React Testing Library: 44 pruebas en verde (13 archivos).
 - `pnpm run lint`, `pnpm run typecheck`, `pnpm run test` y `pnpm run build` pasan desde la raíz.
 - `apps/web` consume los estilos y el `ThemeProvider` del paquete `ui`.
 
