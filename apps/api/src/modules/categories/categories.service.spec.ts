@@ -1,0 +1,101 @@
+import { ConflictException, NotFoundException } from "@nestjs/common";
+import type { PrismaService } from "../../infrastructure/prisma/prisma.module";
+import { Prisma } from "../../infrastructure/prisma/generated/client";
+import type { AuditService } from "../audit";
+import { CategoriesService } from "./categories.service";
+
+describe("CategoriesService", () => {
+  const row = {
+    id: "c1",
+    name: "Ropa",
+    slug: "ropa",
+    description: null,
+    isActive: true,
+    createdAt: new Date("2026-01-01T00:00:00.000Z"),
+    updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+    _count: { products: 2 },
+  };
+
+  function build() {
+    const prisma = {
+      category: {
+        findMany: jest.fn().mockResolvedValue([row]),
+        count: jest.fn().mockResolvedValue(1),
+        findUnique: jest.fn().mockResolvedValue(row),
+        create: jest.fn().mockResolvedValue(row),
+        update: jest.fn().mockResolvedValue(row),
+      },
+      $transaction: jest.fn().mockResolvedValue([[row], 1]),
+    };
+    const audit = { record: jest.fn().mockResolvedValue(undefined) };
+    const service = new CategoriesService(
+      prisma as unknown as PrismaService,
+      audit as unknown as AuditService,
+    );
+    return { service, prisma, audit };
+  }
+
+  it("crea la categoría con slug derivado del nombre y audita", async () => {
+    const { service, prisma, audit } = build();
+    await service.create({ name: "Ropa Niño" }, "admin");
+    expect(prisma.category.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { name: "Ropa Niño", slug: "ropa-nino", description: null },
+      }),
+    );
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "category.created", actorId: "admin" }),
+    );
+  });
+
+  it("traduce el slug duplicado a 409", async () => {
+    const { service, prisma } = build();
+    prisma.category.create.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError("Unique constraint", {
+        code: "P2002",
+        clientVersion: "test",
+      }),
+    );
+    await expect(service.create({ name: "Ropa", slug: "ropa" }, "admin")).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+  });
+
+  it("pagina y filtra por texto y estado", async () => {
+    const { service, prisma } = build();
+    const result = await service.list({ page: 2, pageSize: 10, search: "rop", isActive: true });
+    expect(result.total).toBe(1);
+    expect(prisma.category.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        skip: 10,
+        take: 10,
+        where: { OR: expect.any(Array) as unknown, isActive: true },
+      }),
+    );
+  });
+
+  it("devuelve 404 si la categoría no existe", async () => {
+    const { service, prisma } = build();
+    prisma.category.findUnique.mockResolvedValue(null);
+    await expect(service.getById("missing")).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it("actualiza campos y registra la auditoría", async () => {
+    const { service, prisma, audit } = build();
+    await service.update("c1", { name: "Abrigos" }, "admin");
+    expect(prisma.category.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { name: "Abrigos", slug: undefined, description: undefined } }),
+    );
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "category.updated", metadata: { fields: ["name"] } }),
+    );
+  });
+
+  it("registra la desactivación", async () => {
+    const { service, audit } = build();
+    await service.updateStatus("c1", { isActive: false }, "admin");
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "category.deactivated", entityId: "c1" }),
+    );
+  });
+});

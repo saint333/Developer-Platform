@@ -7,28 +7,32 @@
     "dev": "next dev --port 3000",
     "start": "next start --port 3000",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "next typegen && tsc --noEmit -p tsconfig.json",
     "clean": "rm -rf .next"
   },
   "dependencies": {
     "@developer-platform/layouts": "workspace:*",
     "@developer-platform/ui": "workspace:*",
+    "@hookform/resolvers": "^5.9.2",
+    "@tanstack/react-query": "^5.108.4",
     "@tanstack/react-table": "8.21.3",
     "lucide-react": "1.84.0",
     "next": "16.4.6",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "react-hook-form": "^7.92.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@developer-platform/config-eslint": "workspace:*",
     "@developer-platform/config-tailwind": "workspace:*",
     "@developer-platform/config-typescript": "workspace:*",
     "@tailwindcss/postcss": "4.3.5",
-    "tailwindcss": "4.3.5",
+    "@types/node": "24.10.1",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
-    "@types/node": "24.10.1",
     "eslint": "10.16.0",
+    "tailwindcss": "4.3.5",
     "typescript": "5.9.3"
   }
 }

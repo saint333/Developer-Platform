@@ -111,7 +111,7 @@ Cada módulo expone solo su `index.ts`. El acceso a tablas de otro módulo está
 | 1 | Fundación técnica: monorepo, Next.js, NestJS, PostgreSQL, Prisma, Docker Compose, ESLint, Prettier, CI | **Completada** (ver [setup.md](docs/development/setup.md)) |
 | 2 | Design System: tokens, temas, primitives, compuestos, layouts, DataTable, gráficos, Storybook | **Completada** (ADR 009) |
 | 3 | Backend Core: auth, usuarios, roles, permisos, auditoría, notificaciones, archivos, Swagger, health | **Completada** (ADR 010 y ADR 011) |
-| 4 | Módulos de negocio: productos, categorías, variantes, clientes, proveedores, almacenes, inventario, compras, ventas, reportes | Pendiente |
+| 4 | Módulos de negocio: productos, categorías, variantes, clientes, proveedores, almacenes, inventario, compras, ventas, reportes | **En curso**: catálogo de categorías y productos (ADR 012) |
 | 5 | Calidad y publicación: E2E, OpenAPI, cliente API, Changesets, publicación privada, CI/CD | Pendiente |
 | 6 | CLI generador de proyectos | Pendiente |
 | 7 | Dos aplicaciones de validación (tienda de ropa y almacén de fábrica) | Pendiente |
@@ -144,6 +144,20 @@ Cada módulo expone solo su `index.ts`. El acceso a tablas de otro módulo está
 - `pnpm run lint`, `pnpm run typecheck`, `pnpm run test` y `pnpm run build` pasan desde la raíz.
 - Documentación de módulos y estándares en `docs/modules/core.md` y `docs/standards/conventions.md`.
 
+### Estado parcial de FASE 4 (catálogo)
+
+- Modelos `Category` y `Product` con migración aplicada; sin columna de stock (ADR 012).
+- Endpoints `/categories` y `/products` con paginación, filtros, estado y RBAC (`categories.*`,
+  `products.*`).
+- Validación Zod, auditoría y pruebas de servicio: 2 suites nuevas, 13 pruebas; total de API
+  11 suites y 51 pruebas.
+- Frontend `/catalog/categories` y `/catalog/products` con TanStack Query, React Hook Form y
+  Zod; login y refresh con token solo en memoria.
+- Verificado: lint, typecheck, tests y build de `apps/api`; lint, typecheck y build de
+  `apps/web`. El flujo autenticado en navegador no se ejecutó por falta de credenciales de
+  semilla.
+- Documentación en `docs/modules/catalog.md` y ADR 012.
+
 ## 8. Diagramas adicionales
 
 Los diagramas de módulos de negocio (inventario, compras, ventas) se crearán en la FASE 4, cuando existan los módulos.
@@ -163,6 +177,7 @@ Los diagramas de módulos de negocio (inventario, compras, ventas) se crearán e
 | [009](docs/decisions/009-design-system.md) | Design System: tokens, paquetes y Storybook único | Aceptado |
 | [010](docs/decisions/010-backend-core.md) | Alcance y decisiones de FASE 3 (Backend Core) | Aceptado |
 | [011](docs/decisions/011-phase-3-closure.md) | Cierre de FASE 3 y alcance diferido | Aceptado |
+| [012](docs/decisions/012-phase-4-catalog.md) | Primera porción de FASE 4: catálogo | Aceptado |
 
 ## 10. Pendientes (no decididos)
 

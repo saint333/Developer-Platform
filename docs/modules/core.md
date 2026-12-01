@@ -89,6 +89,11 @@ notificaciones sin acceder a su tabla.
 | `GET` | `/health` | Público (liveness) |
 | `GET` | `/health/ready` | Público (incluye comprobación de base de datos) |
 
+## Módulos de negocio
+
+El catálogo de categorías y productos de FASE 4 se documenta en
+[catalog.md](catalog.md).
+
 ## Fuera de alcance en FASE 3
 
 - `organizations`: diferido con el multi-tenant (ADR 006, ADR 011).

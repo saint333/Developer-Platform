@@ -16,6 +16,8 @@ permanentes, en [AGENTS.md](../../AGENTS.md).
 | `files` | Subida, metadatos, descarga y borrado con almacenamiento abstraído | `FilesService` |
 | `notifications` | Notificaciones internas por usuario | `NotificationsService` |
 | `health` | Estado del proceso y de la base de datos | Endpoints `/health` y `/health/ready` |
+| `categories` | Categorías del catálogo, slug único y estado | `CategoriesService` |
+| `products` | Productos, SKU, precio, coste, categoría y estado | `ProductsService` |
 
 `organizations` no existe todavía: la primera versión es de una sola empresa (ADR 006 y
 ADR 011).
@@ -30,11 +32,12 @@ files ──► (sin dependencias de negocio)
 notifications ◄── otros módulos (creación de notificaciones)
 audit ◄── otros módulos (registro de acciones)
 health ──► Prisma
+products ──► categories (validación de la categoría vía `ensureExists`)
 ```
 
 - La comunicación entre módulos es por servicios públicos exportados en su `index.ts` o por
-  eventos cuando existan. `roles` usa `UsersService` y `PermissionsService`; no consulta sus
-  tablas directamente.
+  eventos cuando existan. `roles` usa `UsersService` y `PermissionsService`, y `products` usa
+  `CategoriesService.ensureExists`; ninguno consulta las tablas del otro módulo.
 - **Excepción documentada (ADR 011):** `auth` lee el modelo `User` y la relación de permisos
   para autenticar y autorizar en una sola consulta. Las escrituras de perfil y credenciales
   pasan por `users` y `auth` respectivamente.

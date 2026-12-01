@@ -2,7 +2,7 @@
 
 Instrucciones permanentes para cualquier agente de IA que trabaje en este repositorio. Son obligatorias en todas las sesiones. Fuente de referencia: `plan_maestro.md`. Documentación detallada: `README.md` y `DEVELOPER-PLATFORM-ARCHITECTURE.md`.
 
-**Estado actual:** FASE 3 (Backend Core) completada: autenticación con cookies HttpOnly y refresh rotativo, sesiones revocables, cambio de contraseña, CRUD de usuarios, roles y permisos, RBAC, auditoría, archivos, notificaciones, Swagger y health. Monorepo con `apps/api`, `apps/web` y los paquetes `design-system`, `config-tailwind`, `ui` y `layouts`, más Storybook en la raíz. Lint, typecheck, tests (Jest, 9 suites y 38 pruebas; Vitest, 13 archivos y 44 pruebas) y build verificados.
+**Estado actual:** FASE 4 en curso. Primera porción completada: catálogo de categorías y productos con backend NestJS, permisos RBAC, validación Zod, auditoría, pruebas de servicio y frontend Next.js. Se mantiene la base de FASE 3 (autenticación con cookies HttpOnly y refresh rotativo, usuarios, roles, permisos, archivos, notificaciones, Swagger y health). Monorepo con `apps/api`, `apps/web` y los paquetes `design-system`, `config-tailwind`, `ui` y `layouts`, más Storybook en la raíz. Lint, typecheck, tests (Jest, 11 suites y 51 pruebas; Vitest, 13 archivos y 44 pruebas) y build verificados.
 
 Convención de este archivo: **[DEFINITIVO]** = decisión tomada, no se cambia sin ADR nuevo. **[PENDIENTE]** = aún no decidido o no implementado; no asumirlo como existente.
 
@@ -116,7 +116,7 @@ modules/<nombre>/
 - Los casos de uso orquestan las operaciones.
 - Repositorios solo donde aporten valor. **No crear capas para CRUD simple.**
 - Para módulos sencillos, omitir subcarpetas que no se usen.
-- Documentar cada dependencia entre módulos en `docs/architecture/modular-system.md` (pendiente de crear).
+- Documentar cada dependencia entre módulos en `docs/architecture/modular-system.md`.
 
 ## 9. Prisma y PostgreSQL [DEFINITIVO]
 
