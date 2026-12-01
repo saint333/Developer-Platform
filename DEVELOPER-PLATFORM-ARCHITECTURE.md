@@ -63,8 +63,8 @@ La estructura objetivo es la de `plan_maestro.md` §4, sin cambios por ahora. Se
 | `packages/ui` | Primitives y componentes compuestos | FASE 2 |
 | `packages/layouts` | Layouts de aplicación | FASE 2 |
 | `packages/validation` | Esquemas Zod compartidos | Cuando existan esquemas reutilizados por formularios (ADR 011) |
-| `packages/contracts` | Tipos y contratos API | FASE 5 |
-| `packages/api-client` | Cliente generado desde OpenAPI | FASE 5 |
+| `packages/contracts` | Tipos y contratos API | Pendiente: el cliente generado cubre el contrato actual |
+| `packages/api-client` | Cliente generado desde OpenAPI | Implementado en FASE 5 |
 | `packages/shared` | Utilidades realmente compartidas | Cuando exista un uso real |
 | `tooling/cli`, `tooling/generators`, `tooling/templates` | Generador de proyectos | FASE 6 |
 
@@ -112,7 +112,7 @@ Cada módulo expone solo su `index.ts`. El acceso a tablas de otro módulo está
 | 2 | Design System: tokens, temas, primitives, compuestos, layouts, DataTable, gráficos, Storybook | **Completada** (ADR 009) |
 | 3 | Backend Core: auth, usuarios, roles, permisos, auditoría, notificaciones, archivos, Swagger, health | **Completada** (ADR 010 y ADR 011) |
 | 4 | Módulos de negocio: productos, categorías, variantes, clientes, proveedores, almacenes, inventario, compras, ventas, reportes | **En curso**: catálogo de categorías y productos (ADR 012) |
-| 5 | Calidad y publicación: E2E, OpenAPI, cliente API, Changesets, publicación privada, CI/CD | Pendiente |
+| 5 | Calidad y publicación: E2E, OpenAPI, cliente API, Changesets, publicación privada, CI/CD | **En curso**: OpenAPI, cliente API, Changesets y CI (ADR 013); E2E y publicación pendientes |
 | 6 | CLI generador de proyectos | Pendiente |
 | 7 | Dos aplicaciones de validación (tienda de ropa y almacén de fábrica) | Pendiente |
 
@@ -128,7 +128,7 @@ Cada módulo expone solo su `index.ts`. El acceso a tablas de otro módulo está
 
 - Tokens semánticos y temas Light/Dark/System en `packages/design-system`, mapeados a utilidades Tailwind por `packages/config-tailwind` (verificado en build de `apps/web` y Storybook).
 - Primitivas, compuestos y layouts documentados con Storybook (`pnpm run build:storybook` verificado).
-- Tests de `packages/ui` en Vitest + React Testing Library: 44 pruebas en verde (13 archivos).
+- Tests de `packages/ui` en Vitest + React Testing Library: 47 pruebas en verde (14 archivos).
 - `pnpm run lint`, `pnpm run typecheck`, `pnpm run test` y `pnpm run build` pasan desde la raíz.
 - `apps/web` consume los estilos y el `ThemeProvider` del paquete `ui`.
 
@@ -158,6 +158,20 @@ Cada módulo expone solo su `index.ts`. El acceso a tablas de otro módulo está
   semilla.
 - Documentación en `docs/modules/catalog.md` y ADR 012.
 
+### Estado parcial de FASE 5
+
+- Auditoría del Design System: catálogo completo (tokens, primitivas, compuestos, layouts y
+  Storybook). Se cerró el único hueco de pruebas con `CommandMenu` (3 pruebas nuevas).
+- Contrato OpenAPI exportado de forma reutilizable desde `apps/api/src/openapi/` a
+  `packages/api-client/openapi.json`; Swagger y la exportación comparten documento.
+- `packages/api-client` con cliente tipado (`openapi-typescript` + `openapi-fetch`), pruebas y
+  comprobación de sincronización en CI. No importa Prisma.
+- Parámetros de paginación y filtros documentados con `@ApiQuery` en los listados.
+- Changesets configurado con SemVer; primer changeset para el cliente API.
+- CI añade build de Storybook y `openapi:check`.
+- Pendiente: publicación privada (registry sin decidir), E2E Playwright (sin credenciales de
+  semilla) y adaptación de `apps/web` al cliente generado.
+
 ## 8. Diagramas adicionales
 
 Los diagramas de módulos de negocio (inventario, compras, ventas) se crearán en la FASE 4, cuando existan los módulos.
@@ -178,6 +192,7 @@ Los diagramas de módulos de negocio (inventario, compras, ventas) se crearán e
 | [010](docs/decisions/010-backend-core.md) | Alcance y decisiones de FASE 3 (Backend Core) | Aceptado |
 | [011](docs/decisions/011-phase-3-closure.md) | Cierre de FASE 3 y alcance diferido | Aceptado |
 | [012](docs/decisions/012-phase-4-catalog.md) | Primera porción de FASE 4: catálogo | Aceptado |
+| [013](docs/decisions/013-phase-5-quality.md) | FASE 5: auditoría del Design System, OpenAPI, cliente y Changesets | Aceptada parcialmente |
 
 ## 10. Pendientes (no decididos)
 
@@ -185,7 +200,7 @@ Los diagramas de módulos de negocio (inventario, compras, ventas) se crearán e
 |---|---|
 | Jest o Vitest para el backend | Resuelto: Jest (ADR 008) |
 | Herramienta de `apps/docs` | Pendiente |
-| Registry privado concreto | FASE 5 |
+| Registry privado concreto | FASE 5; pendiente |
 | Biblioteca de rate limiting | Resuelto: `@nestjs/throttler` (ADR 010) |
 | Estrategia CSRF concreta | Resuelto: double-submit cookie + Origin (ADR 010) |
 | Proveedor S3 y almacenamiento local | Almacenamiento local resuelto; S3 pendiente (ADR 010) |

@@ -2,7 +2,7 @@
 
 Instrucciones permanentes para cualquier agente de IA que trabaje en este repositorio. Son obligatorias en todas las sesiones. Fuente de referencia: `plan_maestro.md`. Documentación detallada: `README.md` y `DEVELOPER-PLATFORM-ARCHITECTURE.md`.
 
-**Estado actual:** FASE 4 en curso. Primera porción completada: catálogo de categorías y productos con backend NestJS, permisos RBAC, validación Zod, auditoría, pruebas de servicio y frontend Next.js. Se mantiene la base de FASE 3 (autenticación con cookies HttpOnly y refresh rotativo, usuarios, roles, permisos, archivos, notificaciones, Swagger y health). Monorepo con `apps/api`, `apps/web` y los paquetes `design-system`, `config-tailwind`, `ui` y `layouts`, más Storybook en la raíz. Lint, typecheck, tests (Jest, 11 suites y 51 pruebas; Vitest, 13 archivos y 44 pruebas) y build verificados.
+**Estado actual:** FASE 4 en curso y primera porción de FASE 5 completada. Catálogo de categorías y productos con backend NestJS, permisos RBAC, validación Zod, auditoría, pruebas de servicio y frontend Next.js. Se mantiene la base de FASE 3 (autenticación con cookies HttpOnly y refresh rotativo, usuarios, roles, permisos, archivos, notificaciones, Swagger y health). FASE 5: contrato OpenAPI exportable, `packages/api-client` tipado, Changesets y CI con build de Storybook y verificación de contrato; publicación privada y E2E pendientes (ADR 013). Monorepo con `apps/api`, `apps/web` y los paquetes `design-system`, `config-tailwind`, `ui`, `layouts` y `api-client`, más Storybook en la raíz. Lint, typecheck, tests (Jest, 11 suites y 51 pruebas; Vitest, 14 archivos y 47 pruebas en `ui` y 2 pruebas en `api-client`) y build verificados.
 
 Convención de este archivo: **[DEFINITIVO]** = decisión tomada, no se cambia sin ADR nuevo. **[PENDIENTE]** = aún no decidido o no implementado; no asumirlo como existente.
 
@@ -214,7 +214,7 @@ Roadmap: FASE 0 Diseño → FASE 1 Fundación técnica → FASE 2 Design System 
 
 | Tema | Estado |
 |---|---|
-| Registry privado (GitHub Packages u otro) | Pendiente, FASE 5 |
+| Registry privado (GitHub Packages u otro) | Pendiente, FASE 5; Changesets configurado (ADR 013) |
 | Herramienta de `apps/docs` | Pendiente, FASE posterior a FASE 1 |
 | Biblioteca de rate limiting | Resuelto: `@nestjs/throttler` (ADR 010) |
 | Estrategia CSRF concreta | Resuelto: double-submit cookie + Origin (ADR 010) |

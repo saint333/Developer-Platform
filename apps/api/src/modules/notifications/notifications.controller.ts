@@ -20,6 +20,7 @@ import {
   ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
+import { ApiPaginationQuery } from "../../common/decorators/api-pagination-query.decorator";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import type { Notification } from "../../infrastructure/prisma/generated/client";
 import type { AuthenticatedUser } from "../auth/infrastructure/jwt.strategy";
@@ -34,6 +35,7 @@ export class NotificationsController {
   constructor(private readonly notifications: NotificationsService) {}
 
   @Get()
+  @ApiPaginationQuery()
   @ApiOkResponse({ type: [NotificationResponseDto] })
   @ApiUnauthorizedResponse({ description: "Token ausente o no válido" })
   async list(

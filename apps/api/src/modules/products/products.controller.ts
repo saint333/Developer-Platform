@@ -6,6 +6,7 @@ import {
   ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
+  ApiQuery,
   ApiTags,
   ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
@@ -13,6 +14,7 @@ import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { PermissionsGuard } from "../../common/guards/permissions.guard";
 import { RequirePermissions } from "../../common/decorators/require-permissions.decorator";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
+import { ApiPaginationQuery } from "../../common/decorators/api-pagination-query.decorator";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
 import type { AuthenticatedUser } from "../auth/infrastructure/jwt.strategy";
 import {
@@ -40,6 +42,10 @@ export class ProductsController {
 
   @Get()
   @RequirePermissions("products.read")
+  @ApiPaginationQuery()
+  @ApiQuery({ name: "search", required: false, schema: { type: "string", maxLength: 160 } })
+  @ApiQuery({ name: "categoryId", required: false, schema: { type: "string", format: "uuid" } })
+  @ApiQuery({ name: "isActive", required: false, schema: { type: "string", enum: ["true", "false"] } })
   @ApiOkResponse({ type: PaginatedProductsDto })
   @ApiForbiddenResponse({ description: "Falta el permiso products.read" })
   @ApiUnauthorizedResponse({ description: "Token ausente o no válido" })

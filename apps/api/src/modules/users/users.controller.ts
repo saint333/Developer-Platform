@@ -6,6 +6,7 @@ import {
   ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
+  ApiQuery,
   ApiTags,
   ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
@@ -13,6 +14,7 @@ import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { PermissionsGuard } from "../../common/guards/permissions.guard";
 import { RequirePermissions } from "../../common/decorators/require-permissions.decorator";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
+import { ApiPaginationQuery } from "../../common/decorators/api-pagination-query.decorator";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
 import type { AuthenticatedUser } from "../auth/infrastructure/jwt.strategy";
 import {
@@ -60,6 +62,8 @@ export class UsersController {
 
   @Get()
   @RequirePermissions("users.read")
+  @ApiPaginationQuery()
+  @ApiQuery({ name: "search", required: false, schema: { type: "string", maxLength: 120 } })
   @ApiOkResponse({ type: PaginatedUsersDto })
   @ApiForbiddenResponse({ description: "Falta el permiso users.read" })
   async list(@Query(new ZodValidationPipe(listUsersQuerySchema)) query: ListUsersQuery): Promise<PaginatedUsersDto> {

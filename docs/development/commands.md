@@ -10,9 +10,15 @@ Todos los comandos se ejecutan desde la raíz del repositorio, salvo que se indi
 | `pnpm run build` | Compila todos los paquetes y apps | Verificado |
 | `pnpm run lint` | ESLint en todos los workspaces | Verificado |
 | `pnpm run typecheck` | `tsc --noEmit` en todos los workspaces | Verificado |
-| `pnpm run test` | Ejecuta `test` de cada workspace | Verificado: 51 pruebas Jest en `apps/api` (11 suites) y 44 de `packages/ui` (13 archivos, Vitest + RTL) |
+| `pnpm run test` | Ejecuta `test` de cada workspace | Verificado: 51 pruebas Jest en `apps/api` (11 suites), 47 de `packages/ui` (14 archivos, Vitest + RTL) y 2 de `packages/api-client` |
 | `pnpm run storybook` | Storybook en `http://localhost:6006` | Definido; no ejecutado en esta sesión |
 | `pnpm run build:storybook` | Build estático en `storybook-static/` | Verificado |
+| `pnpm run openapi:export` | Compila la API y exporta `packages/api-client/openapi.json` | Verificado |
+| `pnpm run openapi:generate` | Genera los tipos del cliente desde OpenAPI | Verificado |
+| `pnpm run openapi:check` | Regenera y falla si el contrato o los tipos no están sincronizados | Verificado |
+| `pnpm run changeset` | Crea un changeset interactivo | Definido; no ejecutado |
+| `pnpm run version-packages` | Aplica versiones y changelogs de Changesets | Definido; no ejecutado |
+| `pnpm run release` | Publica paquetes con Changesets | Bloqueado: registry privado sin decidir |
 | `pnpm run dev` | Arranca `dev` de las apps (persistente) | Verificado: web en `:3000`, API en `:4000` (`GET /health` → 200) |
 | `pnpm run clean` | Limpia artefactos y `node_modules` | Definido; no ejecutado |
 
@@ -35,6 +41,12 @@ Todos los comandos se ejecutan desde la raíz del repositorio, salvo que se indi
 
 Storybook usa un único `.storybook/` en la raíz y lee las historias de `packages/ui` y `packages/layouts`.
 Las historias importan `@developer-platform/ui/styles.css`, que carga Tailwind y los tokens.
+
+## Contrato y cliente API
+
+`apps/api/src/openapi/document.ts` alimenta tanto Swagger como la exportación. El script de
+exportación compila la API y no abre conexión a PostgreSQL. `packages/api-client` no importa
+Prisma. `pnpm run openapi:check` es el gate que ejecuta CI.
 
 ## Por aplicación
 

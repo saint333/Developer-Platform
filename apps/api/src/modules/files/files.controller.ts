@@ -29,6 +29,7 @@ import {
 } from "@nestjs/swagger";
 import type { Response } from "express";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
+import { ApiPaginationQuery } from "../../common/decorators/api-pagination-query.decorator";
 import { RequirePermissions } from "../../common/decorators/require-permissions.decorator";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { PermissionsGuard } from "../../common/guards/permissions.guard";
@@ -81,6 +82,7 @@ export class FilesController {
   }
 
   @Get()
+  @ApiPaginationQuery()
   @ApiOkResponse({ type: PaginatedFilesDto })
   async list(
     @CurrentUser() user: AuthenticatedUser,

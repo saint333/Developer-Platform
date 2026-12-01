@@ -29,3 +29,11 @@ jobs:
       - run: pnpm run test
 
       - run: pnpm run build
+
+      - run: pnpm run build:storybook
+
+      - run: pnpm run openapi:check
+        env:
+          NODE_ENV: test
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+          JWT_SECRET: ci-secret-with-at-least-32-characters

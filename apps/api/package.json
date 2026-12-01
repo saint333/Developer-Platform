@@ -14,7 +14,8 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",
-    "db:check": "tsx scripts/check-db.ts"
+    "db:check": "tsx scripts/check-db.ts",
+    "openapi:export": "nest build && node dist/openapi/export.js"
   },
   "dependencies": {
     "@nestjs/common": "12.6.3",

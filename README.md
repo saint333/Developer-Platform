@@ -2,7 +2,7 @@
 
 Plataforma propia para construir aplicaciones empresariales reutilizables (inventario, compras y ventas, administración, dashboards) a partir de una base técnica común y módulos de negocio independientes.
 
-> **Estado: FASE 4 en curso.** Primera porción completada: catálogo de **categorías y productos** con backend NestJS, permisos RBAC, validación Zod, auditoría, pruebas de servicio y frontend Next.js en `/catalog`. Se mantienen la base de FASE 3 (autenticación con cookies HttpOnly y refresh rotativo, usuarios, roles, permisos, archivos, notificaciones, Swagger y health) y el Design System de FASE 2.
+> **Estado: FASE 4 en curso y primera porción de FASE 5 completada.** Catálogo de **categorías y productos** con backend NestJS, permisos RBAC, validación Zod, auditoría, pruebas de servicio y frontend Next.js en `/catalog`. Se mantienen la base de FASE 3 (autenticación con cookies HttpOnly y refresh rotativo, usuarios, roles, permisos, archivos, notificaciones, Swagger y health) y el Design System de FASE 2. FASE 5 incorpora contrato OpenAPI, `packages/api-client` tipado, Changesets y CI ampliada; publicación privada y E2E siguen pendientes.
 
 ## Documentación
 
@@ -23,6 +23,7 @@ Plataforma propia para construir aplicaciones empresariales reutilizables (inven
 | [docs/decisions/010-backend-core.md](docs/decisions/010-backend-core.md) | Alcance y decisiones de FASE 3 (Backend Core) |
 | [docs/decisions/011-phase-3-closure.md](docs/decisions/011-phase-3-closure.md) | Cierre de FASE 3 y alcance diferido |
 | [docs/decisions/012-phase-4-catalog.md](docs/decisions/012-phase-4-catalog.md) | Primera porción de FASE 4: catálogo |
+| [docs/decisions/013-phase-5-quality.md](docs/decisions/013-phase-5-quality.md) | FASE 5: auditoría del Design System, OpenAPI, cliente y Changesets |
 
 ## Stack
 
@@ -50,6 +51,17 @@ pnpm run storybook        # Storybook en http://localhost:6006
 pnpm run build:storybook  # Build estático en storybook-static/
 ```
 
+## Cliente API
+
+`packages/api-client` se genera desde el contrato OpenAPI de `apps/api` y expone un cliente
+tipado con `openapi-fetch`. No importa Prisma ni lee variables de entorno.
+
+```bash
+pnpm run openapi:export    # Compila la API y escribe packages/api-client/openapi.json
+pnpm run openapi:generate  # Genera los tipos del cliente
+pnpm run openapi:check     # Verifica que contrato y cliente estén sincronizados
+```
+
 ## Próximo paso
 
 Continuar la FASE 4 con variantes de producto, clientes, proveedores, almacenes, inventario,
@@ -57,6 +69,6 @@ compras, ventas y reportes. El alcance está en
 [DEVELOPER-PLATFORM-ARCHITECTURE.md](DEVELOPER-PLATFORM-ARCHITECTURE.md) §7 y las decisiones
 del catálogo en [ADR 012](docs/decisions/012-phase-4-catalog.md).
 
-Pendientes conscientes de fases posteriores: cliente API y contratos generados (FASE 5),
-recuperación de contraseña autoservicio cuando se elija proveedor de email (ADR 011) y
-aislamiento multi-tenant (ADR 006).
+Para cerrar FASE 5 faltan el registry privado, la publicación, E2E con Playwright y adaptar
+`apps/web` al cliente generado. Pendientes conscientes: recuperación de contraseña autoservicio
+cuando se elija proveedor de email (ADR 011) y aislamiento multi-tenant (ADR 006).
