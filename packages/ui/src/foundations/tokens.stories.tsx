@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
+import { ThemeToggle } from "../theme/theme-toggle";
+
 const colors = [
   "background",
   "foreground",
@@ -76,6 +78,75 @@ export const RadiiAndShadows: Story = {
             <code className="text-xs text-muted-foreground">shadow-{shadow}</code>
           </div>
         ))}
+      </div>
+    </div>
+  ),
+};
+
+export const TypographySpacingAndMotion: Story = {
+  name: "Typography, spacing and motion",
+  render: () => (
+    <div className="flex flex-col gap-8">
+      <section className="flex flex-col gap-2">
+        <h2 className="text-sm font-medium text-foreground">Tipografía</h2>
+        <p style={{ fontFamily: "var(--font-sans)" }} className="text-sm text-muted-foreground">
+          Texto de interfaz con <code>--font-sans</code>.
+        </p>
+        <p style={{ fontFamily: "var(--font-mono)" }} className="text-sm text-muted-foreground">
+          Código y datos con <code>--font-mono</code>.
+        </p>
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <h2 className="text-sm font-medium text-foreground">Espaciado</h2>
+        <div className="flex flex-col gap-1.5">
+          {([1, 2, 3, 4, 6, 8] as const).map((space) => (
+            <div key={space} className="flex items-center gap-3">
+              <span
+                aria-hidden="true"
+                className="h-3 rounded-sm bg-primary"
+                style={{ width: `var(--space-${String(space)})` }}
+              />
+              <code className="text-xs text-muted-foreground">--space-{space}</code>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <h2 className="text-sm font-medium text-foreground">Breakpoints y movimiento</h2>
+        <ul className="flex flex-col gap-1 text-xs text-muted-foreground">
+          <li><code>--breakpoint-md</code>: 768px</li>
+          <li><code>--breakpoint-lg</code>: 1024px</li>
+          <li><code>--duration-fast</code>: 150ms</li>
+          <li><code>--duration-base</code>: 200ms</li>
+          <li><code>--ease-standard</code>: cubic-bezier(0.2, 0, 0, 1)</li>
+        </ul>
+      </section>
+    </div>
+  ),
+};
+
+export const ThemeModes: Story = {
+  name: "Theme modes",
+  render: () => (
+    <div className="flex max-w-xl flex-col gap-4">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">
+          Cambia entre Light, Dark y System desde la barra de herramientas de Storybook o con
+          este control.
+        </p>
+        <ThemeToggle />
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="rounded-lg border border-border bg-card p-4 text-card-foreground">
+          <p className="text-sm font-medium">Superficie</p>
+          <p className="text-xs text-muted-foreground">Card, borde y texto semánticos.</p>
+        </div>
+        <div className="rounded-lg bg-primary p-4 text-primary-foreground">
+          <p className="text-sm font-medium">Acción principal</p>
+          <p className="text-xs opacity-80">Primary y su foreground.</p>
+        </div>
       </div>
     </div>
   ),

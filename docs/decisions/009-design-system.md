@@ -22,7 +22,8 @@ layouts), temas Light/Dark/System y la prohibición de colores literales en los 
 | `packages/layouts` | `DashboardLayout`, `SettingsLayout`, `AuthLayout`, `Sidebar`, `Navbar` |
 
 - Los temas se aplican con `data-theme="light|dark"` en `<html>`; `system` no fija atributo y
-  deja que `prefers-color-scheme` resuelva los tokens.
+  deja que `prefers-color-scheme` resuelva los tokens. Por eso `ThemeToggle` decide su icono con
+  `resolvedTheme` del contexto y no con variantes CSS `dark:`, que no se activarían en `system`.
 - Las primitivas Radix se escriben a mano (sin CLI de shadcn) para evitar archivos duplicados y
   controlar las variantes con `cva`.
 - `Sheet` con `side="bottom"` cubre el patrón Drawer: no se crea un componente aparte.
@@ -44,6 +45,11 @@ layouts), temas Light/Dark/System y la prohibición de colores literales en los 
 Un único Storybook en la raíz del monorepo (`.storybook/`) consume las historias colocadas en
 `packages/ui` y `packages/layouts`. Se evita un Storybook por paquete porque `layouts` depende de
 `ui` y un Storybook dentro de `ui` que importara `layouts` crearía una dependencia circular.
+
+La cobertura incluye fundamentos (colores, radios, sombras, tipografía, espaciado, movimiento y
+modos de tema), primitivas (formularios, feedback, overlays, navegación) y compuestos (controles de
+búsqueda y filtros, paginación, selector de rango, carga de archivos, tablas, estados, gráficos y
+tarjetas). Las historias se agrupan por nivel para mantener el catálogo navegable.
 
 ## Alternativas consideradas
 
