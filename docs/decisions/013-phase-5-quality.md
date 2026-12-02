@@ -1,6 +1,6 @@
 # ADR 013: Calidad y publicación (FASE 5)
 
-- **Estado:** Aceptada parcialmente
+- **Estado:** Aceptada
 - **Fecha:** 2026-11-30
 - **Fase:** FASE 5
 
@@ -82,20 +82,20 @@ versiona o publica con `changesets/action` y `GITHUB_TOKEN`. El alcance de FASE 
   `features/auth/api.ts`. Conserva `credentials: "include"`, `cache: "no-store"` y la cabecera
   `x-csrf-token`; `apiRequest` sigue siendo el cliente de las demás peticiones.
 - La publicación usa GitHub Packages (ADR 016): los paquetes publicables ya no son `private: true`
-  y `publishConfig` apunta a `npm.pkg.github.com`. La primera publicación real no se ha ejecutado
-  porque requiere el repositorio en GitHub y un token con `write:packages`.
+  y `publishConfig` apunta a `npm.pkg.github.com`. La primera publicación real la ejecutó el trabajo
+  `publish` de CI (ver addendum y la sección de publicación).
 - Verificación real del flujo: con las credenciales de desarrollo de `.env` (`SEED_ADMIN_*`, no
   versionado), `POST /auth/login` devuelve 200 y `GET /categories` y `GET /products` devuelven 200
   con token. La contraseña de desarrollo se regeneró y se aplicó con un script puntual porque el seed
   no actualiza un usuario existente (`upsert` con `update: {}`).
 - `apps/web` tiene Vitest + RTL (mismas versiones que `packages/ui`). Pruebas del formulario de
   producto en `features/catalog/product-form.test.tsx`: 2 pruebas en verde.
-- E2E con Playwright todavía no está escrito: `@playwright/test@1.65.2` está en la raíz sin pruebas.
-  La recuperación de contraseña autoservicio sigue diferida (ADR 011).
+- E2E con Playwright escrito y verificado: `e2e/auth.spec.ts`, 2 pruebas en verde contra API y
+  PostgreSQL 17 reales. La recuperación de contraseña autoservicio sigue diferida (ADR 011).
 - El body de `/auth/login` no aparecía en OpenAPI (`@Body` con `ZodValidationPipe` no se documenta
   solo). Se añadió `@ApiBody({ type: LoginDto })` y el contrato se regeneró, lo que permitió migrar
   `apps/web`.
-- FASE 5 queda cerrada. La primera publicación real se ejecutó con el trabajo `publish`
+- FASE 5 queda cerrada, con la verificación de registry pendiente indicada en el addendum. La primera publicación real se ejecutó con el trabajo `publish`
   (`@saint333/api-client@0.2.0`, `@saint333/ui@0.1.0`, `@saint333/layouts@0.1.0`) y los paquetes
   se distribuyen compilados (ver addendum).
 
