@@ -452,6 +452,54 @@ export interface paths {
         patch: operations["CustomersController_updateStatus"];
         trace?: never;
     };
+    "/suppliers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SuppliersController_list"];
+        put?: never;
+        post: operations["SuppliersController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/suppliers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SuppliersController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["SuppliersController_update"];
+        trace?: never;
+    };
+    "/suppliers/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["SuppliersController_updateStatus"];
+        trace?: never;
+    };
     "/warehouses": {
         parameters: {
             query?: never;
@@ -971,6 +1019,60 @@ export interface components {
             address?: Record<string, never> | null;
         };
         UpdateCustomerStatusDto: {
+            isActive: boolean;
+        };
+        SupplierResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example PROV-001 */
+            code: string;
+            /** @example Suministros García S.L. */
+            name: string;
+            /** @example B12345678 */
+            taxId: Record<string, never> | null;
+            /** @example Javier García */
+            contactName: Record<string, never> | null;
+            /** @example ventas@example.com */
+            email: Record<string, never> | null;
+            phone: Record<string, never> | null;
+            address: Record<string, never> | null;
+            isActive: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        PaginatedSuppliersDto: {
+            items: components["schemas"]["SupplierResponseDto"][];
+            total: number;
+            page: number;
+            pageSize: number;
+        };
+        CreateSupplierDto: {
+            /** @example PROV-001 */
+            code: string;
+            /** @example Suministros García S.L. */
+            name: string;
+            /** @example B12345678 */
+            taxId?: Record<string, never> | null;
+            /** @example Javier García */
+            contactName?: Record<string, never> | null;
+            /** @example ventas@example.com */
+            email?: Record<string, never> | null;
+            /** @example +34 900 000 000 */
+            phone?: Record<string, never> | null;
+            address?: Record<string, never> | null;
+        };
+        UpdateSupplierDto: {
+            code?: string;
+            name?: string;
+            taxId?: Record<string, never> | null;
+            contactName?: Record<string, never> | null;
+            email?: Record<string, never> | null;
+            phone?: Record<string, never> | null;
+            address?: Record<string, never> | null;
+        };
+        UpdateSupplierStatusDto: {
             isActive: boolean;
         };
         WarehouseResponseDto: {
@@ -2334,6 +2436,167 @@ export interface operations {
                 };
             };
             /** @description Falta el permiso customers.update */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SuppliersController_list: {
+        parameters: {
+            query?: {
+                isActive?: "true" | "false";
+                /** @description Nombre, código o documento fiscal */
+                search?: unknown;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedSuppliersDto"];
+                };
+            };
+            /** @description Token ausente o no válido */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Falta el permiso suppliers.read */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SuppliersController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSupplierDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierResponseDto"];
+                };
+            };
+            /** @description Falta el permiso suppliers.create */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SuppliersController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierResponseDto"];
+                };
+            };
+            /** @description Proveedor no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SuppliersController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSupplierDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierResponseDto"];
+                };
+            };
+            /** @description Falta el permiso suppliers.update */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SuppliersController_updateStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSupplierStatusDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierResponseDto"];
+                };
+            };
+            /** @description Falta el permiso suppliers.update */
             403: {
                 headers: {
                     [name: string]: unknown;

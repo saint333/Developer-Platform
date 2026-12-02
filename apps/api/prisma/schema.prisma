@@ -235,3 +235,23 @@ model Customer {
   @@index([taxId])
   @@map("customers")
 }
+
+// Proveedor de compras. El código es único; el documento fiscal se indexa sin unicidad.
+model Supplier {
+  id          String   @id @default(uuid())
+  code        String   @unique
+  name        String
+  taxId       String?  @map("tax_id")
+  contactName String?  @map("contact_name")
+  email       String?
+  phone       String?
+  address     String?
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@index([name])
+  @@index([isActive])
+  @@index([taxId])
+  @@map("suppliers")
+}
