@@ -13,6 +13,8 @@ import { RolesModule } from "./modules/roles";
 import { PermissionsModule } from "./modules/permissions";
 import { CategoriesModule } from "./modules/categories";
 import { ProductsModule } from "./modules/products";
+import { WarehousesModule } from "./modules/warehouses";
+import { InventoryModule } from "./modules/inventory";
 import { PrismaModule } from "./infrastructure/prisma/prisma.module";
 import { SecurityModule } from "./common/security/security.module";
 
@@ -39,6 +41,8 @@ import { SecurityModule } from "./common/security/security.module";
     PermissionsModule,
     CategoriesModule,
     ProductsModule,
+    WarehousesModule,
+    InventoryModule,
     AuditModule,
     FilesModule,
     NotificationsModule,

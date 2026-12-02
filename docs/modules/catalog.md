@@ -61,8 +61,9 @@ de entrada mientras no exista una UI de autenticación dedicada.
 
 ## Fuera de alcance de esta porción
 
-- Variantes de producto, clientes, proveedores, almacenes, inventario, compras, ventas y
-  reportes (resto de FASE 4).
+- Variantes de producto, clientes, proveedores, compras, ventas y reportes. Almacenes e
+  inventario se entregan en [inventory.md](./inventory.md); los demás módulos quedan aplazados
+  según [ADR 015](../decisions/015-phase-4-scope.md).
 - Contratos y cliente API generados (FASE 5).
 - `packages/validation`: los esquemas permanecen locales hasta que exista un consumidor que
   justifique el paquete y su build para NestJS.

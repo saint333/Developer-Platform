@@ -356,6 +356,86 @@ export interface paths {
         patch: operations["ProductsController_updateStatus"];
         trace?: never;
     };
+    "/warehouses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WarehousesController_list"];
+        put?: never;
+        post: operations["WarehousesController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouses/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WarehousesController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["WarehousesController_update"];
+        trace?: never;
+    };
+    "/warehouses/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["WarehousesController_updateStatus"];
+        trace?: never;
+    };
+    "/inventory/movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["InventoryController_listMovements"];
+        put?: never;
+        post: operations["InventoryController_createMovement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["InventoryController_stock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/files": {
         parameters: {
             query?: never;
@@ -708,6 +788,85 @@ export interface components {
         };
         UpdateProductStatusDto: {
             isActive: boolean;
+        };
+        WarehouseResponseDto: {
+            id: string;
+            code: string;
+            name: string;
+            isActive: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        PaginatedWarehousesDto: {
+            items: components["schemas"]["WarehouseResponseDto"][];
+            total: number;
+            page: number;
+            pageSize: number;
+        };
+        CreateWarehouseDto: {
+            /**
+             * @description Código único en mayúsculas
+             * @example CEN
+             */
+            code: string;
+            /** @example Almacén central */
+            name: string;
+        };
+        UpdateWarehouseDto: {
+            /** @example Almacén central norte */
+            name?: string;
+        };
+        UpdateWarehouseStatusDto: {
+            isActive: boolean;
+        };
+        MovementResponseDto: {
+            id: string;
+            /** Format: uuid */
+            productId: string;
+            /** Format: uuid */
+            warehouseId: string;
+            /** @enum {string} */
+            type: "IN" | "OUT" | "ADJUSTMENT";
+            quantity: number;
+            reason: string | null;
+            actorId: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        PaginatedMovementsDto: {
+            items: components["schemas"]["MovementResponseDto"][];
+            total: number;
+            page: number;
+            pageSize: number;
+        };
+        StockResponseDto: {
+            /** Format: uuid */
+            productId: string;
+            /** Format: uuid */
+            warehouseId: string;
+            quantity: number;
+        };
+        CreateMovementDto: {
+            /** Format: uuid */
+            productId: string;
+            /** Format: uuid */
+            warehouseId: string;
+            /** @enum {string} */
+            type: "IN" | "OUT" | "ADJUSTMENT";
+            /**
+             * @description Entero. Positivo en IN y OUT; delta con signo en ADJUSTMENT
+             * @example 10
+             */
+            quantity: number;
+            /** @example Compra proveedor X */
+            reason?: Record<string, never> | null;
+            /**
+             * @description Clave única para reintentos seguros
+             * @example mov-2026-12-01-0001
+             */
+            idempotencyKey: string;
         };
         FileResponseDto: {
             id: string;
@@ -1670,6 +1829,263 @@ export interface operations {
                 };
             };
             /** @description Falta el permiso products.update */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WarehousesController_list: {
+        parameters: {
+            query?: {
+                isActive?: "true" | "false";
+                search?: string;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedWarehousesDto"];
+                };
+            };
+            /** @description Token ausente o no válido */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Falta el permiso warehouses.read */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WarehousesController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateWarehouseDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseResponseDto"];
+                };
+            };
+            /** @description Falta el permiso warehouses.create */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WarehousesController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseResponseDto"];
+                };
+            };
+            /** @description Almacén no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WarehousesController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateWarehouseDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseResponseDto"];
+                };
+            };
+            /** @description Falta el permiso warehouses.update */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WarehousesController_updateStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateWarehouseStatusDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseResponseDto"];
+                };
+            };
+            /** @description Falta el permiso warehouses.update */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    InventoryController_listMovements: {
+        parameters: {
+            query?: {
+                warehouseId?: string;
+                productId?: string;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedMovementsDto"];
+                };
+            };
+            /** @description Token ausente o no válido */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Falta el permiso inventory.read */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    InventoryController_createMovement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMovementDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovementResponseDto"];
+                };
+            };
+            /** @description Falta el permiso inventory.create_movement */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    InventoryController_stock: {
+        parameters: {
+            query?: {
+                warehouseId?: string;
+                productId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockResponseDto"][];
+                };
+            };
+            /** @description Falta el permiso inventory.read */
             403: {
                 headers: {
                     [name: string]: unknown;

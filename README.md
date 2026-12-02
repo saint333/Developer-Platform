@@ -2,7 +2,7 @@
 
 Plataforma propia para construir aplicaciones empresariales reutilizables (inventario, compras y ventas, administración, dashboards) a partir de una base técnica común y módulos de negocio independientes.
 
-> **Estado: FASE 4 en curso y primera porción de FASE 5 completada.** Catálogo de **categorías y productos** con backend NestJS, permisos RBAC, validación Zod, auditoría, pruebas de servicio y frontend Next.js en `/catalog`. Se mantienen la base de FASE 3 (autenticación con cookies HttpOnly y refresh rotativo, usuarios, roles, permisos, archivos, notificaciones, Swagger y health) y el Design System de FASE 2. FASE 5 incorpora contrato OpenAPI, `packages/api-client` tipado, Changesets y CI ampliada; publicación privada y E2E siguen pendientes.
+> **Estado: FASE 4 cerrada (alcance reducido, ADR 015) y FASE 5 verificada salvo publicación privada.** Productos, categorías, almacenes e inventario con backend NestJS, permisos RBAC, validación Zod, auditoría, pruebas y frontend Next.js en `/catalog` e `/inventory`. El inventario usa movimientos con saldo derivado, rechazo de saldo negativo e idempotencia (ADR 014). Se mantienen la base de FASE 3 y el Design System de FASE 2. FASE 5 incorpora contrato OpenAPI, `packages/api-client` tipado, Changesets, CI ampliada y E2E con Playwright; queda decidir el registry privado.
 
 ## Documentación
 
@@ -16,6 +16,7 @@ Plataforma propia para construir aplicaciones empresariales reutilizables (inven
 | [docs/architecture/modular-system.md](docs/architecture/modular-system.md) | Módulos del backend y dependencias permitidas |
 | [docs/modules/core.md](docs/modules/core.md) | Endpoints y permisos de los módulos núcleo |
 | [docs/modules/catalog.md](docs/modules/catalog.md) | Endpoints, permisos y frontend del catálogo (FASE 4) |
+| [docs/modules/inventory.md](docs/modules/inventory.md) | Almacenes, movimientos y saldos (FASE 4) |
 | [docs/standards/conventions.md](docs/standards/conventions.md) | Estándares de código, API, Git y documentación |
 | [docs/decisions/](docs/decisions/) | ADR (decisiones técnicas) |
 | [plan_maestro.md](plan_maestro.md) | Visión y especificación original del proyecto |
@@ -24,6 +25,8 @@ Plataforma propia para construir aplicaciones empresariales reutilizables (inven
 | [docs/decisions/011-phase-3-closure.md](docs/decisions/011-phase-3-closure.md) | Cierre de FASE 3 y alcance diferido |
 | [docs/decisions/012-phase-4-catalog.md](docs/decisions/012-phase-4-catalog.md) | Primera porción de FASE 4: catálogo |
 | [docs/decisions/013-phase-5-quality.md](docs/decisions/013-phase-5-quality.md) | FASE 5: auditoría del Design System, OpenAPI, cliente y Changesets |
+| [docs/decisions/014-phase-4-inventory.md](docs/decisions/014-phase-4-inventory.md) | Inventario por movimientos, saldo derivado e idempotencia |
+| [docs/decisions/015-phase-4-scope.md](docs/decisions/015-phase-4-scope.md) | Cierre de FASE 4: alcance reducido y módulos aplazados |
 
 ## Stack
 
@@ -64,11 +67,11 @@ pnpm run openapi:check     # Verifica que contrato y cliente estén sincronizado
 
 ## Próximo paso
 
-Continuar la FASE 4 con variantes de producto, clientes, proveedores, almacenes, inventario,
-compras, ventas y reportes. El alcance está en
-[DEVELOPER-PLATFORM-ARCHITECTURE.md](DEVELOPER-PLATFORM-ARCHITECTURE.md) §7 y las decisiones
-del catálogo en [ADR 012](docs/decisions/012-phase-4-catalog.md).
+Cerrar la FASE 5 con la decisión del registry privado y la publicación de paquetes, y adaptar
+`apps/web` al cliente generado. Después puede iniciarse la FASE 6 (CLI generador).
 
-Para cerrar FASE 5 faltan el registry privado, la publicación, E2E con Playwright y adaptar
-`apps/web` al cliente generado. Pendientes conscientes: recuperación de contraseña autoservicio
-cuando se elija proveedor de email (ADR 011) y aislamiento multi-tenant (ADR 006).
+Los módulos aplazados de la FASE 4 (variantes, clientes, proveedores, compras, ventas y
+reportes) están en [ADR 015](docs/decisions/015-phase-4-scope.md). Pendientes conscientes: los
+flujos E2E de gestión de usuarios y permisos (no hay UI de usuarios todavía), recuperación de
+contraseña autoservicio cuando se elija proveedor de email (ADR 011) y aislamiento multi-tenant
+(ADR 006).

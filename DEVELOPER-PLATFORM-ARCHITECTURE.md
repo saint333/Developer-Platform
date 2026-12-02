@@ -144,7 +144,28 @@ Cada módulo expone solo su `index.ts`. El acceso a tablas de otro módulo está
 - `pnpm run lint`, `pnpm run typecheck`, `pnpm run test` y `pnpm run build` pasan desde la raíz.
 - Documentación de módulos y estándares en `docs/modules/core.md` y `docs/standards/conventions.md`.
 
-### Estado parcial de FASE 4 (catálogo)
+### Estado de FASE 4 (cerrada)
+
+Alcance cerrado en [ADR 015](docs/decisions/015-phase-4-scope.md): Productos, Categorías,
+Almacenes e Inventario. Variantes, clientes, proveedores, compras, ventas y reportes quedan
+fuera de la fase.
+
+- Modelos `Category` y `Product` con migración aplicada; sin columna de stock (ADR 012).
+- Modelos `Warehouse` e `InventoryMovement` con migración aplicada; el saldo se deriva de los
+  movimientos y no existe columna de stock (ADR 014).
+- Endpoints `/categories`, `/products`, `/warehouses` e `/inventory/*` con paginación, filtros,
+  estado y RBAC (`categories.*`, `products.*`, `warehouses.*`, `inventory.*`).
+- Inventario con movimientos `IN`/`OUT`/`ADJUSTMENT`, rechazo de saldo negativo en transacción
+  Serializable, movimientos inmutables e `idempotencyKey` única.
+- Validación Zod y auditoría en todos los módulos.
+- Pruebas: 12 suites y 57 pruebas unitarias de API en verde, más 2 de integración contra
+  PostgreSQL en una base aislada (`TEST_DATABASE_URL`). Sin la variable, la suite de integración
+  se omite.
+- Frontend `/catalog/*` y `/inventory/*` con TanStack Query, React Hook Form y Zod.
+- Verificado: `pnpm run lint`, `pnpm run typecheck`, `pnpm run test`, `pnpm run build` y
+  `pnpm run openapi:check` desde la raíz, y el flujo autenticado con Playwright.
+
+#### Detalle del catálogo
 
 - Modelos `Category` y `Product` con migración aplicada; sin columna de stock (ADR 012).
 - Endpoints `/categories` y `/products` con paginación, filtros, estado y RBAC (`categories.*`,
@@ -158,7 +179,7 @@ Cada módulo expone solo su `index.ts`. El acceso a tablas de otro módulo está
   semilla.
 - Documentación en `docs/modules/catalog.md` y ADR 012.
 
-### Estado parcial de FASE 5
+### Estado de FASE 5 (verificada salvo publicación privada)
 
 - Auditoría del Design System: catálogo completo (tokens, primitivas, compuestos, layouts y
   Storybook). Se cerró el único hueco de pruebas con `CommandMenu` (3 pruebas nuevas).
@@ -168,9 +189,14 @@ Cada módulo expone solo su `index.ts`. El acceso a tablas de otro módulo está
   comprobación de sincronización en CI. No importa Prisma.
 - Parámetros de paginación y filtros documentados con `@ApiQuery` en los listados.
 - Changesets configurado con SemVer; primer changeset para el cliente API.
-- CI añade build de Storybook y `openapi:check`.
-- Pendiente: publicación privada (registry sin decidir), E2E Playwright (sin credenciales de
-  semilla) y adaptación de `apps/web` al cliente generado.
+- E2E con Playwright en `e2e/auth.spec.ts`: navegación protegida sin sesión, inicio de sesión,
+  persistencia tras recarga y cierre de sesión, más rechazo de credenciales inválidas. 2 pruebas
+  en verde contra la API y PostgreSQL reales. Requiere `E2E_ADMIN_PASSWORD` (o
+  `SEED_ADMIN_PASSWORD`); sin ella se omiten.
+- CI añade build de Storybook, `openapi:check` y un trabajo `e2e` con PostgreSQL 17, migraciones
+  (`db:deploy`), seed y arranque de la API.
+- Pendiente: publicación privada (registry sin decidir) y adaptación de `apps/web` al cliente
+  generado.
 
 ## 8. Diagramas adicionales
 
@@ -193,6 +219,8 @@ Los diagramas de módulos de negocio (inventario, compras, ventas) se crearán e
 | [011](docs/decisions/011-phase-3-closure.md) | Cierre de FASE 3 y alcance diferido | Aceptado |
 | [012](docs/decisions/012-phase-4-catalog.md) | Primera porción de FASE 4: catálogo | Aceptado |
 | [013](docs/decisions/013-phase-5-quality.md) | FASE 5: auditoría del Design System, OpenAPI, cliente y Changesets | Aceptada parcialmente |
+| [014](docs/decisions/014-phase-4-inventory.md) | Inventario por movimientos, saldo derivado e idempotencia | Aceptado |
+| [015](docs/decisions/015-phase-4-scope.md) | Cierre de FASE 4: alcance reducido y módulos aplazados | Aceptado |
 
 ## 10. Pendientes (no decididos)
 

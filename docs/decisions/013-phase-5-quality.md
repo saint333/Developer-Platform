@@ -56,7 +56,22 @@ neutral y no filtran entidades Prisma.
 ### CI
 
 `.github/workflows/ci.yml` ejecuta lint, typecheck, tests, build, build de Storybook y
-`openapi:check`. La exportación recibe variables de entorno ficticias porque no abre conexión a
+`openapi:check`.
+
+### E2E
+
+- `playwright.config.ts` arranca `apps/web` (o reutiliza un servidor existente) contra
+  `http://localhost:3000`, con Chromium y un solo worker.
+- `e2e/auth.spec.ts` cubre navegación protegida sin sesión, inicio de sesión, persistencia tras
+  recarga, cierre de sesión y rechazo de credenciales inválidas. Sin `E2E_ADMIN_PASSWORD` (o
+  `SEED_ADMIN_PASSWORD`) las pruebas se omiten, igual que la suite de integración de la API.
+- El workflow añade el trabajo `e2e` con PostgreSQL 17, `db:deploy`, seed, arranque de la API y
+  `pnpm run test:e2e`.
+
+### Pendiente
+
+La publicación privada sigue sin decidir: no hay registry elegido (AGENTS §17). El alcance de
+FASE 4 se fijó en el ADR 015. La exportación recibe variables de entorno ficticias porque no abre conexión a
 PostgreSQL.
 
 ## Consecuencias

@@ -1,0 +1,89 @@
+"use client";
+
+import { Button, ThemeToggle } from "@developer-platform/ui";
+import { DashboardLayout, type NavItem, type RenderLink } from "@developer-platform/layouts";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Boxes, LogOut, Warehouse, ArrowLeftRight } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useState, type ReactNode } from "react";
+
+import { ApiError } from "../api/client";
+import { AuthProvider, useAuth } from "../auth/auth-provider";
+import { RequireAuth } from "../auth/require-auth";
+
+export function InventoryShell({ children }: { children: ReactNode }) {
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: {
+            refetchOnWindowFocus: false,
+            retry: (failureCount, error) =>
+              !(error instanceof ApiError && [401, 403, 404].includes(error.status)) &&
+              failureCount < 1,
+          },
+        },
+      }),
+  );
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <InventoryFrame>{children}</InventoryFrame>
+      </AuthProvider>
+    </QueryClientProvider>
+  );
+}
+
+function InventoryFrame({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const { status, signOut } = useAuth();
+
+  const navItems: NavItem[] = [
+    {
+      label: "Almacenes",
+      href: "/inventory/warehouses",
+      icon: Warehouse,
+      active: pathname.startsWith("/inventory/warehouses"),
+    },
+    {
+      label: "Movimientos",
+      href: "/inventory/movements",
+      icon: ArrowLeftRight,
+      active: pathname.startsWith("/inventory/movements"),
+    },
+  ];
+
+  const renderLink: RenderLink = (item, className) => {
+    const Icon = item.icon;
+    return (
+      <Link href={item.href} className={className} aria-current={item.active ? "page" : undefined}>
+        {Icon ? <Icon aria-hidden="true" className="size-4 shrink-0" /> : null}
+        <span className="flex-1">{item.label}</span>
+      </Link>
+    );
+  };
+
+  return (
+    <DashboardLayout
+      navItems={navItems}
+      brand={{ name: "Developer Platform", href: "/inventory/warehouses", icon: Boxes }}
+      title="Inventario"
+      actions={<ThemeToggle />}
+      userMenu={
+        status === "authenticated" ? (
+          <Button variant="ghost" size="sm" onClick={() => void signOut()}>
+            <LogOut aria-hidden="true" className="size-4" />
+            Salir
+          </Button>
+        ) : null
+      }
+      renderLink={renderLink}
+    >
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+        <RequireAuth>{children}</RequireAuth>
+      </div>
+    </DashboardLayout>
+  );
+}
