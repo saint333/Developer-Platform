@@ -1,0 +1,144 @@
+import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { Prisma } from "../../infrastructure/prisma/generated/client";
+import { PrismaService } from "../../infrastructure/prisma/prisma.module";
+import { AuditService } from "../audit";
+import { ProductsService } from "../products";
+import type {
+  CreateVariantInput,
+  ListVariantsQuery,
+  UpdateVariantInput,
+  UpdateVariantStatusInput,
+} from "./dto/variant-input.dto";
+
+const variantSelect = {
+  id: true,
+  productId: true,
+  sku: true,
+  name: true,
+  price: true,
+  isActive: true,
+  createdAt: true,
+  updatedAt: true,
+} satisfies Prisma.ProductVariantSelect;
+
+export type VariantRow = Prisma.ProductVariantGetPayload<{ select: typeof variantSelect }>;
+
+/** Casos de uso de variantes. Las variantes no tienen saldo propio: el inventario sigue por producto (ADR 014). */
+@Injectable()
+export class VariantsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly products: ProductsService,
+  ) {}
+
+  async list(query: ListVariantsQuery): Promise<{ items: VariantRow[]; total: number }> {
+    const where: Prisma.ProductVariantWhereInput = {
+      ...(query.productId ? { productId: query.productId } : {}),
+      ...(query.isActive === undefined ? {} : { isActive: query.isActive }),
+    };
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.productVariant.findMany({
+        where,
+        select: variantSelect,
+        orderBy: { name: "asc" },
+        skip: (query.page - 1) * query.pageSize,
+        take: query.pageSize,
+      }),
+      this.prisma.productVariant.count({ where }),
+    ]);
+    return { items, total };
+  }
+
+  async getById(id: string): Promise<VariantRow> {
+    const variant = await this.prisma.productVariant.findUnique({
+      where: { id },
+      select: variantSelect,
+    });
+    if (!variant) {
+      throw new NotFoundException("Variante no encontrada");
+    }
+    return variant;
+  }
+
+  async create(input: CreateVariantInput, actorId: string): Promise<VariantRow> {
+    await this.products.getById(input.productId);
+    try {
+      const variant = await this.prisma.productVariant.create({
+        data: {
+          productId: input.productId,
+          sku: input.sku,
+          name: input.name,
+          price: input.price == null ? null : new Prisma.Decimal(input.price),
+        },
+        select: variantSelect,
+      });
+      await this.audit.record({
+        actorId,
+        action: "variant.created",
+        entityType: "variant",
+        entityId: variant.id,
+      });
+      return variant;
+    } catch (error) {
+      throw mapUniqueSku(error);
+    }
+  }
+
+  async update(id: string, input: UpdateVariantInput, actorId: string): Promise<VariantRow> {
+    await this.getById(id);
+    try {
+      const variant = await this.prisma.productVariant.update({
+        where: { id },
+        data: {
+          sku: input.sku,
+          name: input.name,
+          price:
+            input.price === undefined
+              ? undefined
+              : input.price === null
+                ? null
+                : new Prisma.Decimal(input.price),
+        },
+        select: variantSelect,
+      });
+      await this.audit.record({
+        actorId,
+        action: "variant.updated",
+        entityType: "variant",
+        entityId: id,
+        metadata: { fields: Object.keys(input) },
+      });
+      return variant;
+    } catch (error) {
+      throw mapUniqueSku(error);
+    }
+  }
+
+  async updateStatus(
+    id: string,
+    input: UpdateVariantStatusInput,
+    actorId: string,
+  ): Promise<VariantRow> {
+    await this.getById(id);
+    const variant = await this.prisma.productVariant.update({
+      where: { id },
+      data: { isActive: input.isActive },
+      select: variantSelect,
+    });
+    await this.audit.record({
+      actorId,
+      action: input.isActive ? "variant.activated" : "variant.deactivated",
+      entityType: "variant",
+      entityId: id,
+    });
+    return variant;
+  }
+}
+
+function mapUniqueSku(error: unknown): unknown {
+  if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+    return new ConflictException("El SKU de la variante ya existe");
+  }
+  return error;
+}

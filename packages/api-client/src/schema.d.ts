@@ -356,6 +356,54 @@ export interface paths {
         patch: operations["ProductsController_updateStatus"];
         trace?: never;
     };
+    "/variants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VariantsController_list"];
+        put?: never;
+        post: operations["VariantsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/variants/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VariantsController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["VariantsController_update"];
+        trace?: never;
+    };
+    "/variants/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["VariantsController_updateStatus"];
+        trace?: never;
+    };
     "/warehouses": {
         parameters: {
             query?: never;
@@ -787,6 +835,45 @@ export interface components {
             categoryId?: Record<string, never> | null;
         };
         UpdateProductStatusDto: {
+            isActive: boolean;
+        };
+        VariantResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            productId: string;
+            sku: string;
+            name: string;
+            /** @example 24.90 */
+            price: Record<string, never> | null;
+            isActive: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        PaginatedVariantsDto: {
+            items: components["schemas"]["VariantResponseDto"][];
+            total: number;
+            page: number;
+            pageSize: number;
+        };
+        CreateVariantDto: {
+            /** Format: uuid */
+            productId: string;
+            /** @example CAM-001-M-RJ */
+            sku: string;
+            /** @example Talla M, rojo */
+            name: string;
+            /** @description Precio propio; si es null, se usa el del producto */
+            price?: Record<string, never> | null;
+        };
+        UpdateVariantDto: {
+            sku?: string;
+            name?: string;
+            price?: Record<string, never> | null;
+        };
+        UpdateVariantStatusDto: {
             isActive: boolean;
         };
         WarehouseResponseDto: {
@@ -1829,6 +1916,166 @@ export interface operations {
                 };
             };
             /** @description Falta el permiso products.update */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VariantsController_list: {
+        parameters: {
+            query?: {
+                isActive?: "true" | "false";
+                productId?: string;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedVariantsDto"];
+                };
+            };
+            /** @description Token ausente o no válido */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Falta el permiso variants.read */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VariantsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateVariantDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VariantResponseDto"];
+                };
+            };
+            /** @description Falta el permiso variants.create */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VariantsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VariantResponseDto"];
+                };
+            };
+            /** @description Variante no encontrada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VariantsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateVariantDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VariantResponseDto"];
+                };
+            };
+            /** @description Falta el permiso variants.update */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VariantsController_updateStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateVariantStatusDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VariantResponseDto"];
+                };
+            };
+            /** @description Falta el permiso variants.update */
             403: {
                 headers: {
                     [name: string]: unknown;

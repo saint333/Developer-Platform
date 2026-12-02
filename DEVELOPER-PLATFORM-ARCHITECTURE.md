@@ -111,7 +111,7 @@ Cada módulo expone solo su `index.ts`. El acceso a tablas de otro módulo está
 | 1 | Fundación técnica: monorepo, Next.js, NestJS, PostgreSQL, Prisma, Docker Compose, ESLint, Prettier, CI | **Completada** (ver [setup.md](docs/development/setup.md)) |
 | 2 | Design System: tokens, temas, primitives, compuestos, layouts, DataTable, gráficos, Storybook | **Completada** (ADR 009) |
 | 3 | Backend Core: auth, usuarios, roles, permisos, auditoría, notificaciones, archivos, Swagger, health | **Completada** (ADR 010 y ADR 011) |
-| 4 | Módulos de negocio: productos, categorías, variantes, clientes, proveedores, almacenes, inventario, compras, ventas, reportes | **Cerrada con alcance reducido**: catálogo, almacenes e inventario (ADR 015); resto aplazado |
+| 4 | Módulos de negocio: productos, categorías, variantes, clientes, proveedores, almacenes, inventario, compras, ventas, reportes | **Reabierta (ADR 019)**: catálogo, almacenes, inventario y variantes entregados (ADR 015 y ADR 020); clientes, proveedores, compras, ventas y reportes en curso |
 | 5 | Calidad y publicación: E2E, OpenAPI, cliente API, Changesets, publicación privada, CI/CD | **Completada**: OpenAPI, cliente, Changesets, CI, E2E y publicación (ADR 013 y ADR 016) |
 | 6 | CLI generador de proyectos | **Completada**: plantilla y módulos seleccionables, validación de dependencias y configuración inicial (ADR 017) |
 | 7 | Dos aplicaciones de validación (tienda de ropa y almacén de fábrica) | **Completada**: ambas generadas con el CLI, instaladas desde GitHub Packages, con typecheck y build correctos (ADR 018) |
@@ -164,6 +164,18 @@ fuera de la fase.
 - Frontend `/catalog/*` y `/inventory/*` con TanStack Query, React Hook Form y Zod.
 - Verificado: `pnpm run lint`, `pnpm run typecheck`, `pnpm run test`, `pnpm run build` y
   `pnpm run openapi:check` desde la raíz, y el flujo autenticado con Playwright.
+
+#### Reapertura de FASE 4 (ADR 019)
+
+Los módulos aplazados se implementan de uno en uno (ADR 019). Estado de los incrementos:
+
+- **Variantes (entregado, ADR 020):** modelo `ProductVariant` ligado a `Product` con borrado en
+  cascada, `sku` único global, `name`, `price Decimal(12,2)?` que hereda el del producto cuando es
+  nulo, `isActive` y timestamps. Endpoints `/variants` con paginación, filtros `productId` e
+  `isActive`, consulta, alta, edición y estado; permisos `variants.read/create/update`.
+  Migración `20261202232226_add_product_variants`. Sin stock por variante: el inventario sigue por
+  producto (ADR 014). 8 pruebas unitarias y 2 de integración.
+- **Clientes, proveedores, compras, ventas y reportes:** pendientes.
 
 #### Detalle del catálogo
 
@@ -257,6 +269,8 @@ Los diagramas de módulos de negocio (inventario, compras, ventas) se crearán e
 | [016](docs/decisions/016-github-packages.md) | GitHub Packages como registry privado | Aceptado |
 | [017](docs/decisions/017-project-generator.md) | Generador de proyectos, plantillas y módulos seleccionables | Aceptado |
 | [018](docs/decisions/018-phase-7-validation.md) | FASE 7: validación con dos aplicaciones reales (tienda y almacén) | Aceptado |
+| [019](docs/decisions/019-phase-4-reopened-modules.md) | Reapertura de los módulos aplazados de FASE 4 y orden de implementación | Aceptada |
+| [020](docs/decisions/020-product-variants.md) | Módulo de variantes de producto | Aceptada |
 
 ## 10. Pendientes (no decididos)
 

@@ -2,7 +2,7 @@
 
 Plataforma propia para construir aplicaciones empresariales reutilizables (inventario, compras y ventas, administración, dashboards) a partir de una base técnica común y módulos de negocio independientes.
 
-> **Estado: FASE 4 cerrada (alcance reducido, ADR 015) y FASE 5 verificada.** Productos, categorías, almacenes e inventario con backend NestJS, permisos RBAC, validación Zod, auditoría, pruebas y frontend Next.js en `/catalog` e `/inventory`. El inventario usa movimientos con saldo derivado, rechazo de saldo negativo e idempotencia (ADR 014). Se mantienen la base de FASE 3 y el Design System de FASE 2. FASE 5 incorpora contrato OpenAPI, `packages/api-client` tipado, Changesets, CI ampliada, E2E con Playwright y publicación en GitHub Packages con scope `@saint333` (ADR 016). Los paquetes se publican compilados (`dist` + declaraciones) y su consumo está validado desde un proyecto externo (ADR 013). **FASE 6 cerrada:** CLI generador `@saint333/create-app` en `tooling/cli` con selección de plantilla y de módulos, validación de dependencias, configuración inicial en `platform.config.json`, instalación, Git y documentación (ADR 017). Verificado generando dos aplicaciones con perfiles de módulos distintos; en una de ellas se instalaron `@saint333/*` desde GitHub Packages y pasaron typecheck y build, incluidos archivos `.tsx`. **FASE 7 completada (ADR 018):** se generaron la aplicación de tienda de ropa y la de almacén de fábrica con los módulos del plan maestro, se instalaron desde GitHub Packages y pasaron typecheck y build.
+> **Estado: FASE 4 reabierta (ADR 019) y FASE 5 verificada.** Entregados productos, categorías, variantes (ADR 020), almacenes e inventario con backend NestJS, permisos RBAC, validación Zod, auditoría, pruebas y frontend Next.js en `/catalog` e `/inventory`. El inventario usa movimientos con saldo derivado, rechazo de saldo negativo e idempotencia (ADR 014). Se mantienen la base de FASE 3 y el Design System de FASE 2. FASE 5 incorpora contrato OpenAPI, `packages/api-client` tipado, Changesets, CI ampliada, E2E con Playwright y publicación en GitHub Packages con scope `@saint333` (ADR 016). Los paquetes se publican compilados (`dist` + declaraciones) y su consumo está validado desde un proyecto externo (ADR 013). **FASE 6 cerrada:** CLI generador `@saint333/create-app` en `tooling/cli` con selección de plantilla y de módulos, validación de dependencias, configuración inicial en `platform.config.json`, instalación, Git y documentación (ADR 017). Verificado generando dos aplicaciones con perfiles de módulos distintos; en una de ellas se instalaron `@saint333/*` desde GitHub Packages y pasaron typecheck y build, incluidos archivos `.tsx`. **FASE 7 completada (ADR 018):** se generaron la aplicación de tienda de ropa y la de almacén de fábrica con los módulos del plan maestro, se instalaron desde GitHub Packages y pasaron typecheck y build.
 
 ## Documentación
 
@@ -28,6 +28,8 @@ Plataforma propia para construir aplicaciones empresariales reutilizables (inven
 | [docs/decisions/017-project-generator.md](docs/decisions/017-project-generator.md) | FASE 6: generador de proyectos `tooling/cli` y plantilla base |
 | [docs/decisions/014-phase-4-inventory.md](docs/decisions/014-phase-4-inventory.md) | Inventario por movimientos, saldo derivado e idempotencia |
 | [docs/decisions/015-phase-4-scope.md](docs/decisions/015-phase-4-scope.md) | Cierre de FASE 4: alcance reducido y módulos aplazados |
+| [docs/decisions/019-phase-4-reopened-modules.md](docs/decisions/019-phase-4-reopened-modules.md) | Reapertura de los módulos aplazados de FASE 4 |
+| [docs/decisions/020-product-variants.md](docs/decisions/020-product-variants.md) | Módulo de variantes de producto |
 
 ## Stack
 
@@ -96,11 +98,9 @@ Detalles de versiones y consumo en [comandos](docs/development/commands.md) y [A
 
 ## Próximo paso
 
-FASE 6: CLI generador de proyectos. El consumo de los paquetes ya está validado en un proyecto
-externo; falta verificar la instalación contra el registry con un token de `read:packages`.
-
-Los módulos aplazados de la FASE 4 (variantes, clientes, proveedores, compras, ventas y
-reportes) están en [ADR 015](docs/decisions/015-phase-4-scope.md). Pendientes conscientes: los
+FASE 4 reabierta (ADR 019): variantes ya está entregado (ADR 020) y el siguiente incremento es
+clientes. Los seis módulos aplazados se implementan de uno en uno, con su propio ADR de diseño,
+pruebas y verificación antes de pasar al siguiente. Pendientes conscientes: los
 flujos E2E de gestión de usuarios y permisos (no hay UI de usuarios todavía), recuperación de
 contraseña autoservicio cuando se elija proveedor de email (ADR 011) y aislamiento multi-tenant
 (ADR 006).

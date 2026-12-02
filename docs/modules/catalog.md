@@ -1,7 +1,9 @@
 # Catálogo: categorías y productos (FASE 4, primera porción)
 
-Primera porción vertical de la FASE 4. Alcance: categorías y productos, sin variantes ni
-inventario. Las decisiones estructurales están en [ADR 012](../decisions/012-phase-4-catalog.md).
+Primera porción vertical de la FASE 4. Alcance: categorías, productos y variantes; el inventario
+está en [inventory.md](./inventory.md). Las decisiones estructurales están en
+[ADR 012](../decisions/012-phase-4-catalog.md) y, para variantes, en
+[ADR 020](../decisions/020-product-variants.md).
 
 ## Modelo de datos
 
@@ -9,8 +11,10 @@ inventario. Las decisiones estructurales están en [ADR 012](../decisions/012-ph
   `products`.
 - `Product`: `id`, `sku` único, `name`, `description?`, `price Decimal(12,2)`, `cost?`,
   `categoryId?` con `onDelete: SetNull`, `isActive`, timestamps e índices por categoría y estado.
-- **No existe una columna de stock.** El inventario se implementará con movimientos en una
-  porción posterior (AGENTS §9).
+- `ProductVariant`: `id`, `productId` con `onDelete: Cascade`, `sku` único, `name`,
+  `price Decimal(12,2)?` (si es nulo aplica el del producto), `isActive`, timestamps.
+- **No existe una columna de stock.** El inventario se deriva de movimientos, por producto
+  (ADR 014); las variantes todavía no tienen saldo propio (ADR 020).
 
 ## Endpoints
 
@@ -34,6 +38,16 @@ inventario. Las decisiones estructurales están en [ADR 012](../decisions/012-ph
 | `PATCH` | `/products/:id` | `products.update` |
 | `PATCH` | `/products/:id/status` | `products.update` |
 
+### Variantes
+
+| Método | Ruta | Permiso |
+|---|---|---|
+| `GET` | `/variants?page=&pageSize=&productId=&isActive=` | `variants.read` |
+| `POST` | `/variants` | `variants.create` |
+| `GET` | `/variants/:id` | `variants.read` |
+| `PATCH` | `/variants/:id` | `variants.update` |
+| `PATCH` | `/variants/:id/status` | `variants.update` |
+
 Los listados devuelven `{ items, total, page, pageSize }`. No hay borrado físico: el estado se
 cambia con los endpoints `/status` y se conserva el histórico de auditoría.
 
@@ -45,6 +59,9 @@ cambia con los endpoints `/status` y se conserva el histórico de auditoría.
 - Precio y coste son importes no negativos con dos decimales; el coste puede ser nulo.
 - `categoryId` debe existir. Productos valida la categoría mediante
   `CategoriesService.ensureExists`, sin leer su tabla directamente.
+- El `productId` de una variante debe existir; Variantes valida con `ProductsService.getById`,
+  sin leer la tabla de productos directamente. El SKU de la variante es único global y se
+  normaliza a mayúsculas.
 - Cada alta, edición y cambio de estado se registra en auditoría.
 
 ## Frontend
@@ -61,9 +78,9 @@ de entrada mientras no exista una UI de autenticación dedicada.
 
 ## Fuera de alcance de esta porción
 
-- Variantes de producto, clientes, proveedores, compras, ventas y reportes. Almacenes e
-  inventario se entregan en [inventory.md](./inventory.md); los demás módulos quedan aplazados
-  según [ADR 015](../decisions/015-phase-4-scope.md).
+- Clientes, proveedores, compras, ventas y reportes. Se implementan de uno en uno según
+  [ADR 019](../decisions/019-phase-4-reopened-modules.md).
+- Stock por variante: requiere un ADR propio (ADR 020).
 - Contratos y cliente API generados (FASE 5).
 - `packages/validation`: los esquemas permanecen locales hasta que exista un consumidor que
   justifique el paquete y su build para NestJS.
