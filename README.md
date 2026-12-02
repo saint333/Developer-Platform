@@ -2,7 +2,7 @@
 
 Plataforma propia para construir aplicaciones empresariales reutilizables (inventario, compras y ventas, administración, dashboards) a partir de una base técnica común y módulos de negocio independientes.
 
-> **Estado: FASE 4 cerrada (alcance reducido, ADR 015) y FASE 5 verificada.** Productos, categorías, almacenes e inventario con backend NestJS, permisos RBAC, validación Zod, auditoría, pruebas y frontend Next.js en `/catalog` e `/inventory`. El inventario usa movimientos con saldo derivado, rechazo de saldo negativo e idempotencia (ADR 014). Se mantienen la base de FASE 3 y el Design System de FASE 2. FASE 5 incorpora contrato OpenAPI, `packages/api-client` tipado, Changesets, CI ampliada, E2E con Playwright y publicación en GitHub Packages con scope `@saint333` (ADR 016). Los paquetes se publican compilados (`dist` + declaraciones) y su consumo está validado desde un proyecto externo (ADR 013). FASE 6 en curso: CLI generador `@saint333/create-app` en `tooling/cli` con plantilla base mínima (ADR 017); la instalación real de `@saint333/*` desde GitHub Packages está verificada en una aplicación generada, incluidos archivos `.tsx`.
+> **Estado: FASE 4 cerrada (alcance reducido, ADR 015) y FASE 5 verificada.** Productos, categorías, almacenes e inventario con backend NestJS, permisos RBAC, validación Zod, auditoría, pruebas y frontend Next.js en `/catalog` e `/inventory`. El inventario usa movimientos con saldo derivado, rechazo de saldo negativo e idempotencia (ADR 014). Se mantienen la base de FASE 3 y el Design System de FASE 2. FASE 5 incorpora contrato OpenAPI, `packages/api-client` tipado, Changesets, CI ampliada, E2E con Playwright y publicación en GitHub Packages con scope `@saint333` (ADR 016). Los paquetes se publican compilados (`dist` + declaraciones) y su consumo está validado desde un proyecto externo (ADR 013). **FASE 6 cerrada:** CLI generador `@saint333/create-app` en `tooling/cli` con selección de plantilla y de módulos, validación de dependencias, configuración inicial en `platform.config.json`, instalación, Git y documentación (ADR 017). Verificado generando dos aplicaciones con perfiles de módulos distintos; en una de ellas se instalaron `@saint333/*` desde GitHub Packages y pasaron typecheck y build, incluidos archivos `.tsx`. La FASE 7 (aplicaciones de validación) queda pendiente.
 
 ## Documentación
 
@@ -65,6 +65,21 @@ pnpm run openapi:export    # Compila la API y escribe packages/api-client/openap
 pnpm run openapi:generate  # Genera los tipos del cliente
 pnpm run openapi:check     # Verifica que contrato y cliente estén sincronizados
 ```
+
+## Generador de proyectos
+
+`@saint333/create-app` (`tooling/cli`) crea un proyecto independiente desde una plantilla, elige
+módulos, valida sus dependencias y registra la selección en `platform.config.json`.
+
+```bash
+pnpm --filter @saint333/create-app run build
+node tooling/cli/dist/index.js mi-app --modules=core,users,permissions,products,inventory --no-install
+```
+
+Opciones: `--template=app` (única plantilla hoy), `--modules=a,b` (por defecto `core`),
+`--no-git` y `--no-install`. El CLI imprime los módulos disponibles y las dependencias que faltan.
+La selección es configuración, no copia de código: los módulos de negocio aún no son paquetes
+reutilizables. Detalle en [ADR 017](docs/decisions/017-project-generator.md).
 
 ## Paquetes publicados
 

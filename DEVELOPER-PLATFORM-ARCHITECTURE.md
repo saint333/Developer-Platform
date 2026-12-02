@@ -66,7 +66,7 @@ La estructura objetivo es la de `plan_maestro.md` §4, sin cambios por ahora. Se
 | `packages/contracts` | Tipos y contratos API | Pendiente: el cliente generado cubre el contrato actual |
 | `packages/api-client` | Cliente generado desde OpenAPI | Implementado en FASE 5 |
 | `packages/shared` | Utilidades realmente compartidas | Cuando exista un uso real |
-| `tooling/cli`, `tooling/generators`, `tooling/templates` | Generador de proyectos | FASE 6 |
+| `tooling/cli`, `tooling/templates` | Generador de proyectos y plantillas | FASE 6 (ADR 017); `tooling/generators` no se ha creado por falta de uso |
 
 Nota: `config-eslint`, `config-typescript` y `config-tailwind` se dividen por responsabilidad, tal como indica el plan maestro.
 
@@ -111,9 +111,9 @@ Cada módulo expone solo su `index.ts`. El acceso a tablas de otro módulo está
 | 1 | Fundación técnica: monorepo, Next.js, NestJS, PostgreSQL, Prisma, Docker Compose, ESLint, Prettier, CI | **Completada** (ver [setup.md](docs/development/setup.md)) |
 | 2 | Design System: tokens, temas, primitives, compuestos, layouts, DataTable, gráficos, Storybook | **Completada** (ADR 009) |
 | 3 | Backend Core: auth, usuarios, roles, permisos, auditoría, notificaciones, archivos, Swagger, health | **Completada** (ADR 010 y ADR 011) |
-| 4 | Módulos de negocio: productos, categorías, variantes, clientes, proveedores, almacenes, inventario, compras, ventas, reportes | **En curso**: catálogo de categorías y productos (ADR 012) |
-| 5 | Calidad y publicación: E2E, OpenAPI, cliente API, Changesets, publicación privada, CI/CD | **En curso**: OpenAPI, cliente API, Changesets y CI (ADR 013); E2E y publicación pendientes |
-| 6 | CLI generador de proyectos | **En curso**: CLI mínimo y plantilla base con soporte TSX (ADR 017); instalación real de `@saint333/*` desde GitHub Packages verificada; módulos seleccionables pendientes |
+| 4 | Módulos de negocio: productos, categorías, variantes, clientes, proveedores, almacenes, inventario, compras, ventas, reportes | **Cerrada con alcance reducido**: catálogo, almacenes e inventario (ADR 015); resto aplazado |
+| 5 | Calidad y publicación: E2E, OpenAPI, cliente API, Changesets, publicación privada, CI/CD | **Completada**: OpenAPI, cliente, Changesets, CI, E2E y publicación (ADR 013 y ADR 016) |
+| 6 | CLI generador de proyectos | **Completada**: plantilla y módulos seleccionables, validación de dependencias y configuración inicial (ADR 017) |
 | 7 | Dos aplicaciones de validación (tienda de ropa y almacén de fábrica) | Pendiente |
 
 ### Criterios de aceptación de FASE 1
@@ -206,6 +206,31 @@ fuera de la fase.
 - Estilos para consumidores: `@saint333/layouts/styles.css` incluye los de `ui`; `@source` en cada
   entrada evita depender del escaneo automático de Tailwind sobre `node_modules`.
 
+### Criterios de aceptación de FASE 6 (verificados)
+
+Criterios del plan maestro y su verificación en [ADR 017](docs/decisions/017-project-generator.md):
+
+- **Comando de creación:** `create-saint333-app <nombre>` en `tooling/cli` (`@saint333/create-app`).
+- **Selección de plantilla:** `--template=<nombre>` resuelve `tooling/templates/<nombre>` y rechaza
+  nombres inválidos o plantillas inexistentes. Hoy solo existe `app`.
+- **Selección de módulos:** `--modules=core,users,...` con catálogo en `tooling/cli/src/modules.ts`
+  y por defecto `core`.
+- **Validación de dependencias:** se rechazan módulos desconocidos y se listan las dependencias
+  directas y transitivas que faltan antes de escribir archivos.
+- **Generación de archivos:** copia de la plantilla con sustitución de nombre, versiones publicadas
+  y módulos.
+- **Configuración inicial:** `platform.config.json` con `{ name, template, modules }`; la selección
+  se registra como configuración porque los módulos todavía no son paquetes reutilizables.
+- **Instalación:** `pnpm install` con versiones fijas de `@saint333/*` desde GitHub Packages;
+  verificada con una aplicación generada (typecheck y build en verde).
+- **Inicialización Git:** repositorio con commit inicial; `--no-git` lo desactiva. La plantilla
+  incluye `.gitignore` para no versionar `node_modules/` ni `dist/`.
+- **Documentación:** este ADR, `README.md`, `docs/development/commands.md` y `AGENTS.md`.
+- **Dos aplicaciones diferentes:** `tienda` (catálogo, variantes, clientes, proveedores, inventario,
+  compras, ventas, reportes) y `almacen` (unidades, almacenes, movimientos, transferencias,
+  inventario, compras) generadas con conjuntos de módulos distintos; la primera se instaló,
+  compiló y pasó typecheck.
+
 ## 8. Diagramas adicionales
 
 Los diagramas de módulos de negocio (inventario, compras, ventas) se crearán en la FASE 4, cuando existan los módulos.
@@ -230,6 +255,7 @@ Los diagramas de módulos de negocio (inventario, compras, ventas) se crearán e
 | [014](docs/decisions/014-phase-4-inventory.md) | Inventario por movimientos, saldo derivado e idempotencia | Aceptado |
 | [015](docs/decisions/015-phase-4-scope.md) | Cierre de FASE 4: alcance reducido y módulos aplazados | Aceptado |
 | [016](docs/decisions/016-github-packages.md) | GitHub Packages como registry privado | Aceptado |
+| [017](docs/decisions/017-project-generator.md) | Generador de proyectos, plantillas y módulos seleccionables | Aceptado |
 
 ## 10. Pendientes (no decididos)
 

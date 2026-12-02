@@ -19,12 +19,12 @@ Todos los comandos se ejecutan desde la raíz del repositorio, salvo que se indi
 | `pnpm run openapi:check` | Regenera y falla si el contrato o los tipos no están sincronizados | Verificado |
 | `pnpm run changeset` | Crea un changeset interactivo | Definido; no ejecutado |
 | `pnpm run version-packages` | Aplica versiones y changelogs de Changesets | Definido; no ejecutado |
-| `pnpm run release` | Publica paquetes con Changesets en GitHub Packages | Ejecutado por el trabajo `publish` de CI: `api-client@0.2.0`, `ui@0.1.0`, `layouts@0.1.0` |
+| `pnpm run release` | Publica paquetes con Changesets en GitHub Packages | Ejecutado por el trabajo `publish` de CI: `api-client@0.2.0`, `ui@0.1.1`, `layouts@0.1.1` |
 | `pnpm run dev` | Arranca `dev` de las apps y `tsc --watch` de `ui`, `layouts` y `api-client` (persistente) | Verificado: web en `:3000`, API en `:4000` (`GET /health` → 200) |
 | `pnpm run clean` | Limpia artefactos y `node_modules` | Definido; no ejecutado |
 | `pnpm --filter @saint333/create-app run build` | Compila el CLI generador a `tooling/cli/dist` | Verificado (ADR 017) |
-| `pnpm --filter @saint333/create-app run test` | Pruebas del generador (validación de nombre, copia, versiones fijas) | Verificado: 5 pruebas |
-| `node tooling/cli/dist/index.js <nombre> [--no-git] [--no-install]` | Genera un proyecto desde `tooling/templates/app` en el directorio actual | Verificado: app generada con instalación real de `@saint333/*` desde GitHub Packages, typecheck y build (incluye `.tsx`) |
+| `pnpm --filter @saint333/create-app run test` | Pruebas del generador (nombre, copia, versiones fijas, módulos, dependencias, plantilla) | Verificado: 18 pruebas en 2 archivos |
+| `node tooling/cli/dist/index.js <nombre> [--template=app] [--modules=a,b] [--no-git] [--no-install]` | Genera un proyecto desde `tooling/templates/<plantilla>` en el directorio actual y escribe `platform.config.json` | Verificado: dos apps con módulos distintos; en una, instalación real de `@saint333/*` desde GitHub Packages, typecheck y build (incluye `.tsx`) |
 
 ## Registry (GitHub Packages)
 
