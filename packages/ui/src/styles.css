@@ -1,5 +1,12 @@
 @import "@saint333/config-tailwind";
 
+/*
+ * Tailwind no escanea `node_modules`, así que las clases usadas dentro del paquete
+ * no se generarían en un proyecto consumidor. `./` es `src` en el monorepo y `dist`
+ * en el paquete publicado: la ruta relativa sirve en ambos casos.
+ */
+@source "./";
+
 /* Fondo transparente en el canvas para que cada historia decida su superficie. */
 body {
   background-color: var(--color-background);

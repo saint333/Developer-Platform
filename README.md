@@ -2,7 +2,7 @@
 
 Plataforma propia para construir aplicaciones empresariales reutilizables (inventario, compras y ventas, administración, dashboards) a partir de una base técnica común y módulos de negocio independientes.
 
-> **Estado: FASE 4 cerrada (alcance reducido, ADR 015) y FASE 5 verificada.** Productos, categorías, almacenes e inventario con backend NestJS, permisos RBAC, validación Zod, auditoría, pruebas y frontend Next.js en `/catalog` e `/inventory`. El inventario usa movimientos con saldo derivado, rechazo de saldo negativo e idempotencia (ADR 014). Se mantienen la base de FASE 3 y el Design System de FASE 2. FASE 5 incorpora contrato OpenAPI, `packages/api-client` tipado, Changesets, CI ampliada, E2E con Playwright y publicación en GitHub Packages con scope `@saint333` (ADR 016).
+> **Estado: FASE 4 cerrada (alcance reducido, ADR 015) y FASE 5 verificada.** Productos, categorías, almacenes e inventario con backend NestJS, permisos RBAC, validación Zod, auditoría, pruebas y frontend Next.js en `/catalog` e `/inventory`. El inventario usa movimientos con saldo derivado, rechazo de saldo negativo e idempotencia (ADR 014). Se mantienen la base de FASE 3 y el Design System de FASE 2. FASE 5 incorpora contrato OpenAPI, `packages/api-client` tipado, Changesets, CI ampliada, E2E con Playwright y publicación en GitHub Packages con scope `@saint333` (ADR 016). Los paquetes se publican compilados (`dist` + declaraciones) y su consumo está validado desde un proyecto externo (ADR 013).
 
 ## Documentación
 
@@ -65,10 +65,23 @@ pnpm run openapi:generate  # Genera los tipos del cliente
 pnpm run openapi:check     # Verifica que contrato y cliente estén sincronizados
 ```
 
+## Paquetes publicados
+
+`@saint333/ui`, `@saint333/layouts` y `@saint333/api-client` se publican compilados (`dist` + `.d.ts`)
+en GitHub Packages. Un proyecto externo los consume con `@tailwindcss/postcss` y una sola hoja:
+
+```tsx
+import { Button } from "@saint333/ui";
+import { DashboardLayout } from "@saint333/layouts";
+import "@saint333/layouts/styles.css";
+```
+
+Detalles de versiones y consumo en [comandos](docs/development/commands.md) y [ADR 013](docs/decisions/013-phase-5-quality.md).
+
 ## Próximo paso
 
-Ejecutar la primera publicación real en GitHub Packages y añadir build con `dist` y declaraciones a
-`ui`, `layouts` y `api-client`. Después puede iniciarse la FASE 6 (CLI generador).
+FASE 6: CLI generador de proyectos. El consumo de los paquetes ya está validado en un proyecto
+externo; falta verificar la instalación contra el registry con un token de `read:packages`.
 
 Los módulos aplazados de la FASE 4 (variantes, clientes, proveedores, compras, ventas y
 reportes) están en [ADR 015](docs/decisions/015-phase-4-scope.md). Pendientes conscientes: los

@@ -14,9 +14,7 @@
     "index.css"
   ],
   "dependencies": {
-    "@saint333/design-system": "workspace:*"
-  },
-  "devDependencies": {
+    "@saint333/design-system": "workspace:*",
     "tailwindcss": "4.3.5"
   }
 }

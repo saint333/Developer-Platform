@@ -197,7 +197,14 @@ fuera de la fase.
   (`db:deploy`), seed y arranque de la API.
 - Publicación en GitHub Packages con scope `@saint333` (ADR 016): `publishConfig` en los siete
   paquetes publicables y trabajo `publish` con `changesets/action` y `GITHUB_TOKEN`. Primera
-  publicación real y build `dist` pendientes.
+  publicación real ejecutada (`api-client@0.2.0`, `ui@0.1.0`, `layouts@0.1.0`).
+- Build publicable: `ui`, `layouts` y `api-client` compilan a `dist` con declaraciones y exportan
+  ese artefacto; `apps/web` construye contra él. En desarrollo, `tsc --watch` en los paquetes y
+  Storybook con alias a las fuentes para conservar el hot reload (ADR 013, addendum).
+- Consumo validado en un proyecto externo (Vite + React + TS estricto): instalación, typecheck
+  contra las declaraciones publicadas y build con tokens y utilidades de `ui` y `layouts`.
+- Estilos para consumidores: `@saint333/layouts/styles.css` incluye los de `ui`; `@source` en cada
+  entrada evita depender del escaneo automático de Tailwind sobre `node_modules`.
 
 ## 8. Diagramas adicionales
 

@@ -95,5 +95,31 @@ versiona o publica con `changesets/action` y `GITHUB_TOKEN`. El alcance de FASE 
 - El body de `/auth/login` no aparecía en OpenAPI (`@Body` con `ZodValidationPipe` no se documenta
   solo). Se añadió `@ApiBody({ type: LoginDto })` y el contrato se regeneró, lo que permitió migrar
   `apps/web`.
-- FASE 5 queda verificada en código. Pendientes reales: primera publicación en GitHub Packages y
-  build publicable (`dist` + declaraciones) para `ui`, `layouts` y `api-client`.
+- FASE 5 queda cerrada. La primera publicación real se ejecutó con el trabajo `publish`
+  (`@saint333/api-client@0.2.0`, `@saint333/ui@0.1.0`, `@saint333/layouts@0.1.0`) y los paquetes
+  se distribuyen compilados (ver addendum).
+
+## Addendum: artefactos publicables (2026-12-01)
+
+Los paquetes exportaban TypeScript fuente, así que un proyecto fuera del monorepo no podía
+consumirlos. Ahora `ui`, `layouts` y `api-client` compilan con `tsc -p tsconfig.build.json` a
+`dist` (ESM + `.d.ts`), `exports`, `files` y `sideEffects` apuntan a `dist`, y el `build` de
+Turborepo produce el artefacto antes de publicar. `ui` copia `styles.css` y `api-client` copia
+`schema.d.ts`, que `tsc` no reemite.
+
+En desarrollo se mantiene la experiencia anterior: `tsc --watch` en los tres paquetes y `dev`
+dependiendo de `^build`. Storybook resuelve las fuentes por alias de Vite para conservar el hot
+reload; el build de `apps/web` usa `dist`, que es el artefacto real.
+
+Consumo de estilos: Tailwind 4 no escanea `node_modules`, así que `@saint333/ui/styles.css` y
+`@saint333/layouts/styles.css` declaran `@source "./"` (el propio paquete en `src`/`dist`). Un
+proyecto consumidor importa `@saint333/layouts/styles.css` (incluye los de `ui`) y necesita el
+plugin `@tailwindcss/postcss`; `config-tailwind` declara `tailwindcss` como dependencia.
+
+Validación real en un proyecto externo (Vite + React + TS, estricto, fuera del monorepo) con los
+paquetes empaquetados: instalación correcta, `tsc --noEmit` sin errores contra las declaraciones
+publicadas y build con las utilidades de `ui` y `layouts` y los tokens en el CSS resultante.
+
+Queda pendiente la comprobación contra el registry con un token de `read:packages`, que no está
+disponible en el entorno local (GitHub devuelve 403); el contenido validado es el mismo que publica
+CI (`pnpm pack` sobre el workspace ya versionado).

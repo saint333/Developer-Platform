@@ -19,8 +19,8 @@ Todos los comandos se ejecutan desde la raíz del repositorio, salvo que se indi
 | `pnpm run openapi:check` | Regenera y falla si el contrato o los tipos no están sincronizados | Verificado |
 | `pnpm run changeset` | Crea un changeset interactivo | Definido; no ejecutado |
 | `pnpm run version-packages` | Aplica versiones y changelogs de Changesets | Definido; no ejecutado |
-| `pnpm run release` | Publica paquetes con Changesets en GitHub Packages | Configurado; no ejecutado (requiere PAT con `write:packages` o el trabajo `publish` de CI) |
-| `pnpm run dev` | Arranca `dev` de las apps (persistente) | Verificado: web en `:3000`, API en `:4000` (`GET /health` → 200) |
+| `pnpm run release` | Publica paquetes con Changesets en GitHub Packages | Ejecutado por el trabajo `publish` de CI: `api-client@0.2.0`, `ui@0.1.0`, `layouts@0.1.0` |
+| `pnpm run dev` | Arranca `dev` de las apps y `tsc --watch` de `ui`, `layouts` y `api-client` (persistente) | Verificado: web en `:3000`, API en `:4000` (`GET /health` → 200) |
 | `pnpm run clean` | Limpia artefactos y `node_modules` | Definido; no ejecutado |
 
 ## Registry (GitHub Packages)
@@ -45,6 +45,24 @@ el del proyecto (`pnpm` ignora credenciales de un `.npmrc` versionado):
 
 La cuota gratuita es de 500 MB de almacenamiento y 1 GB de transferencia al mes, compartida con los
 artefactos de Actions. Hay que borrar versiones antiguas para no agotarla.
+
+### Consumir los paquetes
+
+`ui`, `layouts` y `api-client` se publican compilados: `exports` apunta a `dist` (ESM y `.d.ts`),
+así que el consumidor no compila TypeScript ajeno.
+
+```tsx
+import { Button } from "@saint333/ui";
+import { DashboardLayout } from "@saint333/layouts";
+import { createApiClient } from "@saint333/api-client";
+import "@saint333/layouts/styles.css"; // incluye los estilos de @saint333/ui
+```
+
+El proyecto necesita el plugin `@tailwindcss/postcss` (o su equivalente) para procesar los estilos;
+no hace falta configurar `@source`, las entradas de estilo ya declaran las fuentes de su paquete.
+
+Para validar el artefacto sin publicar: `pnpm --filter @saint333/ui pack --pack-destination <dir>`
+(y lo mismo con `layouts` y `api-client`) e instalar los `.tgz` en un proyecto aparte.
 
 ## Base de datos (`apps/api`)
 

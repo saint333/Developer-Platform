@@ -1,0 +1,8 @@
+@import "@saint333/ui/styles.css";
+
+/*
+ * Punto de entrada de estilos de los layouts publicados. Igual que en `@saint333/ui`,
+ * `./` apunta a `src` en el monorepo y a `dist` en el paquete, para que Tailwind
+ * genere las clases propias del layout también en proyectos consumidores.
+ */
+@source "./";
