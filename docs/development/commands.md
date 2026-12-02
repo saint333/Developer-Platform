@@ -22,6 +22,9 @@ Todos los comandos se ejecutan desde la raíz del repositorio, salvo que se indi
 | `pnpm run release` | Publica paquetes con Changesets en GitHub Packages | Ejecutado por el trabajo `publish` de CI: `api-client@0.2.0`, `ui@0.1.0`, `layouts@0.1.0` |
 | `pnpm run dev` | Arranca `dev` de las apps y `tsc --watch` de `ui`, `layouts` y `api-client` (persistente) | Verificado: web en `:3000`, API en `:4000` (`GET /health` → 200) |
 | `pnpm run clean` | Limpia artefactos y `node_modules` | Definido; no ejecutado |
+| `pnpm --filter @saint333/create-app run build` | Compila el CLI generador a `tooling/cli/dist` | Verificado (ADR 017) |
+| `pnpm --filter @saint333/create-app run test` | Pruebas del generador (validación de nombre, copia, versiones fijas) | Verificado: 5 pruebas |
+| `node tooling/cli/dist/index.js <nombre> [--no-git] [--no-install]` | Genera un proyecto desde `tooling/templates/app` en el directorio actual | Verificado: dos apps de validación fuera del monorepo (typecheck y build). Instalación real de `@saint333/*` no verificada (registry) |
 
 ## Registry (GitHub Packages)
 

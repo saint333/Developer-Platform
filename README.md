@@ -2,7 +2,7 @@
 
 Plataforma propia para construir aplicaciones empresariales reutilizables (inventario, compras y ventas, administración, dashboards) a partir de una base técnica común y módulos de negocio independientes.
 
-> **Estado: FASE 4 cerrada (alcance reducido, ADR 015) y FASE 5 verificada.** Productos, categorías, almacenes e inventario con backend NestJS, permisos RBAC, validación Zod, auditoría, pruebas y frontend Next.js en `/catalog` e `/inventory`. El inventario usa movimientos con saldo derivado, rechazo de saldo negativo e idempotencia (ADR 014). Se mantienen la base de FASE 3 y el Design System de FASE 2. FASE 5 incorpora contrato OpenAPI, `packages/api-client` tipado, Changesets, CI ampliada, E2E con Playwright y publicación en GitHub Packages con scope `@saint333` (ADR 016). Los paquetes se publican compilados (`dist` + declaraciones) y su consumo está validado desde un proyecto externo (ADR 013).
+> **Estado: FASE 4 cerrada (alcance reducido, ADR 015) y FASE 5 verificada.** Productos, categorías, almacenes e inventario con backend NestJS, permisos RBAC, validación Zod, auditoría, pruebas y frontend Next.js en `/catalog` e `/inventory`. El inventario usa movimientos con saldo derivado, rechazo de saldo negativo e idempotencia (ADR 014). Se mantienen la base de FASE 3 y el Design System de FASE 2. FASE 5 incorpora contrato OpenAPI, `packages/api-client` tipado, Changesets, CI ampliada, E2E con Playwright y publicación en GitHub Packages con scope `@saint333` (ADR 016). Los paquetes se publican compilados (`dist` + declaraciones) y su consumo está validado desde un proyecto externo (ADR 013). FASE 6 en curso: CLI generador `@saint333/create-app` en `tooling/cli` con plantilla base mínima (ADR 017); la instalación real de `@saint333/*` queda pendiente del acceso al registry.
 
 ## Documentación
 
@@ -25,6 +25,7 @@ Plataforma propia para construir aplicaciones empresariales reutilizables (inven
 | [docs/decisions/011-phase-3-closure.md](docs/decisions/011-phase-3-closure.md) | Cierre de FASE 3 y alcance diferido |
 | [docs/decisions/012-phase-4-catalog.md](docs/decisions/012-phase-4-catalog.md) | Primera porción de FASE 4: catálogo |
 | [docs/decisions/013-phase-5-quality.md](docs/decisions/013-phase-5-quality.md) | FASE 5: auditoría del Design System, OpenAPI, cliente y Changesets |
+| [docs/decisions/017-project-generator.md](docs/decisions/017-project-generator.md) | FASE 6: generador de proyectos `tooling/cli` y plantilla base |
 | [docs/decisions/014-phase-4-inventory.md](docs/decisions/014-phase-4-inventory.md) | Inventario por movimientos, saldo derivado e idempotencia |
 | [docs/decisions/015-phase-4-scope.md](docs/decisions/015-phase-4-scope.md) | Cierre de FASE 4: alcance reducido y módulos aplazados |
 

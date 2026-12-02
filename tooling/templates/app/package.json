@@ -1,0 +1,19 @@
+{
+  "name": "__PROJECT_NAME__",
+  "license": "UNLICENSED",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json --noEmit false --outDir dist",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@saint333/api-client": "__VERSIONS_API_CLIENT__",
+    "@saint333/layouts": "__VERSIONS_LAYOUTS__",
+    "@saint333/ui": "__VERSIONS_UI__"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

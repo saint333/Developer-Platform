@@ -1,0 +1,29 @@
+{
+  "name": "@saint333/create-app",
+  "license": "UNLICENSED",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "create-saint333-app": "./dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
+    "clean": "rm -rf dist",
+    "lint": "eslint src",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@saint333/config-eslint": "workspace:*",
+    "@saint333/config-typescript": "workspace:*",
+    "@types/node": "24.10.1",
+    "eslint": "10.16.0",
+    "typescript": "5.9.3",
+    "vitest": "4.1.12"
+  }
+}
