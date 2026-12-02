@@ -111,7 +111,7 @@ Cada módulo expone solo su `index.ts`. El acceso a tablas de otro módulo está
 | 1 | Fundación técnica: monorepo, Next.js, NestJS, PostgreSQL, Prisma, Docker Compose, ESLint, Prettier, CI | **Completada** (ver [setup.md](docs/development/setup.md)) |
 | 2 | Design System: tokens, temas, primitives, compuestos, layouts, DataTable, gráficos, Storybook | **Completada** (ADR 009) |
 | 3 | Backend Core: auth, usuarios, roles, permisos, auditoría, notificaciones, archivos, Swagger, health | **Completada** (ADR 010 y ADR 011) |
-| 4 | Módulos de negocio: productos, categorías, variantes, clientes, proveedores, almacenes, inventario, compras, ventas, reportes | **Reabierta (ADR 019)**: catálogo, almacenes, inventario, variantes, clientes, proveedores y compras entregados (ADR 015, ADR 020, ADR 021, ADR 022 y ADR 023); ventas y reportes en curso |
+| 4 | Módulos de negocio: productos, categorías, variantes, clientes, proveedores, almacenes, inventario, compras, ventas, reportes | **Reabierta (ADR 019)**: catálogo, almacenes, inventario, variantes, clientes, proveedores y compras y ventas entregados (ADR 015, ADR 020, ADR 021, ADR 022, ADR 023 y ADR 024); reportes en curso |
 | 5 | Calidad y publicación: E2E, OpenAPI, cliente API, Changesets, publicación privada, CI/CD | **Completada**: OpenAPI, cliente, Changesets, CI, E2E y publicación (ADR 013 y ADR 016) |
 | 6 | CLI generador de proyectos | **Completada**: plantilla y módulos seleccionables, validación de dependencias y configuración inicial (ADR 017) |
 | 7 | Dos aplicaciones de validación (tienda de ropa y almacén de fábrica) | **Completada**: ambas generadas con el CLI, instaladas desde GitHub Packages, con typecheck y build correctos (ADR 018) |
@@ -189,7 +189,12 @@ Los módulos aplazados se implementan de uno en uno (ADR 019). Estado de los inc
   de inventario (`createMovementBatch`). Endpoints `/purchases`; permisos
   `purchases.read/create/update/receive`. Migración `20261202234619_add_purchases`. 9 pruebas
   unitarias y 2 de integración.
-- **Ventas y reportes:** pendientes.
+- **Ventas (entregado, ADR 024):** modelo `Sale`/`SaleLine` con cliente opcional, estados
+  `DRAFT`, `CONFIRMED` y `CANCELLED`, total derivado y confirmación atómica e idempotente que
+  descuenta stock rechazando saldo negativo. Endpoints `/sales`; permisos
+  `sales.read/create/update/confirm`. Migración `20261202235336_add_sales`. 11 pruebas unitarias
+  y 2 de integración.
+- **Reportes:** pendiente.
 
 #### Detalle del catálogo
 
@@ -288,6 +293,7 @@ Los diagramas de módulos de negocio (inventario, compras, ventas) se crearán e
 | [021](docs/decisions/021-customers.md) | Módulo de clientes | Aceptada |
 | [022](docs/decisions/022-suppliers.md) | Módulo de proveedores | Aceptada |
 | [023](docs/decisions/023-purchases.md) | Módulo de compras | Aceptada |
+| [024](docs/decisions/024-sales.md) | Módulo de ventas | Aceptada |
 
 ## 10. Pendientes (no decididos)
 

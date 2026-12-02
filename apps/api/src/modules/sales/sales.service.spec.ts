@@ -1,0 +1,219 @@
+import { ConflictException, NotFoundException } from "@nestjs/common";
+import type { PrismaService } from "../../infrastructure/prisma/prisma.module";
+import { Prisma } from "../../infrastructure/prisma/generated/client";
+import type { AuditService } from "../audit";
+import type { CustomersService } from "../customers";
+import type { InventoryService } from "../inventory";
+import type { ProductsService } from "../products";
+import type { WarehousesService } from "../warehouses";
+import { createSaleSchema, updateSaleSchema } from "./dto/sale-input.dto";
+import { SalesService } from "./sales.service";
+
+describe("SalesService", () => {
+  const draft = {
+    id: "sa1",
+    number: "VTA-0001",
+    status: "DRAFT" as const,
+    notes: null,
+    confirmedAt: null,
+    createdAt: new Date("2026-01-01T00:00:00.000Z"),
+    updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+    customer: { id: "c1", code: "CLI-001", name: "Cliente" },
+    warehouse: { id: "w1", code: "ALM-01", name: "Central" },
+    lines: [
+      {
+        id: "l1",
+        productId: "p1",
+        quantity: 2,
+        unitPrice: new Prisma.Decimal("19.90"),
+        product: { sku: "CAM-001", name: "Camiseta" },
+      },
+    ],
+  };
+  const input = {
+    number: "VTA-0001",
+    customerId: "c1",
+    warehouseId: "w1",
+    lines: [{ productId: "p1", quantity: 2, unitPrice: 19.9 }],
+  };
+
+  function build() {
+    const prisma = {
+      sale: {
+        findMany: jest.fn().mockResolvedValue([draft]),
+        count: jest.fn().mockResolvedValue(1),
+        findUnique: jest.fn().mockResolvedValue(draft),
+        create: jest.fn().mockResolvedValue(draft),
+        update: jest.fn().mockResolvedValue(draft),
+      },
+      $transaction: jest.fn().mockResolvedValue([[draft], 1]),
+    };
+    const audit = { record: jest.fn().mockResolvedValue(undefined) };
+    const customers = { getById: jest.fn().mockResolvedValue(draft.customer) };
+    const warehouses = { ensureExists: jest.fn().mockResolvedValue(undefined) };
+    const products = { getById: jest.fn().mockResolvedValue({ id: "p1" }) };
+    const inventory = {
+      createMovementBatch: jest.fn().mockResolvedValue({
+        movements: [{ id: "m1" }],
+        replayed: false,
+      }),
+    };
+    const service = new SalesService(
+      prisma as unknown as PrismaService,
+      audit as unknown as AuditService,
+      customers as unknown as CustomersService,
+      warehouses as unknown as WarehousesService,
+      products as unknown as ProductsService,
+      inventory as unknown as InventoryService,
+    );
+    return { service, prisma, audit, customers, warehouses, products, inventory };
+  }
+
+  it("crea la venta validando referencias y audita", async () => {
+    const { service, prisma, customers, warehouses, products, audit } = build();
+    await service.create(input, "seller");
+    expect(customers.getById).toHaveBeenCalledWith("c1");
+    expect(warehouses.ensureExists).toHaveBeenCalledWith("w1");
+    expect(products.getById).toHaveBeenCalledWith("p1");
+    expect(prisma.sale.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          number: "VTA-0001",
+          createdById: "seller",
+          lines: {
+            create: [{ productId: "p1", quantity: 2, unitPrice: new Prisma.Decimal(19.9) }],
+          },
+        }) as unknown,
+      }),
+    );
+    expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: "sale.created" }));
+  });
+
+  it("permite ventas sin cliente", async () => {
+    const { service, prisma, customers } = build();
+    await service.create({ ...input, customerId: null }, "seller");
+    expect(customers.getById).not.toHaveBeenCalled();
+    expect(prisma.sale.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ customerId: null }) as unknown,
+      }),
+    );
+  });
+
+  it("traduce el número duplicado a 409", async () => {
+    const { service, prisma } = build();
+    prisma.sale.create.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError("Unique constraint", {
+        code: "P2002",
+        clientVersion: "test",
+      }),
+    );
+    await expect(service.create(input, "seller")).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it("rechaza editar una venta que no está en borrador", async () => {
+    const { service, prisma } = build();
+    prisma.sale.findUnique.mockResolvedValue({ ...draft, status: "CONFIRMED" });
+    await expect(service.update("sa1", { notes: "x" }, "seller")).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+  });
+
+  it("reemplaza las líneas al actualizar un borrador", async () => {
+    const { service, prisma, audit } = build();
+    await service.update("sa1", { lines: [{ productId: "p2", quantity: 1, unitPrice: 5 }] }, "seller");
+    expect(prisma.sale.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          lines: {
+            deleteMany: {},
+            create: [{ productId: "p2", quantity: 1, unitPrice: new Prisma.Decimal(5) }],
+          },
+        }) as unknown,
+      }),
+    );
+    expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: "sale.updated" }));
+  });
+
+  it("confirma la venta con una salida de inventario por línea", async () => {
+    const { service, prisma, inventory, audit } = build();
+    prisma.sale.update.mockResolvedValue({ ...draft, status: "CONFIRMED" });
+    await service.confirm("sa1", "seller");
+    expect(inventory.createMovementBatch).toHaveBeenCalledWith(
+      [
+        {
+          productId: "p1",
+          warehouseId: "w1",
+          type: "OUT",
+          quantity: 2,
+          reason: "Venta VTA-0001",
+          idempotencyKey: "sale:sa1:l1",
+        },
+      ],
+      "seller",
+    );
+    expect(prisma.sale.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ status: "CONFIRMED" }) as unknown,
+      }),
+    );
+    expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: "sale.confirmed" }));
+  });
+
+  it("no confirma dos veces ni deja confirmar una venta cancelada", async () => {
+    const { service, prisma, inventory } = build();
+    prisma.sale.findUnique.mockResolvedValue({ ...draft, status: "CONFIRMED" });
+    await service.confirm("sa1", "seller");
+    expect(inventory.createMovementBatch).not.toHaveBeenCalled();
+    prisma.sale.findUnique.mockResolvedValue({ ...draft, status: "CANCELLED" });
+    await expect(service.confirm("sa1", "seller")).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it("propaga el rechazo de inventario cuando no hay saldo", async () => {
+    const { service, prisma, inventory } = build();
+    inventory.createMovementBatch.mockRejectedValue(
+      new ConflictException("Saldo insuficiente para registrar la salida"),
+    );
+    await expect(service.confirm("sa1", "seller")).rejects.toBeInstanceOf(ConflictException);
+    expect(prisma.sale.update).not.toHaveBeenCalled();
+  });
+
+  it("solo cancela borradores", async () => {
+    const { service, prisma } = build();
+    await service.cancel("sa1", "seller");
+    expect(prisma.sale.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { status: "CANCELLED" },
+      }),
+    );
+    prisma.sale.findUnique.mockResolvedValue({ ...draft, status: "CONFIRMED" });
+    await expect(service.cancel("sa1", "seller")).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it("responde 404 si la venta no existe", async () => {
+    const { service, prisma } = build();
+    prisma.sale.findUnique.mockResolvedValue(null);
+    await expect(service.getById("nope")).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it("valida líneas, cantidades y productos repetidos", () => {
+    const base = { number: "VTA-0002", warehouseId: "w1" };
+    expect(createSaleSchema.safeParse({ ...base, lines: [] }).success).toBe(false);
+    expect(
+      createSaleSchema.safeParse({
+        ...base,
+        lines: [{ productId: "00000000-0000-4000-8000-000000000001", quantity: 0, unitPrice: 1 }],
+      }).success,
+    ).toBe(false);
+    expect(
+      createSaleSchema.safeParse({
+        ...base,
+        lines: [
+          { productId: "00000000-0000-4000-8000-000000000001", quantity: 1, unitPrice: 1 },
+          { productId: "00000000-0000-4000-8000-000000000001", quantity: 2, unitPrice: 1 },
+        ],
+      }).success,
+    ).toBe(false);
+    expect(updateSaleSchema.safeParse({}).success).toBe(false);
+  });
+});

@@ -2,7 +2,7 @@
 
 Plataforma propia para construir aplicaciones empresariales reutilizables (inventario, compras y ventas, administración, dashboards) a partir de una base técnica común y módulos de negocio independientes.
 
-> **Estado: FASE 4 reabierta (ADR 019) y FASE 5 verificada.** Entregados productos, categorías, variantes (ADR 020), clientes (ADR 021), proveedores (ADR 022) y compras (ADR 023), almacenes e inventario con backend NestJS, permisos RBAC, validación Zod, auditoría, pruebas y frontend Next.js en `/catalog` e `/inventory`. El inventario usa movimientos con saldo derivado, rechazo de saldo negativo e idempotencia (ADR 014). Se mantienen la base de FASE 3 y el Design System de FASE 2. FASE 5 incorpora contrato OpenAPI, `packages/api-client` tipado, Changesets, CI ampliada, E2E con Playwright y publicación en GitHub Packages con scope `@saint333` (ADR 016). Los paquetes se publican compilados (`dist` + declaraciones) y su consumo está validado desde un proyecto externo (ADR 013). **FASE 6 cerrada:** CLI generador `@saint333/create-app` en `tooling/cli` con selección de plantilla y de módulos, validación de dependencias, configuración inicial en `platform.config.json`, instalación, Git y documentación (ADR 017). Verificado generando dos aplicaciones con perfiles de módulos distintos; en una de ellas se instalaron `@saint333/*` desde GitHub Packages y pasaron typecheck y build, incluidos archivos `.tsx`. **FASE 7 completada (ADR 018):** se generaron la aplicación de tienda de ropa y la de almacén de fábrica con los módulos del plan maestro, se instalaron desde GitHub Packages y pasaron typecheck y build.
+> **Estado: FASE 4 reabierta (ADR 019) y FASE 5 verificada.** Entregados productos, categorías, variantes (ADR 020), clientes (ADR 021), proveedores (ADR 022) compras (ADR 023) y ventas (ADR 024), almacenes e inventario con backend NestJS, permisos RBAC, validación Zod, auditoría, pruebas y frontend Next.js en `/catalog` e `/inventory`. El inventario usa movimientos con saldo derivado, rechazo de saldo negativo e idempotencia (ADR 014). Se mantienen la base de FASE 3 y el Design System de FASE 2. FASE 5 incorpora contrato OpenAPI, `packages/api-client` tipado, Changesets, CI ampliada, E2E con Playwright y publicación en GitHub Packages con scope `@saint333` (ADR 016). Los paquetes se publican compilados (`dist` + declaraciones) y su consumo está validado desde un proyecto externo (ADR 013). **FASE 6 cerrada:** CLI generador `@saint333/create-app` en `tooling/cli` con selección de plantilla y de módulos, validación de dependencias, configuración inicial en `platform.config.json`, instalación, Git y documentación (ADR 017). Verificado generando dos aplicaciones con perfiles de módulos distintos; en una de ellas se instalaron `@saint333/*` desde GitHub Packages y pasaron typecheck y build, incluidos archivos `.tsx`. **FASE 7 completada (ADR 018):** se generaron la aplicación de tienda de ropa y la de almacén de fábrica con los módulos del plan maestro, se instalaron desde GitHub Packages y pasaron typecheck y build.
 
 ## Documentación
 
@@ -20,6 +20,7 @@ Plataforma propia para construir aplicaciones empresariales reutilizables (inven
 | [docs/modules/customers.md](docs/modules/customers.md) | Clientes de venta (FASE 4) |
 | [docs/modules/suppliers.md](docs/modules/suppliers.md) | Proveedores de compra (FASE 4) |
 | [docs/modules/purchases.md](docs/modules/purchases.md) | Compras y recepción en inventario (FASE 4) |
+| [docs/modules/sales.md](docs/modules/sales.md) | Ventas y descuento de inventario (FASE 4) |
 | [docs/standards/conventions.md](docs/standards/conventions.md) | Estándares de código, API, Git y documentación |
 | [docs/decisions/](docs/decisions/) | ADR (decisiones técnicas) |
 | [plan_maestro.md](plan_maestro.md) | Visión y especificación original del proyecto |
@@ -36,6 +37,7 @@ Plataforma propia para construir aplicaciones empresariales reutilizables (inven
 | [docs/decisions/021-customers.md](docs/decisions/021-customers.md) | Módulo de clientes |
 | [docs/decisions/022-suppliers.md](docs/decisions/022-suppliers.md) | Módulo de proveedores |
 | [docs/decisions/023-purchases.md](docs/decisions/023-purchases.md) | Módulo de compras |
+| [docs/decisions/024-sales.md](docs/decisions/024-sales.md) | Módulo de ventas |
 
 ## Stack
 
@@ -105,7 +107,7 @@ Detalles de versiones y consumo en [comandos](docs/development/commands.md) y [A
 ## Próximo paso
 
 FASE 4 reabierta (ADR 019): variantes (ADR 020), clientes (ADR 021), proveedores (ADR 022) y
-compras (ADR 023) ya están entregados; el siguiente incremento es ventas. Los seis módulos aplazados se implementan de uno en uno, con su propio ADR de diseño,
+compras (ADR 023) y ventas (ADR 024) ya están entregados; el siguiente incremento es reportes. Los seis módulos aplazados se implementan de uno en uno, con su propio ADR de diseño,
 pruebas y verificación antes de pasar al siguiente. Pendientes conscientes: los
 flujos E2E de gestión de usuarios y permisos (no hay UI de usuarios todavía), recuperación de
 contraseña autoservicio cuando se elija proveedor de email (ADR 011) y aislamiento multi-tenant

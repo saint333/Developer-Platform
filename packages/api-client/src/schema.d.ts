@@ -644,6 +644,70 @@ export interface paths {
         patch: operations["WarehousesController_updateStatus"];
         trace?: never;
     };
+    "/sales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SalesController_list"];
+        put?: never;
+        post: operations["SalesController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SalesController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["SalesController_update"];
+        trace?: never;
+    };
+    "/sales/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SalesController_confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SalesController_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/files": {
         parameters: {
             query?: never;
@@ -1294,6 +1358,92 @@ export interface components {
         };
         UpdateWarehouseStatusDto: {
             isActive: boolean;
+        };
+        SaleCustomerDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+        };
+        SaleWarehouseDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+        };
+        SaleLineResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            productId: string;
+            sku: string;
+            name: string;
+            quantity: number;
+            /** @example 19.90 */
+            unitPrice: string;
+            /** @example 39.80 */
+            lineTotal: string;
+        };
+        SaleResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example VTA-0001 */
+            number: string;
+            /** @enum {string} */
+            status: "DRAFT" | "CONFIRMED" | "CANCELLED";
+            customer: components["schemas"]["SaleCustomerDto"] | null;
+            warehouse: components["schemas"]["SaleWarehouseDto"];
+            notes: Record<string, never> | null;
+            lines: components["schemas"]["SaleLineResponseDto"][];
+            /**
+             * @description Suma de las líneas
+             * @example 39.80
+             */
+            total: string;
+            /** Format: date-time */
+            confirmedAt: Record<string, never> | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        PaginatedSalesDto: {
+            items: components["schemas"]["SaleResponseDto"][];
+            total: number;
+            page: number;
+            pageSize: number;
+        };
+        SaleLineDto: {
+            /** Format: uuid */
+            productId: string;
+            /** @example 2 */
+            quantity: number;
+            /**
+             * @description Precio unitario de venta sin impuestos
+             * @example 19.9
+             */
+            unitPrice: number;
+        };
+        CreateSaleDto: {
+            /** @example VTA-0001 */
+            number: string;
+            /**
+             * Format: uuid
+             * @description Omitir en ventas de mostrador
+             */
+            customerId?: Record<string, never> | null;
+            /** Format: uuid */
+            warehouseId: string;
+            notes?: Record<string, never> | null;
+            lines: components["schemas"]["SaleLineDto"][];
+        };
+        UpdateSaleDto: {
+            /** Format: uuid */
+            customerId?: Record<string, never> | null;
+            /** Format: uuid */
+            warehouseId?: string;
+            notes?: Record<string, never> | null;
+            lines?: components["schemas"]["SaleLineDto"][];
         };
         FileResponseDto: {
             id: string;
@@ -3179,6 +3329,190 @@ export interface operations {
                 };
             };
             /** @description Falta el permiso warehouses.update */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SalesController_list: {
+        parameters: {
+            query?: {
+                customerId?: unknown;
+                status?: "DRAFT" | "CONFIRMED" | "CANCELLED";
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedSalesDto"];
+                };
+            };
+            /** @description Token ausente o no válido */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Falta el permiso sales.read */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SalesController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSaleDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaleResponseDto"];
+                };
+            };
+            /** @description Falta el permiso sales.create */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SalesController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaleResponseDto"];
+                };
+            };
+            /** @description Venta no encontrada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SalesController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSaleDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaleResponseDto"];
+                };
+            };
+            /** @description Falta el permiso sales.update */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SalesController_confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaleResponseDto"];
+                };
+            };
+            /** @description Falta el permiso sales.confirm */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SalesController_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaleResponseDto"];
+                };
+            };
+            /** @description Falta el permiso sales.update */
             403: {
                 headers: {
                     [name: string]: unknown;

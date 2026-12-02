@@ -140,6 +140,7 @@ model Product {
   movements     InventoryMovement[]
   variants      ProductVariant[]
   purchaseLines PurchaseLine[]
+  saleLines     SaleLine[]
 
   @@index([categoryId])
   @@index([name])
@@ -173,6 +174,7 @@ model Warehouse {
   updatedAt DateTime            @updatedAt @map("updated_at")
   movements InventoryMovement[]
   purchases Purchase[]
+  sales     Sale[]
 
   @@index([isActive])
   @@map("warehouses")
@@ -231,6 +233,7 @@ model Customer {
   isActive  Boolean  @default(true) @map("is_active")
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
+  sales     Sale[]
 
   @@index([name])
   @@index([isActive])
@@ -301,4 +304,48 @@ enum PurchaseStatus {
   CANCELLED
 
   @@map("purchase_status")
+}
+
+// Venta a cliente. El cliente es opcional para ventas de mostrador.
+model Sale {
+  id          String     @id @default(uuid())
+  number      String     @unique
+  customerId  String?    @map("customer_id")
+  customer    Customer?  @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  warehouseId String     @map("warehouse_id")
+  warehouse   Warehouse  @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  status      SaleStatus @default(DRAFT)
+  notes       String?
+  confirmedAt DateTime?  @map("confirmed_at")
+  createdById String?    @map("created_by_id")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+  lines       SaleLine[]
+
+  @@index([customerId])
+  @@index([warehouseId])
+  @@index([status])
+  @@map("sales")
+}
+
+model SaleLine {
+  id        String   @id @default(uuid())
+  saleId    String   @map("sale_id")
+  sale      Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  productId String   @map("product_id")
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+  quantity  Int
+  unitPrice Decimal  @map("unit_price") @db.Decimal(12, 2)
+
+  @@unique([saleId, productId])
+  @@index([productId])
+  @@map("sale_lines")
+}
+
+enum SaleStatus {
+  DRAFT
+  CONFIRMED
+  CANCELLED
+
+  @@map("sale_status")
 }

@@ -1,0 +1,225 @@
+import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { Prisma } from "../../infrastructure/prisma/generated/client";
+import { PrismaService } from "../../infrastructure/prisma/prisma.module";
+import { AuditService } from "../audit";
+import { CustomersService } from "../customers";
+import { InventoryService } from "../inventory";
+import { ProductsService } from "../products";
+import { WarehousesService } from "../warehouses";
+import type { CreateSaleInput, ListSalesQuery, UpdateSaleInput } from "./dto/sale-input.dto";
+
+const saleSelect = {
+  id: true,
+  number: true,
+  status: true,
+  notes: true,
+  confirmedAt: true,
+  createdAt: true,
+  updatedAt: true,
+  customer: { select: { id: true, code: true, name: true } },
+  warehouse: { select: { id: true, code: true, name: true } },
+  lines: {
+    select: {
+      id: true,
+      productId: true,
+      quantity: true,
+      unitPrice: true,
+      product: { select: { sku: true, name: true } },
+    },
+    orderBy: { id: "asc" as const },
+  },
+} satisfies Prisma.SaleSelect;
+
+export type SaleRow = Prisma.SaleGetPayload<{ select: typeof saleSelect }>;
+
+/**
+ * Ventas: borrador editable y confirmación que descuenta inventario con una salida por línea.
+ * La confirmación es idempotente por clave de movimiento derivada de venta y línea (ADR 024).
+ */
+@Injectable()
+export class SalesService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly customers: CustomersService,
+    private readonly warehouses: WarehousesService,
+    private readonly products: ProductsService,
+    private readonly inventory: InventoryService,
+  ) {}
+
+  async list(query: ListSalesQuery): Promise<{ items: SaleRow[]; total: number }> {
+    const where: Prisma.SaleWhereInput = {
+      ...(query.status ? { status: query.status } : {}),
+      ...(query.customerId ? { customerId: query.customerId } : {}),
+    };
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.sale.findMany({
+        where,
+        select: saleSelect,
+        orderBy: { createdAt: "desc" },
+        skip: (query.page - 1) * query.pageSize,
+        take: query.pageSize,
+      }),
+      this.prisma.sale.count({ where }),
+    ]);
+    return { items, total };
+  }
+
+  async getById(id: string): Promise<SaleRow> {
+    const sale = await this.prisma.sale.findUnique({ where: { id }, select: saleSelect });
+    if (!sale) {
+      throw new NotFoundException("Venta no encontrada");
+    }
+    return sale;
+  }
+
+  async create(input: CreateSaleInput, actorId: string): Promise<SaleRow> {
+    await this.validateReferences(input.customerId ?? null, input.warehouseId, input.lines);
+    try {
+      const sale = await this.prisma.sale.create({
+        data: {
+          number: input.number,
+          customerId: input.customerId ?? null,
+          warehouseId: input.warehouseId,
+          notes: input.notes ?? null,
+          createdById: actorId,
+          lines: {
+            create: input.lines.map((line) => ({
+              productId: line.productId,
+              quantity: line.quantity,
+              unitPrice: new Prisma.Decimal(line.unitPrice),
+            })),
+          },
+        },
+        select: saleSelect,
+      });
+      await this.audit.record({
+        actorId,
+        action: "sale.created",
+        entityType: "sale",
+        entityId: sale.id,
+      });
+      return sale;
+    } catch (error) {
+      throw mapUniqueNumber(error);
+    }
+  }
+
+  async update(id: string, input: UpdateSaleInput, actorId: string): Promise<SaleRow> {
+    const current = await this.getById(id);
+    this.assertDraft(current);
+    await this.validateReferences(
+      input.customerId !== undefined ? input.customerId : (current.customer?.id ?? null),
+      input.warehouseId ?? current.warehouse.id,
+      input.lines,
+    );
+    const sale = await this.prisma.sale.update({
+      where: { id },
+      data: {
+        customerId: input.customerId,
+        warehouseId: input.warehouseId,
+        notes: input.notes,
+        ...(input.lines
+          ? {
+              lines: {
+                deleteMany: {},
+                create: input.lines.map((line) => ({
+                  productId: line.productId,
+                  quantity: line.quantity,
+                  unitPrice: new Prisma.Decimal(line.unitPrice),
+                })),
+              },
+            }
+          : {}),
+      },
+      select: saleSelect,
+    });
+    await this.audit.record({
+      actorId,
+      action: "sale.updated",
+      entityType: "sale",
+      entityId: id,
+      metadata: { fields: Object.keys(input) },
+    });
+    return sale;
+  }
+
+  /** Confirma la venta: una salida de inventario por línea, en lote atómico e idempotente. */
+  async confirm(id: string, actorId: string): Promise<SaleRow> {
+    const sale = await this.getById(id);
+    if (sale.status === "CANCELLED") {
+      throw new ConflictException("Una venta cancelada no se puede confirmar");
+    }
+    if (sale.status === "CONFIRMED") {
+      return sale;
+    }
+    const result = await this.inventory.createMovementBatch(
+      sale.lines.map((line) => ({
+        productId: line.productId,
+        warehouseId: sale.warehouse.id,
+        type: "OUT" as const,
+        quantity: line.quantity,
+        reason: `Venta ${sale.number}`,
+        idempotencyKey: `sale:${sale.id}:${line.id}`,
+      })),
+      actorId,
+    );
+    const confirmed = await this.prisma.sale.update({
+      where: { id },
+      data: { status: "CONFIRMED", confirmedAt: new Date() },
+      select: saleSelect,
+    });
+    await this.audit.record({
+      actorId,
+      action: "sale.confirmed",
+      entityType: "sale",
+      entityId: id,
+      metadata: { lines: result.movements.length, replayed: result.replayed },
+    });
+    return confirmed;
+  }
+
+  async cancel(id: string, actorId: string): Promise<SaleRow> {
+    const current = await this.getById(id);
+    this.assertDraft(current);
+    const sale = await this.prisma.sale.update({
+      where: { id },
+      data: { status: "CANCELLED" },
+      select: saleSelect,
+    });
+    await this.audit.record({
+      actorId,
+      action: "sale.cancelled",
+      entityType: "sale",
+      entityId: id,
+    });
+    return sale;
+  }
+
+  private assertDraft(sale: SaleRow): void {
+    if (sale.status !== "DRAFT") {
+      throw new ConflictException("Solo se pueden modificar ventas en borrador");
+    }
+  }
+
+  private async validateReferences(
+    customerId: string | null,
+    warehouseId: string,
+    lines: Array<{ productId: string }> | undefined,
+  ): Promise<void> {
+    if (customerId) {
+      await this.customers.getById(customerId);
+    }
+    await this.warehouses.ensureExists(warehouseId);
+    for (const line of lines ?? []) {
+      await this.products.getById(line.productId);
+    }
+  }
+}
+
+function mapUniqueNumber(error: unknown): unknown {
+  if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+    return new ConflictException("El número de venta ya existe");
+  }
+  return error;
+}

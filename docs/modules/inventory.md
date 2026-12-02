@@ -41,8 +41,9 @@ cerrado de la fase en [ADR 015](../decisions/015-phase-4-scope.md).
   pueden dejar el saldo por debajo de cero.
 - `idempotencyKey` es obligatoria y única: un reintento con la misma clave devuelve el movimiento
   original en lugar de duplicarlo.
-- `createMovementBatch` registra varios movimientos en una sola transacción. Lo usa la recepción
-  de compras (ADR 023) para que entren todas las líneas o ninguna, con una clave por línea.
+- `createMovementBatch` registra varios movimientos en una sola transacción. Lo usan la
+  recepción de compras (ADR 023, entradas) y la confirmación de ventas (ADR 024, salidas, con
+  rechazo de saldo negativo) para que se apliquen todas las líneas o ninguna.
 - El módulo valida producto y almacén mediante los servicios públicos `ProductsService` y
   `WarehousesService`, sin leer sus tablas.
 - Cada alta de almacén y cada movimiento se registra en auditoría.
@@ -67,5 +68,5 @@ cerrado de la fase en [ADR 015](../decisions/015-phase-4-scope.md).
 
 ## Fuera de alcance
 
-Transferencias entre almacenes, reservas y coste medio ponderado. Ventas y reportes siguen
-pendientes (ADR 019).
+Transferencias entre almacenes, reservas y coste medio ponderado. Reportes sigue pendiente
+(ADR 019).
