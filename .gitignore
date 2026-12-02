@@ -29,3 +29,7 @@ Thumbs.db
 
 # Archivos subidos en runtime (FASE 3)
 apps/api/storage/
+
+# Graphify (artefactos locales generados)
+.graphify-venv/
+graphify-out/
