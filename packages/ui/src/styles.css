@@ -1,4 +1,4 @@
-@import "@developer-platform/config-tailwind";
+@import "@saint333/config-tailwind";
 
 /* Fondo transparente en el canvas para que cada historia decida su superficie. */
 body {

@@ -12,7 +12,7 @@ import {
   CardTitle,
   FormField,
   Input,
-} from "@developer-platform/ui";
+} from "@saint333/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useForm } from "react-hook-form";

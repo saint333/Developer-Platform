@@ -15,7 +15,7 @@ import {
   PageHeader,
   StatCard,
   ThemeToggle,
-} from "@developer-platform/ui";
+} from "@saint333/ui";
 import { FolderKanban, Users } from "lucide-react";
 import type { ReactElement } from "react";
 

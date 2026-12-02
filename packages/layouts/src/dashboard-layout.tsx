@@ -1,6 +1,6 @@
 "use client";
 
-import { Sheet, SheetContent, SheetTitle } from "@developer-platform/ui";
+import { Sheet, SheetContent, SheetTitle } from "@saint333/ui";
 import { useState, type ReactNode } from "react";
 
 import { Navbar } from "./navbar";

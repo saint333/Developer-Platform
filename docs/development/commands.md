@@ -19,20 +19,43 @@ Todos los comandos se ejecutan desde la raíz del repositorio, salvo que se indi
 | `pnpm run openapi:check` | Regenera y falla si el contrato o los tipos no están sincronizados | Verificado |
 | `pnpm run changeset` | Crea un changeset interactivo | Definido; no ejecutado |
 | `pnpm run version-packages` | Aplica versiones y changelogs de Changesets | Definido; no ejecutado |
-| `pnpm run release` | Publica paquetes con Changesets | Bloqueado: registry privado sin decidir |
+| `pnpm run release` | Publica paquetes con Changesets en GitHub Packages | Configurado; no ejecutado (requiere PAT con `write:packages` o el trabajo `publish` de CI) |
 | `pnpm run dev` | Arranca `dev` de las apps (persistente) | Verificado: web en `:3000`, API en `:4000` (`GET /health` → 200) |
 | `pnpm run clean` | Limpia artefactos y `node_modules` | Definido; no ejecutado |
+
+## Registry (GitHub Packages)
+
+Los paquetes publicables son `@saint333/*` y se publican en GitHub Packages (ADR 016). El workflow
+`publish` versiona o publica en cada push a `main` usando `GITHUB_TOKEN`; no hay secretos en el
+repositorio.
+
+Para publicar desde local hace falta un PAT classic con `write:packages`:
+
+```bash
+NODE_AUTH_TOKEN=<pat> pnpm run release
+```
+
+Para consumir los paquetes desde otro proyecto, la autenticación va en el `.npmrc` de usuario, no en
+el del proyecto (`pnpm` ignora credenciales de un `.npmrc` versionado):
+
+```text
+@saint333:registry=https://npm.pkg.github.com
+//npm.pkg.github.com/:_authToken=<pat con read:packages>
+```
+
+La cuota gratuita es de 500 MB de almacenamiento y 1 GB de transferencia al mes, compartida con los
+artefactos de Actions. Hay que borrar versiones antiguas para no agotarla.
 
 ## Base de datos (`apps/api`)
 
 | Comando | Qué hace | Estado |
 |---|---|---|
 | `docker compose up -d postgres` | Levanta PostgreSQL 17 en el puerto `POSTGRES_PORT` | Verificado |
-| `pnpm --filter @developer-platform/api run db:generate` | Genera el cliente Prisma | Verificado |
-| `pnpm --filter @developer-platform/api run db:check` | Comprueba la conexión real con PostgreSQL | Verificado |
-| `pnpm --filter @developer-platform/api run db:migrate` | Crea y aplica migraciones de desarrollo | Verificado: `20261130004323_init_core` y `20261201025739_add_catalog` aplicadas |
-| `pnpm --filter @developer-platform/api run db:deploy` | Aplica migraciones pendientes sin generar nuevas (CI y despliegue) | Verificado |
-| `pnpm --filter @developer-platform/api run db:seed` | Crea permisos, rol `SUPER_ADMIN` y administrador | Verificado con `SEED_ADMIN_PASSWORD` definida; idempotente |
+| `pnpm --filter @saint333/api run db:generate` | Genera el cliente Prisma | Verificado |
+| `pnpm --filter @saint333/api run db:check` | Comprueba la conexión real con PostgreSQL | Verificado |
+| `pnpm --filter @saint333/api run db:migrate` | Crea y aplica migraciones de desarrollo | Verificado: `20261130004323_init_core` y `20261201025739_add_catalog` aplicadas |
+| `pnpm --filter @saint333/api run db:deploy` | Aplica migraciones pendientes sin generar nuevas (CI y despliegue) | Verificado |
+| `pnpm --filter @saint333/api run db:seed` | Crea permisos, rol `SUPER_ADMIN` y administrador | Verificado con `SEED_ADMIN_PASSWORD` definida; idempotente |
 
 Para la suite de integración de inventario, define `TEST_DATABASE_URL` (base aislada, nunca la de
 desarrollo) junto con `DATABASE_URL`:
@@ -48,12 +71,12 @@ pnpm run test -- inventory.integration
 
 | Comando | Qué hace | Estado |
 |---|---|---|
-| `pnpm --filter @developer-platform/ui run test` | Tests de primitivas y compuestos | Verificado |
-| `pnpm --filter @developer-platform/ui run typecheck` | Typecheck del paquete UI (incluye historias) | Verificado |
+| `pnpm --filter @saint333/ui run test` | Tests de primitivas y compuestos | Verificado |
+| `pnpm --filter @saint333/ui run typecheck` | Typecheck del paquete UI (incluye historias) | Verificado |
 
 Storybook usa un único `.storybook/` en la raíz y lee las historias de `packages/ui` y `packages/layouts`.
 La historia `Foundations/Tokens` → `Light and Dark side by side` muestra ambos temas a la vez fijando `data-theme` por panel.
-Las historias importan `@developer-platform/ui/styles.css`, que carga Tailwind y los tokens.
+Las historias importan `@saint333/ui/styles.css`, que carga Tailwind y los tokens.
 
 ## Contrato y cliente API
 
@@ -63,8 +86,8 @@ Prisma. `pnpm run openapi:check` es el gate que ejecuta CI.
 
 ## Por aplicación
 
-- API: `pnpm --filter @developer-platform/api run dev` (puerto `API_PORT`, por defecto 4000).
-- Web: `pnpm --filter @developer-platform/web run dev` (puerto 3000).
+- API: `pnpm --filter @saint333/api run dev` (puerto `API_PORT`, por defecto 4000).
+- Web: `pnpm --filter @saint333/web run dev` (puerto 3000).
 
 ## Notas
 

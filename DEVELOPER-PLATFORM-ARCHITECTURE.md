@@ -179,7 +179,7 @@ fuera de la fase.
   semilla.
 - Documentación en `docs/modules/catalog.md` y ADR 012.
 
-### Estado de FASE 5 (verificada salvo publicación privada)
+### Estado de FASE 5 (verificada)
 
 - Auditoría del Design System: catálogo completo (tokens, primitivas, compuestos, layouts y
   Storybook). Se cerró el único hueco de pruebas con `CommandMenu` (3 pruebas nuevas).
@@ -195,8 +195,9 @@ fuera de la fase.
   `SEED_ADMIN_PASSWORD`); sin ella se omiten.
 - CI añade build de Storybook, `openapi:check` y un trabajo `e2e` con PostgreSQL 17, migraciones
   (`db:deploy`), seed y arranque de la API.
-- Pendiente: publicación privada (registry sin decidir) y adaptación de `apps/web` al cliente
-  generado.
+- Publicación en GitHub Packages con scope `@saint333` (ADR 016): `publishConfig` en los siete
+  paquetes publicables y trabajo `publish` con `changesets/action` y `GITHUB_TOKEN`. Primera
+  publicación real y build `dist` pendientes.
 
 ## 8. Diagramas adicionales
 
@@ -221,6 +222,7 @@ Los diagramas de módulos de negocio (inventario, compras, ventas) se crearán e
 | [013](docs/decisions/013-phase-5-quality.md) | FASE 5: auditoría del Design System, OpenAPI, cliente y Changesets | Aceptada parcialmente |
 | [014](docs/decisions/014-phase-4-inventory.md) | Inventario por movimientos, saldo derivado e idempotencia | Aceptado |
 | [015](docs/decisions/015-phase-4-scope.md) | Cierre de FASE 4: alcance reducido y módulos aplazados | Aceptado |
+| [016](docs/decisions/016-github-packages.md) | GitHub Packages como registry privado | Aceptado |
 
 ## 10. Pendientes (no decididos)
 
@@ -228,7 +230,7 @@ Los diagramas de módulos de negocio (inventario, compras, ventas) se crearán e
 |---|---|
 | Jest o Vitest para el backend | Resuelto: Jest (ADR 008) |
 | Herramienta de `apps/docs` | Pendiente |
-| Registry privado concreto | FASE 5; pendiente |
+| Registry privado concreto | Resuelto: GitHub Packages, scope `@saint333` (ADR 016) |
 | Biblioteca de rate limiting | Resuelto: `@nestjs/throttler` (ADR 010) |
 | Estrategia CSRF concreta | Resuelto: double-submit cookie + Origin (ADR 010) |
 | Proveedor S3 y almacenamiento local | Almacenamiento local resuelto; S3 pendiente (ADR 010) |

@@ -1,4 +1,4 @@
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@developer-platform/ui";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@saint333/ui";
 import type { ReactNode } from "react";
 
 export type AuthLayoutProps = {

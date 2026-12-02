@@ -1,4 +1,4 @@
-import { createApiClient, type components } from "@developer-platform/api-client";
+import { createApiClient, type components } from "@saint333/api-client";
 import { API_URL, ApiError } from "../api/client";
 
 export const CSRF_COOKIE = "csrf_token";

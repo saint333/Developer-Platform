@@ -62,7 +62,7 @@ tarjetas). Las historias se agrupan por nivel para mantener el catálogo navegab
 ## Consecuencias
 
 - Cambiar la paleta de una aplicación es redefinir tokens, sin tocar componentes.
-- `apps/web` importa `@developer-platform/ui/styles.css` y envuelve la app en `ThemeProvider`.
+- `apps/web` importa `@saint333/ui/styles.css` y envuelve la app en `ThemeProvider`.
 - Los layouts usan `<a>` por defecto y aceptan `renderLink` para inyectar el `Link` del framework.
 - `packages/validation` (Zod + React Hook Form) se pospone a la FASE 3, cuando existan formularios
   de negocio que lo consuman.

@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, DataTable, Pagination } from "@developer-platform/ui";
+import { Badge, DataTable, Pagination } from "@saint333/ui";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useState, type ReactElement } from "react";
 

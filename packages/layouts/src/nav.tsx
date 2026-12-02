@@ -1,6 +1,6 @@
 "use client";
 
-import { cn } from "@developer-platform/ui";
+import { cn } from "@saint333/ui";
 import type { LucideIcon } from "lucide-react";
 import type { ReactElement } from "react";
 

@@ -14,7 +14,7 @@ indica los campos inválidos; no muestra valores.
 
 ```bash
 docker compose up -d postgres
-pnpm --filter @developer-platform/api run db:check
+pnpm --filter @saint333/api run db:check
 ```
 
 - El ejemplo usa el puerto **5433** para evitar conflictos con un PostgreSQL local en 5432.
@@ -24,14 +24,14 @@ pnpm --filter @developer-platform/api run db:check
 ## Prisma no encuentra el cliente generado
 
 ```bash
-pnpm --filter @developer-platform/api run db:generate
+pnpm --filter @saint333/api run db:generate
 ```
 
 El cliente se genera en `apps/api/src/infrastructure/prisma/generated/client`. Si cambió el
 schema, crear y aplicar una migración nueva; no editar migraciones ya aplicadas:
 
 ```bash
-pnpm --filter @developer-platform/api run db:migrate
+pnpm --filter @saint333/api run db:migrate
 ```
 
 ## El seed falla por falta de contraseña
@@ -40,7 +40,7 @@ pnpm --filter @developer-platform/api run db:migrate
 y ejecutar:
 
 ```bash
-pnpm --filter @developer-platform/api run db:seed
+pnpm --filter @saint333/api run db:seed
 ```
 
 El seed es idempotente: hace upsert de permisos, del rol `SUPER_ADMIN` y del administrador.
@@ -59,7 +59,7 @@ El script usa `node --experimental-vm-modules` porque Jest 30 y el proyecto son 
 híbridos. Cerrar la app en `afterAll` y no dejar timers activos. Para localizar el origen:
 
 ```bash
-pnpm --filter @developer-platform/api exec node --experimental-vm-modules \
+pnpm --filter @saint333/api exec node --experimental-vm-modules \
   node_modules/jest/bin/jest.js --detectOpenHandles
 ```
 
@@ -84,7 +84,7 @@ pnpm run storybook
 ```
 
 - El Storybook es único en la raíz y lee historias de `packages/ui` y `packages/layouts`.
-- Las historias importan `@developer-platform/ui/styles.css`; si faltan estilos, verificar
+- Las historias importan `@saint333/ui/styles.css`; si faltan estilos, verificar
   que ese paquete está construido (`pnpm run build`).
 
 ## Puerto ocupado

@@ -1,7 +1,10 @@
 {
-  "name": "@developer-platform/config-typescript",
+  "name": "@saint333/config-typescript",
   "version": "0.0.0",
-  "private": true,
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com",
+    "access": "restricted"
+  },
   "files": [
     "base.json",
     "nextjs.json",

@@ -2,7 +2,7 @@
 
 Plataforma propia para construir aplicaciones empresariales reutilizables (inventario, compras y ventas, administración, dashboards) a partir de una base técnica común y módulos de negocio independientes.
 
-> **Estado: FASE 4 cerrada (alcance reducido, ADR 015) y FASE 5 verificada salvo publicación privada.** Productos, categorías, almacenes e inventario con backend NestJS, permisos RBAC, validación Zod, auditoría, pruebas y frontend Next.js en `/catalog` e `/inventory`. El inventario usa movimientos con saldo derivado, rechazo de saldo negativo e idempotencia (ADR 014). Se mantienen la base de FASE 3 y el Design System de FASE 2. FASE 5 incorpora contrato OpenAPI, `packages/api-client` tipado, Changesets, CI ampliada y E2E con Playwright; queda decidir el registry privado.
+> **Estado: FASE 4 cerrada (alcance reducido, ADR 015) y FASE 5 verificada.** Productos, categorías, almacenes e inventario con backend NestJS, permisos RBAC, validación Zod, auditoría, pruebas y frontend Next.js en `/catalog` e `/inventory`. El inventario usa movimientos con saldo derivado, rechazo de saldo negativo e idempotencia (ADR 014). Se mantienen la base de FASE 3 y el Design System de FASE 2. FASE 5 incorpora contrato OpenAPI, `packages/api-client` tipado, Changesets, CI ampliada, E2E con Playwright y publicación en GitHub Packages con scope `@saint333` (ADR 016).
 
 ## Documentación
 
@@ -67,8 +67,8 @@ pnpm run openapi:check     # Verifica que contrato y cliente estén sincronizado
 
 ## Próximo paso
 
-Cerrar la FASE 5 con la decisión del registry privado y la publicación de paquetes, y adaptar
-`apps/web` al cliente generado. Después puede iniciarse la FASE 6 (CLI generador).
+Ejecutar la primera publicación real en GitHub Packages y añadir build con `dist` y declaraciones a
+`ui`, `layouts` y `api-client`. Después puede iniciarse la FASE 6 (CLI generador).
 
 Los módulos aplazados de la FASE 4 (variantes, clientes, proveedores, compras, ventas y
 reportes) están en [ADR 015](docs/decisions/015-phase-4-scope.md). Pendientes conscientes: los

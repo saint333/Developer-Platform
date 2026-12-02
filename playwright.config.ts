@@ -15,7 +15,7 @@ export default defineConfig({
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
-    command: "pnpm --filter @developer-platform/web run dev",
+    command: "pnpm --filter @saint333/web run dev",
     url: baseURL,
     reuseExistingServer: !process.env["CI"],
     timeout: 120_000,

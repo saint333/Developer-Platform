@@ -2,7 +2,7 @@
 
 Instrucciones permanentes para cualquier agente de IA que trabaje en este repositorio. Son obligatorias en todas las sesiones. Fuente de referencia: `plan_maestro.md`. Documentación detallada: `README.md` y `DEVELOPER-PLATFORM-ARCHITECTURE.md`.
 
-**Estado actual:** FASE 4 cerrada con alcance reducido (ADR 015): productos, categorías, almacenes e inventario. Variantes, clientes, proveedores, compras, ventas y reportes quedan aplazados. Se mantiene la base de FASE 3 (autenticación con cookies HttpOnly y refresh rotativo, usuarios, roles, permisos, archivos, notificaciones, Swagger y health). Inventario por movimientos con saldo derivado, rechazo de saldo negativo e idempotencia (ADR 014). FASE 5 verificada salvo publicación privada: contrato OpenAPI exportable, `packages/api-client` tipado, Changesets, CI con build de Storybook, verificación de contrato y trabajo E2E, y Playwright con 2 pruebas en verde (ADR 013). Monorepo con `apps/api`, `apps/web` y los paquetes `design-system`, `config-tailwind`, `ui`, `layouts` y `api-client`, más Storybook en la raíz. Lint, typecheck, tests (Jest, 12 suites y 57 pruebas más 2 de integración contra PostgreSQL; Vitest, 14 archivos y 47 pruebas en `ui`, 2 en `api-client` y 4 en `web`), build y E2E verificados.
+**Estado actual:** FASE 4 cerrada con alcance reducido (ADR 015): productos, categorías, almacenes e inventario. Variantes, clientes, proveedores, compras, ventas y reportes quedan aplazados. Se mantiene la base de FASE 3 (autenticación con cookies HttpOnly y refresh rotativo, usuarios, roles, permisos, archivos, notificaciones, Swagger y health). Inventario por movimientos con saldo derivado, rechazo de saldo negativo e idempotencia (ADR 014). FASE 5 verificada: contrato OpenAPI exportable, `packages/api-client` tipado, Changesets, CI con build de Storybook, verificación de contrato, trabajo E2E, Playwright con 2 pruebas en verde (ADR 013) y publicación en GitHub Packages con scope `@saint333` (ADR 016). Monorepo con `apps/api`, `apps/web` y los paquetes `design-system`, `config-tailwind`, `ui`, `layouts` y `api-client`, más Storybook en la raíz. Lint, typecheck, tests (Jest, 12 suites y 57 pruebas más 2 de integración contra PostgreSQL; Vitest, 14 archivos y 47 pruebas en `ui`, 2 en `api-client` y 4 en `web`), build y E2E verificados.
 
 Convención de este archivo: **[DEFINITIVO]** = decisión tomada, no se cambia sin ADR nuevo. **[PENDIENTE]** = aún no decidido o no implementado; no asumirlo como existente.
 
@@ -175,7 +175,7 @@ modules/<nombre>/
 - Publicación de paquetes estables en registry privado compatible con npm.
 - **Commits [DEFINITIVO]:** Conventional Commits, `tipo(ámbito): descripción en imperativo`. Tipos: `feat`, `fix`, `refactor`, `test`, `docs`, `build`, `ci`, `chore`. Ámbitos: `api`, `web`, `config`, `docs`, `infra`, `root`. Ejemplo: `feat(api): validar variables de entorno al arrancar`.
 - **Ramas [DEFINITIVO]:** `main` es la rama protegida. Ramas cortas con prefijo del tipo: `feat/...`, `fix/...`, `docs/...`.
-- **[PENDIENTE]** Registry concreto (GitHub Packages u otro).
+- **[DEFINITIVO]** Registry: GitHub Packages con scope `@saint333` (ADR 016). Los paquetes publicables no llevan `private: true` y declaran `publishConfig`; la publicación va por CI con `GITHUB_TOKEN`.
 - Los proyectos generados consumen versiones explícitas. Ninguna actualización automática.
 - No publicar paquetes innecesarios.
 
@@ -214,7 +214,7 @@ Roadmap: FASE 0 Diseño → FASE 1 Fundación técnica → FASE 2 Design System 
 
 | Tema | Estado |
 |---|---|
-| Registry privado (GitHub Packages u otro) | Pendiente, FASE 5; Changesets configurado (ADR 013) |
+| Registry privado y publicación | Resuelto: GitHub Packages, scope `@saint333` (ADR 016); primera publicación en CI pendiente |
 | Herramienta de `apps/docs` | Pendiente, FASE posterior a FASE 1 |
 | Biblioteca de rate limiting | Resuelto: `@nestjs/throttler` (ADR 010) |
 | Estrategia CSRF concreta | Resuelto: double-submit cookie + Origin (ADR 010) |

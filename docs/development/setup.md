@@ -29,16 +29,16 @@
 4. Generar el cliente Prisma y comprobar la conexión:
 
    ```bash
-   pnpm --filter @developer-platform/api run db:generate
-   pnpm --filter @developer-platform/api run db:check
+   pnpm --filter @saint333/api run db:generate
+   pnpm --filter @saint333/api run db:check
    ```
 
 5. Aplicar la migración y el seed inicial (el seed exige `SEED_ADMIN_PASSWORD`, mínimo 8
    caracteres):
 
    ```bash
-   pnpm --filter @developer-platform/api run db:migrate
-   SEED_ADMIN_PASSWORD='una-contraseña-local' pnpm --filter @developer-platform/api run db:seed
+   pnpm --filter @saint333/api run db:migrate
+   SEED_ADMIN_PASSWORD='una-contraseña-local' pnpm --filter @saint333/api run db:seed
    ```
 
    El seed crea el rol `SUPER_ADMIN`, el catálogo de permisos y el administrador. Es

@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
-  transpilePackages: ["@developer-platform/ui", "@developer-platform/layouts"],
+  transpilePackages: ["@saint333/ui", "@saint333/layouts"],
 };
 
 export default nextConfig;

@@ -1,5 +1,5 @@
 {
-  "extends": "@developer-platform/config-typescript/nestjs.json",
+  "extends": "@saint333/config-typescript/nestjs.json",
   "compilerOptions": {
     "rootDir": "./src",
     "outDir": "./dist",

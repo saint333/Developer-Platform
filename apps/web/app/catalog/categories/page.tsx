@@ -1,4 +1,4 @@
-import { PageHeader } from "@developer-platform/ui";
+import { PageHeader } from "@saint333/ui";
 import type { ReactElement } from "react";
 
 import { CategoryManager } from "../../../features/catalog/category-manager";

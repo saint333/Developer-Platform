@@ -1,8 +1,14 @@
 {
-  "name": "@developer-platform/layouts",
+  "name": "@saint333/layouts",
   "version": "0.0.0",
-  "private": true,
   "type": "module",
+  "files": [
+    "src"
+  ],
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com",
+    "access": "restricted"
+  },
   "exports": {
     ".": "./src/index.ts"
   },
@@ -16,13 +22,13 @@
     "react-dom": "^19.0.0"
   },
   "dependencies": {
-    "@developer-platform/ui": "workspace:*",
+    "@saint333/ui": "workspace:*",
     "lucide-react": "1.84.0"
   },
   "devDependencies": {
-    "@developer-platform/config-eslint": "workspace:*",
-    "@developer-platform/config-tailwind": "workspace:*",
-    "@developer-platform/config-typescript": "workspace:*",
+    "@saint333/config-eslint": "workspace:*",
+    "@saint333/config-tailwind": "workspace:*",
+    "@saint333/config-typescript": "workspace:*",
     "@storybook/react-vite": "10.6.9",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",

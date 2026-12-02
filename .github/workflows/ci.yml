@@ -79,15 +79,15 @@ jobs:
 
       - run: pnpm run build
 
-      - run: pnpm --filter @developer-platform/api run db:deploy
+      - run: pnpm --filter @saint333/api run db:deploy
 
-      - run: pnpm --filter @developer-platform/api run db:seed
+      - run: pnpm --filter @saint333/api run db:seed
 
       - run: pnpm exec playwright install --with-deps chromium
 
       - name: Arrancar la API
         run: |
-          pnpm --filter @developer-platform/api run start &
+          pnpm --filter @saint333/api run start &
           for _ in $(seq 1 30); do
             if curl -fsS http://localhost:4000/health > /dev/null; then
               exit 0
@@ -100,3 +100,41 @@ jobs:
       - run: pnpm run test:e2e
         env:
           CI: true
+
+  publish:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      packages: write
+    env:
+      NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.24.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          registry-url: https://npm.pkg.github.com
+          scope: "@saint333"
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm run build
+
+      - name: Versionar o publicar paquetes
+        uses: changesets/action@v1
+        with:
+          version: pnpm run version-packages
+          publish: pnpm run release
+          commit: "chore(config): versionar paquetes"
+          title: "chore(config): versionar paquetes"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

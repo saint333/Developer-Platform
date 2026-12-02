@@ -1,4 +1,4 @@
-# @developer-platform/api-client
+# @saint333/api-client
 
 Cliente HTTP tipado generado desde el contrato OpenAPI de `apps/api`. No importa Prisma ni
 tipos internos del backend: solo los DTO publicados en `openapi.json`.
@@ -6,7 +6,7 @@ tipos internos del backend: solo los DTO publicados en `openapi.json`.
 ## Uso
 
 ```ts
-import { createApiClient } from "@developer-platform/api-client";
+import { createApiClient } from "@saint333/api-client";
 
 const api = createApiClient({
   baseUrl: process.env.NEXT_PUBLIC_API_URL,

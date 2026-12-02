@@ -13,7 +13,7 @@ import {
   FormField,
   Input,
   Textarea,
-} from "@developer-platform/ui";
+} from "@saint333/ui";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";

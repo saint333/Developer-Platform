@@ -1,6 +1,6 @@
 "use client";
 
-import { PageHeader, cn } from "@developer-platform/ui";
+import { PageHeader, cn } from "@saint333/ui";
 import type { ReactNode } from "react";
 
 import { DashboardLayout, type DashboardLayoutProps } from "./dashboard-layout";

@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@developer-platform/ui";
+import { Button } from "@saint333/ui";
 import { Menu } from "lucide-react";
 import type { ReactNode } from "react";
 

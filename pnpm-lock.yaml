@@ -11,21 +11,21 @@ importers:
       '@changesets/cli':
         specifier: 3.1.0
         version: 3.1.0
-      '@developer-platform/config-eslint':
-        specifier: workspace:*
-        version: link:packages/config-eslint
-      '@developer-platform/config-typescript':
-        specifier: workspace:*
-        version: link:packages/config-typescript
-      '@developer-platform/layouts':
-        specifier: workspace:*
-        version: link:packages/layouts
-      '@developer-platform/ui':
-        specifier: workspace:*
-        version: link:packages/ui
       '@playwright/test':
         specifier: 1.65.2
         version: 1.65.2
+      '@saint333/config-eslint':
+        specifier: workspace:*
+        version: link:packages/config-eslint
+      '@saint333/config-typescript':
+        specifier: workspace:*
+        version: link:packages/config-typescript
+      '@saint333/layouts':
+        specifier: workspace:*
+        version: link:packages/layouts
+      '@saint333/ui':
+        specifier: workspace:*
+        version: link:packages/ui
       '@storybook/addon-docs':
         specifier: 10.6.9
         version: 10.6.9(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(storybook@10.6.9(@types/react@19.3.3)(prettier@3.8.3)(react@19.3.1))
@@ -138,18 +138,18 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
-      '@developer-platform/config-eslint':
-        specifier: workspace:*
-        version: link:../../packages/config-eslint
-      '@developer-platform/config-typescript':
-        specifier: workspace:*
-        version: link:../../packages/config-typescript
       '@nestjs/cli':
         specifier: 12.0.15
         version: 12.0.15(@types/node@24.10.1)(prettier@3.8.3)
       '@nestjs/testing':
         specifier: 12.6.3
         version: 12.6.3(@nestjs/common@12.6.3(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@10.2.2))(@nestjs/core@12.6.3)(@nestjs/platform-express@12.6.3)
+      '@saint333/config-eslint':
+        specifier: workspace:*
+        version: link:../../packages/config-eslint
+      '@saint333/config-typescript':
+        specifier: workspace:*
+        version: link:../../packages/config-typescript
       '@types/cookie-parser':
         specifier: ^1.4.10
         version: 1.4.10(@types/express@5.0.6)
@@ -198,18 +198,18 @@ importers:
 
   apps/web:
     dependencies:
-      '@developer-platform/api-client':
-        specifier: workspace:*
-        version: link:../../packages/api-client
-      '@developer-platform/layouts':
-        specifier: workspace:*
-        version: link:../../packages/layouts
-      '@developer-platform/ui':
-        specifier: workspace:*
-        version: link:../../packages/ui
       '@hookform/resolvers':
         specifier: ^5.9.2
         version: 5.9.2(@sinclair/typebox@0.34.52)(@standard-schema/spec@1.1.0)(ajv@8.20.0)(class-transformer@0.5.1)(class-validator@0.15.1)(effect@3.20.0)(react-hook-form@7.92.0(@types/react@19.3.3)(react@19.3.1))(valibot@1.4.2(typescript@5.9.3))(zod@4.6.7)
+      '@saint333/api-client':
+        specifier: workspace:*
+        version: link:../../packages/api-client
+      '@saint333/layouts':
+        specifier: workspace:*
+        version: link:../../packages/layouts
+      '@saint333/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       '@tanstack/react-query':
         specifier: ^5.108.4
         version: 5.108.4(@types/react@19.3.3)(react@19.3.1)
@@ -235,13 +235,13 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
-      '@developer-platform/config-eslint':
+      '@saint333/config-eslint':
         specifier: workspace:*
         version: link:../../packages/config-eslint
-      '@developer-platform/config-tailwind':
+      '@saint333/config-tailwind':
         specifier: workspace:*
         version: link:../../packages/config-tailwind
-      '@developer-platform/config-typescript':
+      '@saint333/config-typescript':
         specifier: workspace:*
         version: link:../../packages/config-typescript
       '@tailwindcss/postcss':
@@ -293,10 +293,10 @@ importers:
         specifier: 0.17.0
         version: 0.17.0
     devDependencies:
-      '@developer-platform/config-eslint':
+      '@saint333/config-eslint':
         specifier: workspace:*
         version: link:../config-eslint
-      '@developer-platform/config-typescript':
+      '@saint333/config-typescript':
         specifier: workspace:*
         version: link:../config-typescript
       eslint:
@@ -332,7 +332,7 @@ importers:
 
   packages/config-tailwind:
     dependencies:
-      '@developer-platform/design-system':
+      '@saint333/design-system':
         specifier: workspace:*
         version: link:../design-system
     devDependencies:
@@ -346,20 +346,20 @@ importers:
 
   packages/layouts:
     dependencies:
-      '@developer-platform/ui':
+      '@saint333/ui':
         specifier: workspace:*
         version: link:../ui
       lucide-react:
         specifier: 1.84.0
         version: 1.84.0(@types/react@19.3.3)(react@19.3.1)
     devDependencies:
-      '@developer-platform/config-eslint':
+      '@saint333/config-eslint':
         specifier: workspace:*
         version: link:../config-eslint
-      '@developer-platform/config-tailwind':
+      '@saint333/config-tailwind':
         specifier: workspace:*
         version: link:../config-tailwind
-      '@developer-platform/config-typescript':
+      '@saint333/config-typescript':
         specifier: workspace:*
         version: link:../config-typescript
       '@storybook/react-vite':
@@ -453,16 +453,16 @@ importers:
         specifier: 3.7.1
         version: 3.7.1
     devDependencies:
-      '@developer-platform/config-eslint':
+      '@saint333/config-eslint':
         specifier: workspace:*
         version: link:../config-eslint
-      '@developer-platform/config-tailwind':
+      '@saint333/config-tailwind':
         specifier: workspace:*
         version: link:../config-tailwind
-      '@developer-platform/config-typescript':
+      '@saint333/config-typescript':
         specifier: workspace:*
         version: link:../config-typescript
-      '@developer-platform/design-system':
+      '@saint333/design-system':
         specifier: workspace:*
         version: link:../design-system
       '@storybook/react-vite':

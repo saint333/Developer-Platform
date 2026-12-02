@@ -1,5 +1,5 @@
 {
-  "extends": "@developer-platform/config-typescript/nextjs.json",
+  "extends": "@saint333/config-typescript/nextjs.json",
   "compilerOptions": {
     "incremental": true,
     "types": ["node"],

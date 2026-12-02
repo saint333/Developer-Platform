@@ -1,6 +1,6 @@
 "use client";
 
-import { LoadingState } from "@developer-platform/ui";
+import { LoadingState } from "@saint333/ui";
 import type { ReactNode } from "react";
 
 import { LoginForm } from "./login-form";

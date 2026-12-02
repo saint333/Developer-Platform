@@ -1,4 +1,4 @@
-import base from "@developer-platform/config-eslint/base";
+import base from "@saint333/config-eslint/base";
 
 /** Lint de los archivos de tooling que viven en la raíz (Storybook). */
 export default [

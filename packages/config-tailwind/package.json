@@ -1,8 +1,11 @@
 {
-  "name": "@developer-platform/config-tailwind",
+  "name": "@saint333/config-tailwind",
   "version": "0.0.0",
-  "private": true,
   "type": "module",
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com",
+    "access": "restricted"
+  },
   "exports": {
     ".": "./index.css"
   },
@@ -10,7 +13,7 @@
     "index.css"
   ],
   "dependencies": {
-    "@developer-platform/design-system": "workspace:*"
+    "@saint333/design-system": "workspace:*"
   },
   "devDependencies": {
     "tailwindcss": "4.3.5"

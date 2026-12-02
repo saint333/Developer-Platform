@@ -21,5 +21,5 @@ Changesets permite versiones independientes por paquete y changelogs revisables.
 
 - Cada cambio en un paquete compartido incluye un changeset.
 - No se publican paquetes innecesarios.
-- Changesets está configurado desde FASE 5 (ADR 013); el registry concreto sigue pendiente y la
-  publicación no se ejecuta hasta decidirlo.
+- Changesets está configurado desde FASE 5 (ADR 013) y el registry es GitHub Packages con scope
+  `@saint333` (ADR 016).

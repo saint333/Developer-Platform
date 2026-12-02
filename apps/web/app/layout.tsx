@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
-import { ThemeProvider } from "@developer-platform/ui";
-import "@developer-platform/ui/styles.css";
+import { ThemeProvider } from "@saint333/ui";
+import "@saint333/ui/styles.css";
 
 export const metadata = {
   title: "Developer Platform",

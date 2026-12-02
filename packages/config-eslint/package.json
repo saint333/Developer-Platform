@@ -1,8 +1,16 @@
 {
-  "name": "@developer-platform/config-eslint",
+  "name": "@saint333/config-eslint",
   "version": "0.0.0",
-  "private": true,
   "type": "module",
+  "files": [
+    "base.js",
+    "nextjs.js",
+    "nestjs.js"
+  ],
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com",
+    "access": "restricted"
+  },
   "exports": {
     "./base": "./base.js",
     "./nextjs": "./nextjs.js",

@@ -1,5 +1,5 @@
 {
-  "name": "@developer-platform/web",
+  "name": "@saint333/web",
   "version": "0.0.0",
   "private": true,
   "scripts": {
@@ -12,9 +12,9 @@
     "clean": "rm -rf .next"
   },
   "dependencies": {
-    "@developer-platform/api-client": "workspace:*",
-    "@developer-platform/layouts": "workspace:*",
-    "@developer-platform/ui": "workspace:*",
+    "@saint333/api-client": "workspace:*",
+    "@saint333/layouts": "workspace:*",
+    "@saint333/ui": "workspace:*",
     "@hookform/resolvers": "^5.9.2",
     "@tanstack/react-query": "^5.108.4",
     "@tanstack/react-table": "8.21.3",
@@ -26,9 +26,9 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@developer-platform/config-eslint": "workspace:*",
-    "@developer-platform/config-tailwind": "workspace:*",
-    "@developer-platform/config-typescript": "workspace:*",
+    "@saint333/config-eslint": "workspace:*",
+    "@saint333/config-tailwind": "workspace:*",
+    "@saint333/config-typescript": "workspace:*",
     "@tailwindcss/postcss": "4.3.5",
     "@testing-library/dom": "10.4.2",
     "@testing-library/jest-dom": "6.10.0",

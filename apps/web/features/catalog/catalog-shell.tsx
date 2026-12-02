@@ -1,7 +1,7 @@
 "use client";
 
-import { Button, ThemeToggle } from "@developer-platform/ui";
-import { DashboardLayout, type NavItem, type RenderLink } from "@developer-platform/layouts";
+import { Button, ThemeToggle } from "@saint333/ui";
+import { DashboardLayout, type NavItem, type RenderLink } from "@saint333/layouts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Boxes, LogOut, Tags } from "lucide-react";
 import Link from "next/link";

@@ -51,7 +51,7 @@ neutral y no filtran entidades Prisma.
 - `@changesets/cli@3.1.0` y `.changeset/config.json` con `access: restricted`, `baseBranch: main`
   y versionado de paquetes privados (`privatePackages.version`).
 - `pnpm run changeset`, `pnpm run version-packages` y `pnpm run release` delegan en Changesets.
-- El primer changeset versiona `@developer-platform/api-client` como `minor`.
+- El primer changeset versiona `@saint333/api-client` como `minor`.
 
 ### CI
 
@@ -68,21 +68,22 @@ neutral y no filtran entidades Prisma.
 - El workflow añade el trabajo `e2e` con PostgreSQL 17, `db:deploy`, seed, arranque de la API y
   `pnpm run test:e2e`.
 
-### Pendiente
+### Publicación privada
 
-La publicación privada sigue sin decidir: no hay registry elegido (AGENTS §17). El alcance de
-FASE 4 se fijó en el ADR 015. La exportación recibe variables de entorno ficticias porque no abre conexión a
-PostgreSQL.
+El registry es GitHub Packages con scope `@saint333` (ADR 016). El trabajo `publish` del workflow
+versiona o publica con `changesets/action` y `GITHUB_TOKEN`. El alcance de FASE 4 se fijó en el ADR
+015. La exportación recibe variables de entorno ficticias porque no abre conexión a PostgreSQL.
 
 ## Consecuencias
 
 - Cambiar un endpoint, DTO o parámetro exige regenerar el contrato y el cliente en el mismo cambio;
   CI detecta el olvido.
-- `apps/web` usa `@developer-platform/api-client` para login, refresh y logout en
+- `apps/web` usa `@saint333/api-client` para login, refresh y logout en
   `features/auth/api.ts`. Conserva `credentials: "include"`, `cache: "no-store"` y la cabecera
   `x-csrf-token`; `apiRequest` sigue siendo el cliente de las demás peticiones.
-- La publicación privada sigue bloqueada hasta decidir el registry y disponer de credenciales. Los
-  paquetes permanecen `private: true` y no se ejecuta `changeset publish`.
+- La publicación usa GitHub Packages (ADR 016): los paquetes publicables ya no son `private: true`
+  y `publishConfig` apunta a `npm.pkg.github.com`. La primera publicación real no se ha ejecutado
+  porque requiere el repositorio en GitHub y un token con `write:packages`.
 - Verificación real del flujo: con las credenciales de desarrollo de `.env` (`SEED_ADMIN_*`, no
   versionado), `POST /auth/login` devuelve 200 y `GET /categories` y `GET /products` devuelven 200
   con token. La contraseña de desarrollo se regeneró y se aplicó con un script puntual porque el seed
@@ -94,5 +95,5 @@ PostgreSQL.
 - El body de `/auth/login` no aparecía en OpenAPI (`@Body` con `ZodValidationPipe` no se documenta
   solo). Se añadió `@ApiBody({ type: LoginDto })` y el contrato se regeneró, lo que permitió migrar
   `apps/web`.
-- No se declara FASE 5 terminada. Pendientes: añadir el E2E cuando haya credenciales de semilla y
-  decidir el registry.
+- FASE 5 queda verificada en código. Pendientes reales: primera publicación en GitHub Packages y
+  build publicable (`dist` + declaraciones) para `ui`, `layouts` y `api-client`.

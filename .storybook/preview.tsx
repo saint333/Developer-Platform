@@ -1,7 +1,7 @@
 import type { Preview } from "@storybook/react-vite";
 
-import { ThemeProvider, type Theme } from "@developer-platform/ui";
-import "@developer-platform/ui/styles.css";
+import { ThemeProvider, type Theme } from "@saint333/ui";
+import "@saint333/ui/styles.css";
 
 const preview: Preview = {
   decorators: [

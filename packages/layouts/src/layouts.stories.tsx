@@ -10,7 +10,7 @@ import {
   PageHeader,
   StatCard,
   ThemeToggle,
-} from "@developer-platform/ui";
+} from "@saint333/ui";
 import { FolderKanban, LayoutDashboard, Settings, Users } from "lucide-react";
 
 import { AuthLayout } from "./auth-layout";
