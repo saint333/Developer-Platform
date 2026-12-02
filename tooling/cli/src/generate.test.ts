@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { PUBLISHED_VERSIONS, generateProject, validateProjectName } from "./generate.js";
+import { CONFIG_FILE, PUBLISHED_VERSIONS, generateProject, validateProjectName } from "./generate.js";
 
 describe("validateProjectName", () => {
   it("acepta nombres en minúsculas con guiones", () => {
@@ -39,6 +39,13 @@ describe("plantilla real", () => {
     expect(pkg.devDependencies).toHaveProperty("@types/react");
     expect(pkg.devDependencies).toHaveProperty("@types/react-dom");
   });
+
+  it("documenta los módulos e ignora artefactos locales", () => {
+    expect(read("README.md")).toContain("__MODULES__");
+    const gitignore = read(".gitignore");
+    expect(gitignore).toContain("node_modules/");
+    expect(gitignore).toContain("dist/");
+  });
 });
 
 describe("generateProject", () => {
@@ -71,7 +78,7 @@ describe("generateProject", () => {
     const targetDir = join(root, "mi-app");
     const files = generateProject({ templateDir, targetDir, projectName: "mi-app" });
 
-    expect(files.sort()).toEqual(["package.json", join("src", "index.ts")].sort());
+    expect(files.sort()).toEqual(["package.json", CONFIG_FILE, join("src", "index.ts")].sort());
     const pkg = JSON.parse(readFileSync(join(targetDir, "package.json"), "utf8")) as {
       name: string;
       dependencies: Record<string, string>;
@@ -97,6 +104,47 @@ describe("generateProject", () => {
   it("rechaza un nombre inválido sin crear nada", () => {
     const targetDir = join(root, "Bad Name");
     expect(() => generateProject({ templateDir, targetDir, projectName: "Bad Name" })).toThrow();
+    expect(existsSync(targetDir)).toBe(false);
+  });
+
+  it("registra la plantilla y los módulos resueltos en la configuración", () => {
+    const targetDir = join(root, "con-modulos");
+    generateProject({
+      templateDir,
+      targetDir,
+      projectName: "con-modulos",
+      templateName: "app",
+      modules: ["sales", "core", "products", "warehouses", "inventory", "customers"],
+    });
+
+    const config = JSON.parse(readFileSync(join(targetDir, CONFIG_FILE), "utf8")) as {
+      name: string;
+      template: string;
+      modules: string[];
+    };
+    expect(config.name).toBe("con-modulos");
+    expect(config.template).toBe("app");
+    expect(config.modules).toEqual(["core", "products", "warehouses", "inventory", "customers", "sales"]);
+  });
+
+  it("rechaza una selección de módulos con dependencias ausentes sin crear nada", () => {
+    const targetDir = join(root, "sin-deps");
+    expect(() => generateProject({ templateDir, targetDir, projectName: "sin-deps", modules: ["inventory"] })).toThrow(
+      /Faltan dependencias/,
+    );
+    expect(existsSync(targetDir)).toBe(false);
+  });
+
+  it("rechaza una plantilla inexistente sin crear nada", () => {
+    const targetDir = join(root, "sin-plantilla");
+    expect(() =>
+      generateProject({
+        templateDir: join(root, "no-existe"),
+        targetDir,
+        projectName: "sin-plantilla",
+        templateName: "no-existe",
+      }),
+    ).toThrow(/Plantilla no encontrada/);
     expect(existsSync(targetDir)).toBe(false);
   });
 });

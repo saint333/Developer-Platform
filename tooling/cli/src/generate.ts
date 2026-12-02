@@ -1,5 +1,6 @@
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import { MODULES, resolveModules } from "./modules.js";
 
 /** Versiones publicadas en GitHub Packages (ADR 005 y ADR 016). Se fijan, nunca rangos. */
 export const PUBLISHED_VERSIONS: Readonly<Record<string, string>> = {
@@ -25,16 +26,39 @@ export interface GenerateOptions {
   readonly templateDir: string;
   readonly targetDir: string;
   readonly projectName: string;
+  /** Nombre de la plantilla, solo para el mensaje de error y `platform.config.json`. */
+  readonly templateName?: string;
+  /** Módulos de negocio seleccionados; se resuelven sus dependencias. */
+  readonly modules?: readonly string[];
+}
+
+/** Nombre del archivo de configuración del proyecto generado. */
+export const CONFIG_FILE = "platform.config.json";
+
+function moduleLabels(modules: readonly string[]): string {
+  return modules
+    .map((id) => MODULES.find((module) => module.id === id)?.label ?? id)
+    .join(", ");
 }
 
 /**
  * Copia la plantilla en `targetDir`, sustituye `__PROJECT_NAME__` y fija las versiones de los
  * paquetes `@saint333/*` que ya están publicadas. El destino no puede existir previamente.
  */
-export function generateProject({ templateDir, targetDir, projectName }: GenerateOptions): string[] {
+export function generateProject({
+  templateDir,
+  targetDir,
+  projectName,
+  templateName = "app",
+  modules: selection = ["core"],
+}: GenerateOptions): string[] {
   const nameError = validateProjectName(projectName);
   if (nameError) {
     throw new Error(nameError);
+  }
+  const modules = resolveModules(selection);
+  if (!existsSync(templateDir) || !statSync(templateDir).isDirectory()) {
+    throw new Error(`Plantilla no encontrada: "${templateName}".`);
   }
   if (existsSync(targetDir) && readdirSync(targetDir).length > 0) {
     throw new Error(`El directorio ${targetDir} ya existe y no está vacío.`);
@@ -49,12 +73,17 @@ export function generateProject({ templateDir, targetDir, projectName }: Generat
       .replaceAll("__PROJECT_NAME__", projectName)
       .replaceAll("__VERSIONS_UI__", PUBLISHED_VERSIONS["@saint333/ui"] ?? "")
       .replaceAll("__VERSIONS_LAYOUTS__", PUBLISHED_VERSIONS["@saint333/layouts"] ?? "")
-      .replaceAll("__VERSIONS_API_CLIENT__", PUBLISHED_VERSIONS["@saint333/api-client"] ?? "");
+      .replaceAll("__VERSIONS_API_CLIENT__", PUBLISHED_VERSIONS["@saint333/api-client"] ?? "")
+      .replaceAll("__MODULES__", moduleLabels(modules));
     if (replaced !== original) {
       writeFileSync(file, replaced, "utf8");
     }
     written.push(relative(targetDir, file));
   }
+
+  const config = { name: projectName, template: templateName, modules };
+  writeFileSync(join(targetDir, CONFIG_FILE), `${JSON.stringify(config, null, 2)}\n`, "utf8");
+  written.push(CONFIG_FILE);
   return written;
 }
 
