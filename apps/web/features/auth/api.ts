@@ -1,32 +1,52 @@
-import { ApiError, apiRequest } from "../api/client";
+import { createApiClient, type components } from "@developer-platform/api-client";
+import { API_URL, ApiError } from "../api/client";
 
 export const CSRF_COOKIE = "csrf_token";
 const CSRF_HEADER = "x-csrf-token";
 
-type TokenResponse = {
-  accessToken: string;
-  expiresIn: number;
-};
+type TokenResponse = components["schemas"]["TokenResponseDto"];
+
+const client = createApiClient({
+  baseUrl: API_URL,
+  credentials: "include",
+  cache: "no-store",
+});
+
+function toApiError(error: unknown, status: number): ApiError {
+  const message =
+    typeof error === "object" && error !== null && "message" in error && typeof error.message === "string"
+      ? error.message
+      : `Error ${String(status)}`;
+  return new ApiError(message, status);
+}
 
 export async function login(email: string, password: string): Promise<TokenResponse> {
-  return apiRequest<TokenResponse>("/auth/login", {
-    method: "POST",
-    body: JSON.stringify({ email, password }),
+  const { data, error, response } = await client.POST("/auth/login", {
+    body: { email, password },
   });
+  if (!response.ok || data === undefined) {
+    throw toApiError(error, response.status);
+  }
+  return data;
 }
 
 export async function refresh(csrfToken: string): Promise<TokenResponse> {
-  return apiRequest<TokenResponse>("/auth/refresh", {
-    method: "POST",
+  const { data, error, response } = await client.POST("/auth/refresh", {
     headers: { [CSRF_HEADER]: csrfToken },
   });
+  if (!response.ok || data === undefined) {
+    throw toApiError(error, response.status);
+  }
+  return data;
 }
 
 export async function logout(csrfToken: string): Promise<void> {
-  await apiRequest<undefined>("/auth/logout", {
-    method: "POST",
+  const { response } = await client.POST("/auth/logout", {
     headers: { [CSRF_HEADER]: csrfToken },
   });
+  if (!response.ok) {
+    throw new ApiError(`Error ${String(response.status)}`, response.status);
+  }
 }
 
 export function readCookie(name: string): string | undefined {
@@ -46,10 +66,7 @@ export async function refreshSession(): Promise<string | null> {
   try {
     const tokens = await refresh(csrfToken);
     return tokens.accessToken;
-  } catch (error) {
-    if (error instanceof ApiError) {
-      return null;
-    }
+  } catch {
     return null;
   }
 }

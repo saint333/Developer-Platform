@@ -1,5 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
+import { Badge } from "../primitives/badge";
+import { Button } from "../primitives/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../primitives/card";
 import { ThemeToggle } from "../theme/theme-toggle";
 
 const colors = [
@@ -123,6 +126,39 @@ export const TypographySpacingAndMotion: Story = {
           <li><code>--ease-standard</code>: cubic-bezier(0.2, 0, 0, 1)</li>
         </ul>
       </section>
+    </div>
+  ),
+};
+
+/**
+ * Muestra Light y Dark a la vez. Cada panel fija su `data-theme`, así que los mismos
+ * componentes se comparan sin cambiar el tema global de Storybook.
+ */
+export const LightAndDarkSideBySide: Story = {
+  name: "Light and Dark side by side",
+  render: () => (
+    <div className="grid gap-4 md:grid-cols-2">
+      {(["light", "dark"] as const).map((mode) => (
+        <div
+          key={mode}
+          data-theme={mode}
+          className="flex flex-col gap-4 rounded-lg border border-border bg-background p-4 text-foreground"
+        >
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{mode}</p>
+          <Card>
+            <CardHeader>
+              <CardTitle>Tarjeta</CardTitle>
+              <CardDescription>Superficie, texto y borde semánticos.</CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-wrap items-center gap-2">
+              <Button>Principal</Button>
+              <Button variant="secondary">Secundario</Button>
+              <Button variant="destructive">Eliminar</Button>
+              <Badge>Activo</Badge>
+            </CardContent>
+          </Card>
+        </div>
+      ))}
     </div>
   ),
 };

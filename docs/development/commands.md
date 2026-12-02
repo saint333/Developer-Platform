@@ -40,6 +40,7 @@ Todos los comandos se ejecutan desde la raíz del repositorio, salvo que se indi
 | `pnpm --filter @developer-platform/ui run typecheck` | Typecheck del paquete UI (incluye historias) | Verificado |
 
 Storybook usa un único `.storybook/` en la raíz y lee las historias de `packages/ui` y `packages/layouts`.
+La historia `Foundations/Tokens` → `Light and Dark side by side` muestra ambos temas a la vez fijando `data-theme` por panel.
 Las historias importan `@developer-platform/ui/styles.css`, que carga Tailwind y los tokens.
 
 ## Contrato y cliente API

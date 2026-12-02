@@ -504,6 +504,11 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        LoginDto: {
+            /** @example admin@example.com */
+            email: string;
+            password: string;
+        };
         TokenResponseDto: {
             /** @description Access token JWT de corta duración (Bearer). */
             accessToken: string;
@@ -747,7 +752,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {

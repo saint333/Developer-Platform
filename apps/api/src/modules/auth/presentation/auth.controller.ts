@@ -15,6 +15,7 @@ import {
 } from "@nestjs/common";
 import {
   ApiBearerAuth,
+  ApiBody,
   ApiCookieAuth,
   ApiNoContentResponse,
   ApiNotFoundResponse,
@@ -33,7 +34,7 @@ import { JwtAuthGuard } from "../../../common/guards/jwt-auth.guard";
 import { CurrentUser } from "../../../common/decorators/current-user.decorator";
 import type { AuthenticatedUser } from "../infrastructure/jwt.strategy";
 import { TokenResponseDto } from "./dto/token-response.dto";
-import { LoginInput, loginSchema } from "./dto/login.dto";
+import { LoginDto, LoginInput, loginSchema } from "./dto/login.dto";
 import { changePasswordSchema, type ChangePasswordInput } from "./dto/change-password.dto";
 import { SessionResponseDto } from "./dto/session-response.dto";
 import { ZodValidationPipe } from "../../../common/pipes/zod-validation.pipe";
@@ -51,6 +52,7 @@ export class AuthController {
   @Post("login")
   @HttpCode(HttpStatus.OK)
   @Throttle({ login: { limit: loadEnv().LOGIN_THROTTLE_LIMIT, ttl: 15 * 60 * 1000 } })
+  @ApiBody({ type: LoginDto })
   @ApiOkResponse({ type: TokenResponseDto })
   @ApiUnauthorizedResponse({ description: "Credenciales no válidas" })
   async login(@Body(new ZodValidationPipe(loginSchema)) body: LoginInput, @Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<TokenResponseDto> {

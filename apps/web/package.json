@@ -11,6 +11,7 @@
     "clean": "rm -rf .next"
   },
   "dependencies": {
+    "@developer-platform/api-client": "workspace:*",
     "@developer-platform/layouts": "workspace:*",
     "@developer-platform/ui": "workspace:*",
     "@hookform/resolvers": "^5.9.2",

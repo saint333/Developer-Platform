@@ -18,7 +18,7 @@ existentes.
 | Primitivas | Completo | 24 primitivas en `packages/ui/src/primitives/` |
 | Compuestos | Completo | FormField, DataTable, Pagination, SearchBar, FilterPanel, PageHeader, StatCard, ChartCard, ConfirmDialog, EmptyState, ErrorState, LoadingState, FileUploader, DateRangePicker, BreadcrumbNavigation, CommandMenu, NotificationCenter y gráficos |
 | Layouts | Completo | DashboardLayout, SettingsLayout y AuthLayout en `packages/layouts` |
-| Storybook | Completo | 13 archivos de historias en un único `.storybook/` |
+| Storybook | Completo | 13 archivos de historias en un único `.storybook/`; Foundations/Tokens incluye la historia `Light and Dark side by side` (AGENTS.md §7) |
 | Pruebas | Completo | Vitest + RTL; se añadieron pruebas de `CommandMenu` (filtrado, teclado y estado vacío) |
 
 No se encontraron componentes duplicados ni huecos de catálogo. El único hueco funcional era la
@@ -63,11 +63,16 @@ PostgreSQL.
 
 - Cambiar un endpoint, DTO o parámetro exige regenerar el contrato y el cliente en el mismo cambio;
   CI detecta el olvido.
-- `apps/web` sigue usando su cliente manual con manejo de refresh y CSRF. Migrarlo al paquete
-  generado requiere conservar esa lógica de sesión y se hará cuando exista un consumidor que lo
-  justifique; el paquete ya está listo para ese uso.
+- `apps/web` usa `@developer-platform/api-client` para login, refresh y logout en
+  `features/auth/api.ts`. Conserva `credentials: "include"`, `cache: "no-store"` y la cabecera
+  `x-csrf-token`; `apiRequest` sigue siendo el cliente de las demás peticiones.
 - La publicación privada sigue bloqueada hasta decidir el registry y disponer de credenciales. Los
   paquetes permanecen `private: true` y no se ejecuta `changeset publish`.
-- E2E con Playwright no forma parte de esta porción: falta un entorno con credenciales de semilla y
-  la recuperación de contraseña autoservicio sigue diferida (ADR 011). No se declara FASE 5
-  terminada.
+- E2E con Playwright no forma parte de esta porción: `@playwright/test@1.65.2` está instalado en
+  la raíz, pero no hay pruebas porque `.env` no define `SEED_ADMIN_EMAIL` ni `SEED_ADMIN_PASSWORD`,
+  y no se inventan credenciales. La recuperación de contraseña autoservicio sigue diferida (ADR 011).
+- El body de `/auth/login` no aparecía en OpenAPI (`@Body` con `ZodValidationPipe` no se documenta
+  solo). Se añadió `@ApiBody({ type: LoginDto })` y el contrato se regeneró, lo que permitió migrar
+  `apps/web`.
+- No se declara FASE 5 terminada. Pendientes: añadir el E2E cuando haya credenciales de semilla y
+  decidir el registry.

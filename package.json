@@ -28,6 +28,7 @@
     "@developer-platform/config-typescript": "workspace:*",
     "@developer-platform/layouts": "workspace:*",
     "@developer-platform/ui": "workspace:*",
+    "@playwright/test": "1.65.2",
     "@storybook/addon-docs": "10.6.9",
     "@storybook/react-vite": "10.6.9",
     "@tailwindcss/postcss": "4.3.5",
