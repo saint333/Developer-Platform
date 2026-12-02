@@ -22,6 +22,10 @@ Decisiones concretas:
 - **Plantilla base mínima.** La plantilla `tooling/templates/app` no copia componentes del Design
   System. Depende de los paquetes publicados. Los módulos de negocio seleccionables quedan fuera de
   esta versión.
+- **Soporte de TSX.** El `tsconfig` de la plantilla incluye `src/**/*.ts` y `src/**/*.tsx`, con
+  `jsx: react-jsx`. Declara `react` y `react-dom` como dependencias, y `@types/react` y
+  `@types/react-dom` como dependencias de desarrollo, porque `@saint333/ui` y `@saint333/layouts`
+  son componentes React y se consumen desde esos mismos proyectos.
 
 ## Alternativas evaluadas
 
@@ -39,9 +43,13 @@ proyectos generados.
 
 ## Consecuencias
 
-- Las apps generadas no pueden instalarse hasta que los paquetes `@saint333/*` sean accesibles en
-  GitHub Packages. La verificación de instalación real requiere un token `read:packages`.
-- La validación de FASE 6 compila las apps generadas (typecheck y build). Sin registry accesible, no
-  se prueban importaciones reales de `@saint333/*`.
+- Las apps generadas requieren acceso de lectura a GitHub Packages (`read:packages`); las
+  credenciales van en el `.npmrc` del usuario, nunca en el repositorio ni en el proyecto generado.
+- Las versiones fijadas deben actualizarse después de cada publicación. `@saint333/layouts@0.1.0`
+  se publicó antes de exponer `./styles.css`; el changeset pendiente lo lleva a `0.1.1` y hasta
+  entonces ese punto de entrada no resuelve en el registry, aunque el artefacto empaquetado ya lo
+  incluye.
+- Instalación real, typecheck y build verificados contra el registry con una app generada, incluyendo
+  archivos `.tsx` que importan `@saint333/ui` y `@saint333/layouts`.
 - Los módulos seleccionables y la validación de dependencias entre módulos quedan pendientes de una
   decisión posterior dentro de FASE 6, no implementados en esta versión.

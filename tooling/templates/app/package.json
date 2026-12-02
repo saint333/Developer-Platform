@@ -11,9 +11,13 @@
   "dependencies": {
     "@saint333/api-client": "__VERSIONS_API_CLIENT__",
     "@saint333/layouts": "__VERSIONS_LAYOUTS__",
-    "@saint333/ui": "__VERSIONS_UI__"
+    "@saint333/ui": "__VERSIONS_UI__",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
     "typescript": "5.9.3"
   }
 }

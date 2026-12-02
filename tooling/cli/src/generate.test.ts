@@ -17,6 +17,30 @@ describe("validateProjectName", () => {
   });
 });
 
+describe("plantilla real", () => {
+  const read = (file: string) => readFileSync(new URL(`../../templates/app/${file}`, import.meta.url), "utf8");
+
+  it("incluye archivos TSX y compila JSX en el tsconfig", () => {
+    const tsconfig = JSON.parse(read("tsconfig.json")) as {
+      compilerOptions: { jsx?: string };
+      include: string[];
+    };
+    expect(tsconfig.include).toContain("src/**/*.tsx");
+    expect(tsconfig.compilerOptions.jsx).toBe("react-jsx");
+  });
+
+  it("declara React y sus tipos para consumir ui y layouts", () => {
+    const pkg = JSON.parse(read("package.json")) as {
+      dependencies: Record<string, string>;
+      devDependencies: Record<string, string>;
+    };
+    expect(pkg.dependencies).toHaveProperty("react");
+    expect(pkg.dependencies).toHaveProperty("react-dom");
+    expect(pkg.devDependencies).toHaveProperty("@types/react");
+    expect(pkg.devDependencies).toHaveProperty("@types/react-dom");
+  });
+});
+
 describe("generateProject", () => {
   let root: string;
   let templateDir: string;

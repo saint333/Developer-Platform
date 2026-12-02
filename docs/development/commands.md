@@ -24,7 +24,7 @@ Todos los comandos se ejecutan desde la raíz del repositorio, salvo que se indi
 | `pnpm run clean` | Limpia artefactos y `node_modules` | Definido; no ejecutado |
 | `pnpm --filter @saint333/create-app run build` | Compila el CLI generador a `tooling/cli/dist` | Verificado (ADR 017) |
 | `pnpm --filter @saint333/create-app run test` | Pruebas del generador (validación de nombre, copia, versiones fijas) | Verificado: 5 pruebas |
-| `node tooling/cli/dist/index.js <nombre> [--no-git] [--no-install]` | Genera un proyecto desde `tooling/templates/app` en el directorio actual | Verificado: dos apps de validación fuera del monorepo (typecheck y build). Instalación real de `@saint333/*` no verificada (registry) |
+| `node tooling/cli/dist/index.js <nombre> [--no-git] [--no-install]` | Genera un proyecto desde `tooling/templates/app` en el directorio actual | Verificado: app generada con instalación real de `@saint333/*` desde GitHub Packages, typecheck y build (incluye `.tsx`) |
 
 ## Registry (GitHub Packages)
 

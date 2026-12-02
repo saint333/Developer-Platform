@@ -113,7 +113,7 @@ Cada módulo expone solo su `index.ts`. El acceso a tablas de otro módulo está
 | 3 | Backend Core: auth, usuarios, roles, permisos, auditoría, notificaciones, archivos, Swagger, health | **Completada** (ADR 010 y ADR 011) |
 | 4 | Módulos de negocio: productos, categorías, variantes, clientes, proveedores, almacenes, inventario, compras, ventas, reportes | **En curso**: catálogo de categorías y productos (ADR 012) |
 | 5 | Calidad y publicación: E2E, OpenAPI, cliente API, Changesets, publicación privada, CI/CD | **En curso**: OpenAPI, cliente API, Changesets y CI (ADR 013); E2E y publicación pendientes |
-| 6 | CLI generador de proyectos | **En curso**: CLI mínimo y plantilla base (ADR 017); instalación real de `@saint333/*` pendiente de registry |
+| 6 | CLI generador de proyectos | **En curso**: CLI mínimo y plantilla base con soporte TSX (ADR 017); instalación real de `@saint333/*` desde GitHub Packages verificada; módulos seleccionables pendientes |
 | 7 | Dos aplicaciones de validación (tienda de ropa y almacén de fábrica) | Pendiente |
 
 ### Criterios de aceptación de FASE 1
