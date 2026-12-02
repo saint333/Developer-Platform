@@ -1,5 +1,6 @@
 {
   "name": "@saint333/config-eslint",
+  "license": "UNLICENSED",
   "version": "0.0.0",
   "type": "module",
   "files": [

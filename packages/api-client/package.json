@@ -1,5 +1,6 @@
 {
   "name": "@saint333/api-client",
+  "license": "UNLICENSED",
   "version": "0.0.0",
   "type": "module",
   "files": [

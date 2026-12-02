@@ -1,5 +1,6 @@
 {
   "name": "@saint333/design-system",
+  "license": "UNLICENSED",
   "version": "0.0.0",
   "type": "module",
   "exports": {
