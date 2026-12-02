@@ -16,6 +16,7 @@ import { ProductsModule } from "./modules/products";
 import { VariantsModule } from "./modules/variants";
 import { CustomersModule } from "./modules/customers";
 import { SuppliersModule } from "./modules/suppliers";
+import { PurchasesModule } from "./modules/purchases";
 import { WarehousesModule } from "./modules/warehouses";
 import { InventoryModule } from "./modules/inventory";
 import { PrismaModule } from "./infrastructure/prisma/prisma.module";
@@ -47,6 +48,7 @@ import { SecurityModule } from "./common/security/security.module";
     VariantsModule,
     CustomersModule,
     SuppliersModule,
+    PurchasesModule,
     WarehousesModule,
     InventoryModule,
     AuditModule,

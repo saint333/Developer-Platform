@@ -500,6 +500,102 @@ export interface paths {
         patch: operations["SuppliersController_updateStatus"];
         trace?: never;
     };
+    "/purchases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PurchasesController_list"];
+        put?: never;
+        post: operations["PurchasesController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/purchases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PurchasesController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["PurchasesController_update"];
+        trace?: never;
+    };
+    "/purchases/{id}/receive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PurchasesController_receive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/purchases/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PurchasesController_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["InventoryController_listMovements"];
+        put?: never;
+        post: operations["InventoryController_createMovement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["InventoryController_stock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouses": {
         parameters: {
             query?: never;
@@ -546,38 +642,6 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["WarehousesController_updateStatus"];
-        trace?: never;
-    };
-    "/inventory/movements": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["InventoryController_listMovements"];
-        put?: never;
-        post: operations["InventoryController_createMovement"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/inventory/stock": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["InventoryController_stock"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/files": {
@@ -1075,37 +1139,82 @@ export interface components {
         UpdateSupplierStatusDto: {
             isActive: boolean;
         };
-        WarehouseResponseDto: {
+        PurchasePartyDto: {
+            /** Format: uuid */
             id: string;
             code: string;
             name: string;
-            isActive: boolean;
+        };
+        PurchaseLineResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            productId: string;
+            sku: string;
+            name: string;
+            quantity: number;
+            /** @example 9.50 */
+            unitCost: string;
+            /** @example 95.00 */
+            lineTotal: string;
+        };
+        PurchaseResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example CMP-0001 */
+            number: string;
+            /** @enum {string} */
+            status: "DRAFT" | "RECEIVED" | "CANCELLED";
+            supplier: components["schemas"]["PurchasePartyDto"];
+            warehouse: components["schemas"]["PurchasePartyDto"];
+            notes: Record<string, never> | null;
+            lines: components["schemas"]["PurchaseLineResponseDto"][];
+            /**
+             * @description Suma de las líneas
+             * @example 95.00
+             */
+            total: string;
+            /** Format: date-time */
+            receivedAt: Record<string, never> | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
         };
-        PaginatedWarehousesDto: {
-            items: components["schemas"]["WarehouseResponseDto"][];
+        PaginatedPurchasesDto: {
+            items: components["schemas"]["PurchaseResponseDto"][];
             total: number;
             page: number;
             pageSize: number;
         };
-        CreateWarehouseDto: {
+        PurchaseLineDto: {
+            /** Format: uuid */
+            productId: string;
+            /** @example 10 */
+            quantity: number;
             /**
-             * @description Código único en mayúsculas
-             * @example CEN
+             * @description Coste unitario sin impuestos
+             * @example 9.5
              */
-            code: string;
-            /** @example Almacén central */
-            name: string;
+            unitCost: number;
         };
-        UpdateWarehouseDto: {
-            /** @example Almacén central norte */
-            name?: string;
+        CreatePurchaseDto: {
+            /** @example CMP-0001 */
+            number: string;
+            /** Format: uuid */
+            supplierId: string;
+            /** Format: uuid */
+            warehouseId: string;
+            notes?: Record<string, never> | null;
+            lines: components["schemas"]["PurchaseLineDto"][];
         };
-        UpdateWarehouseStatusDto: {
-            isActive: boolean;
+        UpdatePurchaseDto: {
+            /** Format: uuid */
+            supplierId?: string;
+            /** Format: uuid */
+            warehouseId?: string;
+            notes?: Record<string, never> | null;
+            lines?: components["schemas"]["PurchaseLineDto"][];
         };
         MovementResponseDto: {
             id: string;
@@ -1153,6 +1262,38 @@ export interface components {
              * @example mov-2026-12-01-0001
              */
             idempotencyKey: string;
+        };
+        WarehouseResponseDto: {
+            id: string;
+            code: string;
+            name: string;
+            isActive: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        PaginatedWarehousesDto: {
+            items: components["schemas"]["WarehouseResponseDto"][];
+            total: number;
+            page: number;
+            pageSize: number;
+        };
+        CreateWarehouseDto: {
+            /**
+             * @description Código único en mayúsculas
+             * @example CEN
+             */
+            code: string;
+            /** @example Almacén central */
+            name: string;
+        };
+        UpdateWarehouseDto: {
+            /** @example Almacén central norte */
+            name?: string;
+        };
+        UpdateWarehouseStatusDto: {
+            isActive: boolean;
         };
         FileResponseDto: {
             id: string;
@@ -2605,6 +2746,287 @@ export interface operations {
             };
         };
     };
+    PurchasesController_list: {
+        parameters: {
+            query?: {
+                supplierId?: unknown;
+                status?: "DRAFT" | "RECEIVED" | "CANCELLED";
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedPurchasesDto"];
+                };
+            };
+            /** @description Token ausente o no válido */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Falta el permiso purchases.read */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PurchasesController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePurchaseDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseResponseDto"];
+                };
+            };
+            /** @description Falta el permiso purchases.create */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PurchasesController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseResponseDto"];
+                };
+            };
+            /** @description Compra no encontrada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PurchasesController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePurchaseDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseResponseDto"];
+                };
+            };
+            /** @description Falta el permiso purchases.update */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PurchasesController_receive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseResponseDto"];
+                };
+            };
+            /** @description Falta el permiso purchases.receive */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PurchasesController_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseResponseDto"];
+                };
+            };
+            /** @description Falta el permiso purchases.update */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    InventoryController_listMovements: {
+        parameters: {
+            query?: {
+                warehouseId?: string;
+                productId?: string;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedMovementsDto"];
+                };
+            };
+            /** @description Token ausente o no válido */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Falta el permiso inventory.read */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    InventoryController_createMovement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMovementDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovementResponseDto"];
+                };
+            };
+            /** @description Falta el permiso inventory.create_movement */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    InventoryController_stock: {
+        parameters: {
+            query?: {
+                warehouseId?: string;
+                productId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockResponseDto"][];
+                };
+            };
+            /** @description Falta el permiso inventory.read */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     WarehousesController_list: {
         parameters: {
             query?: {
@@ -2757,103 +3179,6 @@ export interface operations {
                 };
             };
             /** @description Falta el permiso warehouses.update */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    InventoryController_listMovements: {
-        parameters: {
-            query?: {
-                warehouseId?: string;
-                productId?: string;
-                page?: number;
-                pageSize?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedMovementsDto"];
-                };
-            };
-            /** @description Token ausente o no válido */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Falta el permiso inventory.read */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    InventoryController_createMovement: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateMovementDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MovementResponseDto"];
-                };
-            };
-            /** @description Falta el permiso inventory.create_movement */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    InventoryController_stock: {
-        parameters: {
-            query?: {
-                warehouseId?: string;
-                productId?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StockResponseDto"][];
-                };
-            };
-            /** @description Falta el permiso inventory.read */
             403: {
                 headers: {
                     [name: string]: unknown;

@@ -23,6 +23,13 @@ const movementSelect = {
 
 export type MovementRow = Prisma.InventoryMovementGetPayload<{ select: typeof movementSelect }>;
 
+const movementWithKeySelect = {
+  ...movementSelect,
+  idempotencyKey: true,
+} satisfies Prisma.InventoryMovementSelect;
+
+type MovementWithKey = Prisma.InventoryMovementGetPayload<{ select: typeof movementWithKeySelect }>;
+
 export type StockRow = {
   productId: string;
   warehouseId: string;
@@ -149,6 +156,104 @@ export class InventoryService {
       }
       throw error;
     }
+  }
+
+  /**
+   * Registra varios movimientos en una sola transacción. Lo usa Compras para que una
+   * recepción sea atómica: o entran todas las líneas o ninguna (ADR 023).
+   */
+  async createMovementBatch(
+    inputs: CreateMovementInput[],
+    actorId: string,
+  ): Promise<{ movements: MovementRow[]; replayed: boolean }> {
+    if (inputs.length === 0) {
+      return { movements: [], replayed: false };
+    }
+    const keys = inputs.map((input) => input.idempotencyKey);
+    if (new Set(keys).size !== keys.length) {
+      throw new ConflictException("Las claves de idempotencia deben ser únicas en el lote");
+    }
+
+    const existing = await this.findByIdempotencyKeys(keys);
+    if (existing.length > 0) {
+      if (existing.length !== inputs.length) {
+        throw new ConflictException("Parte de la operación ya se registró; repite el lote completo");
+      }
+      return { movements: this.replayBatch(existing, inputs), replayed: true };
+    }
+
+    for (const productId of new Set(inputs.map((input) => input.productId))) {
+      await this.products.getById(productId);
+    }
+    for (const warehouseId of new Set(inputs.map((input) => input.warehouseId))) {
+      await this.warehouses.ensureExists(warehouseId);
+    }
+
+    try {
+      const movements = await this.prisma.$transaction(
+        async (tx) => {
+          const created: MovementRow[] = [];
+          for (const input of inputs) {
+            const delta = signedQuantity(input.type, input.quantity);
+            if (delta < 0) {
+              const balance = await this.balanceWithin(tx, input.productId, input.warehouseId);
+              if (balance + delta < 0) {
+                throw new ConflictException("Saldo insuficiente para registrar la salida");
+              }
+            }
+            created.push(
+              await tx.inventoryMovement.create({
+                data: {
+                  productId: input.productId,
+                  warehouseId: input.warehouseId,
+                  type: input.type,
+                  quantity: input.quantity,
+                  reason: input.reason ?? null,
+                  actorId,
+                  idempotencyKey: input.idempotencyKey,
+                },
+                select: movementSelect,
+              }),
+            );
+          }
+          return created;
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      );
+      await this.audit.record({
+        actorId,
+        action: "inventory.movements_batch_created",
+        entityType: "inventory_movement",
+        entityId: movements[0]?.id ?? "batch",
+        metadata: { count: movements.length, movementIds: movements.map((row) => row.id) },
+      });
+      return { movements, replayed: false };
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        const replay = await this.findByIdempotencyKeys(keys);
+        if (replay.length === inputs.length) {
+          return { movements: this.replayBatch(replay, inputs), replayed: true };
+        }
+      }
+      throw error;
+    }
+  }
+
+  private async findByIdempotencyKeys(keys: string[]): Promise<MovementWithKey[]> {
+    return this.prisma.inventoryMovement.findMany({
+      where: { idempotencyKey: { in: keys } },
+      select: movementWithKeySelect,
+    });
+  }
+
+  private replayBatch(existing: MovementWithKey[], inputs: CreateMovementInput[]): MovementRow[] {
+    return inputs.map((input) => {
+      const row = existing.find((candidate) => candidate.idempotencyKey === input.idempotencyKey);
+      if (!row) {
+        throw new ConflictException("Estado de idempotencia inconsistente para el lote");
+      }
+      return this.assertSameMovement(row, input);
+    });
   }
 
   private async findByIdempotencyKey(key: string): Promise<MovementRow | null> {
