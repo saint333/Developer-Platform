@@ -68,9 +68,14 @@ PostgreSQL.
   `x-csrf-token`; `apiRequest` sigue siendo el cliente de las demás peticiones.
 - La publicación privada sigue bloqueada hasta decidir el registry y disponer de credenciales. Los
   paquetes permanecen `private: true` y no se ejecuta `changeset publish`.
-- E2E con Playwright no forma parte de esta porción: `@playwright/test@1.65.2` está instalado en
-  la raíz, pero no hay pruebas porque `.env` no define `SEED_ADMIN_EMAIL` ni `SEED_ADMIN_PASSWORD`,
-  y no se inventan credenciales. La recuperación de contraseña autoservicio sigue diferida (ADR 011).
+- Verificación real del flujo: con las credenciales de desarrollo de `.env` (`SEED_ADMIN_*`, no
+  versionado), `POST /auth/login` devuelve 200 y `GET /categories` y `GET /products` devuelven 200
+  con token. La contraseña de desarrollo se regeneró y se aplicó con un script puntual porque el seed
+  no actualiza un usuario existente (`upsert` con `update: {}`).
+- `apps/web` tiene Vitest + RTL (mismas versiones que `packages/ui`). Pruebas del formulario de
+  producto en `features/catalog/product-form.test.tsx`: 2 pruebas en verde.
+- E2E con Playwright todavía no está escrito: `@playwright/test@1.65.2` está en la raíz sin pruebas.
+  La recuperación de contraseña autoservicio sigue diferida (ADR 011).
 - El body de `/auth/login` no aparecía en OpenAPI (`@Body` con `ZodValidationPipe` no se documenta
   solo). Se añadió `@ApiBody({ type: LoginDto })` y el contrato se regeneró, lo que permitió migrar
   `apps/web`.
