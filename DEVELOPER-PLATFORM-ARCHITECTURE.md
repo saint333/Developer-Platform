@@ -114,7 +114,7 @@ Cada módulo expone solo su `index.ts`. El acceso a tablas de otro módulo está
 | 4 | Módulos de negocio: productos, categorías, variantes, clientes, proveedores, almacenes, inventario, compras, ventas, reportes | **Cerrada con alcance reducido**: catálogo, almacenes e inventario (ADR 015); resto aplazado |
 | 5 | Calidad y publicación: E2E, OpenAPI, cliente API, Changesets, publicación privada, CI/CD | **Completada**: OpenAPI, cliente, Changesets, CI, E2E y publicación (ADR 013 y ADR 016) |
 | 6 | CLI generador de proyectos | **Completada**: plantilla y módulos seleccionables, validación de dependencias y configuración inicial (ADR 017) |
-| 7 | Dos aplicaciones de validación (tienda de ropa y almacén de fábrica) | Pendiente |
+| 7 | Dos aplicaciones de validación (tienda de ropa y almacén de fábrica) | **Completada**: ambas generadas con el CLI, instaladas desde GitHub Packages, con typecheck y build correctos (ADR 018) |
 
 ### Criterios de aceptación de FASE 1
 
@@ -256,6 +256,7 @@ Los diagramas de módulos de negocio (inventario, compras, ventas) se crearán e
 | [015](docs/decisions/015-phase-4-scope.md) | Cierre de FASE 4: alcance reducido y módulos aplazados | Aceptado |
 | [016](docs/decisions/016-github-packages.md) | GitHub Packages como registry privado | Aceptado |
 | [017](docs/decisions/017-project-generator.md) | Generador de proyectos, plantillas y módulos seleccionables | Aceptado |
+| [018](docs/decisions/018-phase-7-validation.md) | FASE 7: validación con dos aplicaciones reales (tienda y almacén) | Aceptado |
 
 ## 10. Pendientes (no decididos)
 

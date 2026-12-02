@@ -19,7 +19,8 @@ function initGit(cwd: string): void {
 
 /** Instala dependencias con pnpm, como exige el monorepo (ADR 001). */
 function installDependencies(cwd: string): void {
-  execFileSync("pnpm", ["install"], { cwd, stdio: "inherit" });
+  // En Windows pnpm es un shim `pnpm.cmd`, que solo se resuelve con shell.
+  execFileSync("pnpm", ["install"], { cwd, stdio: "inherit", shell: process.platform === "win32" });
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
