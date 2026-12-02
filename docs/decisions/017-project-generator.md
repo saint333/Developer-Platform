@@ -46,9 +46,8 @@ proyectos generados.
 - Las apps generadas requieren acceso de lectura a GitHub Packages (`read:packages`); las
   credenciales van en el `.npmrc` del usuario, nunca en el repositorio ni en el proyecto generado.
 - Las versiones fijadas deben actualizarse después de cada publicación. `@saint333/layouts@0.1.0`
-  se publicó antes de exponer `./styles.css`; el changeset pendiente lo lleva a `0.1.1` y hasta
-  entonces ese punto de entrada no resuelve en el registry, aunque el artefacto empaquetado ya lo
-  incluye.
+  se publicó antes de exponer `./styles.css`; desde `0.1.1` ese punto de entrada resuelve en el
+  registry, y el CLI fija `ui` y `layouts` en `0.1.1` y `api-client` en `0.2.0`.
 - Instalación real, typecheck y build verificados contra el registry con una app generada, incluyendo
   archivos `.tsx` que importan `@saint333/ui` y `@saint333/layouts`.
 - Los módulos seleccionables y la validación de dependencias entre módulos quedan pendientes de una
