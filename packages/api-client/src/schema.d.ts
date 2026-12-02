@@ -404,6 +404,54 @@ export interface paths {
         patch: operations["VariantsController_updateStatus"];
         trace?: never;
     };
+    "/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CustomersController_list"];
+        put?: never;
+        post: operations["CustomersController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CustomersController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["CustomersController_update"];
+        trace?: never;
+    };
+    "/customers/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["CustomersController_updateStatus"];
+        trace?: never;
+    };
     "/warehouses": {
         parameters: {
             query?: never;
@@ -874,6 +922,55 @@ export interface components {
             price?: Record<string, never> | null;
         };
         UpdateVariantStatusDto: {
+            isActive: boolean;
+        };
+        CustomerResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example CLI-001 */
+            code: string;
+            /** @example María López */
+            name: string;
+            /** @example 12345678Z */
+            taxId: Record<string, never> | null;
+            /** @example maria@example.com */
+            email: Record<string, never> | null;
+            phone: Record<string, never> | null;
+            address: Record<string, never> | null;
+            isActive: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        PaginatedCustomersDto: {
+            items: components["schemas"]["CustomerResponseDto"][];
+            total: number;
+            page: number;
+            pageSize: number;
+        };
+        CreateCustomerDto: {
+            /** @example CLI-001 */
+            code: string;
+            /** @example María López */
+            name: string;
+            /** @example 12345678Z */
+            taxId?: Record<string, never> | null;
+            /** @example maria@example.com */
+            email?: Record<string, never> | null;
+            /** @example +34 600 000 000 */
+            phone?: Record<string, never> | null;
+            address?: Record<string, never> | null;
+        };
+        UpdateCustomerDto: {
+            code?: string;
+            name?: string;
+            taxId?: Record<string, never> | null;
+            email?: Record<string, never> | null;
+            phone?: Record<string, never> | null;
+            address?: Record<string, never> | null;
+        };
+        UpdateCustomerStatusDto: {
             isActive: boolean;
         };
         WarehouseResponseDto: {
@@ -2076,6 +2173,167 @@ export interface operations {
                 };
             };
             /** @description Falta el permiso variants.update */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CustomersController_list: {
+        parameters: {
+            query?: {
+                isActive?: "true" | "false";
+                /** @description Nombre, código o documento fiscal */
+                search?: unknown;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedCustomersDto"];
+                };
+            };
+            /** @description Token ausente o no válido */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Falta el permiso customers.read */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CustomersController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCustomerDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerResponseDto"];
+                };
+            };
+            /** @description Falta el permiso customers.create */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CustomersController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerResponseDto"];
+                };
+            };
+            /** @description Cliente no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CustomersController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCustomerDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerResponseDto"];
+                };
+            };
+            /** @description Falta el permiso customers.update */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CustomersController_updateStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCustomerStatusDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerResponseDto"];
+                };
+            };
+            /** @description Falta el permiso customers.update */
             403: {
                 headers: {
                     [name: string]: unknown;

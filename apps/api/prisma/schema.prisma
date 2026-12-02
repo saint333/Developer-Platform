@@ -216,3 +216,22 @@ model StoredFile {
   @@index([ownerId])
   @@map("files")
 }
+
+// Cliente de venta. El código es único; el documento fiscal se indexa sin restricción de unicidad.
+model Customer {
+  id        String   @id @default(uuid())
+  code      String   @unique
+  name      String
+  taxId     String?  @map("tax_id")
+  email     String?
+  phone     String?
+  address   String?
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([name])
+  @@index([isActive])
+  @@index([taxId])
+  @@map("customers")
+}

@@ -111,7 +111,7 @@ Cada módulo expone solo su `index.ts`. El acceso a tablas de otro módulo está
 | 1 | Fundación técnica: monorepo, Next.js, NestJS, PostgreSQL, Prisma, Docker Compose, ESLint, Prettier, CI | **Completada** (ver [setup.md](docs/development/setup.md)) |
 | 2 | Design System: tokens, temas, primitives, compuestos, layouts, DataTable, gráficos, Storybook | **Completada** (ADR 009) |
 | 3 | Backend Core: auth, usuarios, roles, permisos, auditoría, notificaciones, archivos, Swagger, health | **Completada** (ADR 010 y ADR 011) |
-| 4 | Módulos de negocio: productos, categorías, variantes, clientes, proveedores, almacenes, inventario, compras, ventas, reportes | **Reabierta (ADR 019)**: catálogo, almacenes, inventario y variantes entregados (ADR 015 y ADR 020); clientes, proveedores, compras, ventas y reportes en curso |
+| 4 | Módulos de negocio: productos, categorías, variantes, clientes, proveedores, almacenes, inventario, compras, ventas, reportes | **Reabierta (ADR 019)**: catálogo, almacenes, inventario, variantes y clientes entregados (ADR 015, ADR 020 y ADR 021); proveedores, compras, ventas y reportes en curso |
 | 5 | Calidad y publicación: E2E, OpenAPI, cliente API, Changesets, publicación privada, CI/CD | **Completada**: OpenAPI, cliente, Changesets, CI, E2E y publicación (ADR 013 y ADR 016) |
 | 6 | CLI generador de proyectos | **Completada**: plantilla y módulos seleccionables, validación de dependencias y configuración inicial (ADR 017) |
 | 7 | Dos aplicaciones de validación (tienda de ropa y almacén de fábrica) | **Completada**: ambas generadas con el CLI, instaladas desde GitHub Packages, con typecheck y build correctos (ADR 018) |
@@ -175,7 +175,12 @@ Los módulos aplazados se implementan de uno en uno (ADR 019). Estado de los inc
   `isActive`, consulta, alta, edición y estado; permisos `variants.read/create/update`.
   Migración `20261202232226_add_product_variants`. Sin stock por variante: el inventario sigue por
   producto (ADR 014). 8 pruebas unitarias y 2 de integración.
-- **Clientes, proveedores, compras, ventas y reportes:** pendientes.
+- **Clientes (entregado, ADR 021):** modelo `Customer` con `code` único, documento fiscal
+  indexado sin unicidad, `email`, `phone`, `address` y estado. Endpoints `/customers` con
+  búsqueda por nombre, código o documento y filtro de estado; permisos
+  `customers.read/create/update`. Migración `20261202233346_add_customers`. 7 pruebas unitarias y
+  2 de integración.
+- **Proveedores, compras, ventas y reportes:** pendientes.
 
 #### Detalle del catálogo
 
@@ -271,6 +276,7 @@ Los diagramas de módulos de negocio (inventario, compras, ventas) se crearán e
 | [018](docs/decisions/018-phase-7-validation.md) | FASE 7: validación con dos aplicaciones reales (tienda y almacén) | Aceptado |
 | [019](docs/decisions/019-phase-4-reopened-modules.md) | Reapertura de los módulos aplazados de FASE 4 y orden de implementación | Aceptada |
 | [020](docs/decisions/020-product-variants.md) | Módulo de variantes de producto | Aceptada |
+| [021](docs/decisions/021-customers.md) | Módulo de clientes | Aceptada |
 
 ## 10. Pendientes (no decididos)
 
