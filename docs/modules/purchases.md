@@ -41,7 +41,13 @@ reapertura está en [ADR 019](../decisions/019-phase-4-reopened-modules.md).
 - Auditoría `purchase.created/updated/received/cancelled`; el lote de inventario se audita como
   `inventory.movements_batch_created`.
 
+## Frontend
+
+Ruta `/purchases` en `apps/web`, bajo el layout comercial. Permite crear borradores con varias
+líneas, editar solo borradores, recibir (suma stock) y cancelar; hay filtro por estado. Los
+selectores de proveedor, almacén y producto usan los listados existentes. Las cantidades y costes
+se envían como números. Pruebas en `features/purchases/purchase-form.test.tsx`.
+
 ## Fuera de alcance
 
-- UI de compras en `apps/web`.
 - Recepción parcial, devoluciones a proveedor y facturas de compra.
