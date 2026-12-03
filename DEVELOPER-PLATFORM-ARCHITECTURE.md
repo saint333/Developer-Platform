@@ -181,7 +181,8 @@ Los módulos aplazados se implementan de uno en uno (ADR 019). Estado de los inc
   indexado sin unicidad, `email`, `phone`, `address` y estado. Endpoints `/customers` con
   búsqueda por nombre, código o documento y filtro de estado; permisos
   `customers.read/create/update`. Migración `20261202233346_add_customers`. 7 pruebas unitarias y
-  2 de integración.
+  2 de integración. Frontend en `/customers` con alta/edición, búsqueda, estado y paginación
+  (`apps/web/features/customers`).
 - **Proveedores (entregado, ADR 022):** modelo `Supplier` con `code` único, contacto,
   documento fiscal indexado sin unicidad, email, teléfono, dirección y estado. Endpoints
   `/suppliers` con la misma forma que `/customers`; permisos `suppliers.read/create/update`.

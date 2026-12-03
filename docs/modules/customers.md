@@ -31,7 +31,12 @@ la reapertura está en [ADR 019](../decisions/019-phase-4-reopened-modules.md).
 - Sin borrado físico: el estado se cambia con `/status` y se conserva la auditoría.
 - Cada alta, edición y cambio de estado se registra en auditoría (`customer.*`).
 
+## Frontend
+
+Ruta `/customers` en `apps/web`, bajo el layout comercial. Incluye alta y edición, búsqueda por
+nombre, código o documento, cambio de estado y paginación. Formulario con React Hook Form + Zod;
+los campos opcionales vacíos se envían como `null`.
+
 ## Fuera de alcance
 
-- UI de clientes en `apps/web`.
 - Ventas y facturación, que consumirán este módulo cuando se implementen.
