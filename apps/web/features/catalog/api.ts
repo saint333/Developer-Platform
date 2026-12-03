@@ -87,11 +87,13 @@ export function updateProductStatus(
   });
 }
 
-function buildQuery(params: ListParams): string {
+export function buildQuery(
+  params: Record<string, string | number | boolean | undefined>,
+): string {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
     const isEmpty = typeof value === "string" && value.length === 0;
-    if (!isEmpty) {
+    if (!isEmpty && value !== undefined) {
       query.set(key, String(value));
     }
   }

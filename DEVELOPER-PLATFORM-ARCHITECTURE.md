@@ -174,7 +174,9 @@ Los módulos aplazados se implementan de uno en uno (ADR 019). Estado de los inc
   nulo, `isActive` y timestamps. Endpoints `/variants` con paginación, filtros `productId` e
   `isActive`, consulta, alta, edición y estado; permisos `variants.read/create/update`.
   Migración `20261202232226_add_product_variants`. Sin stock por variante: el inventario sigue por
-  producto (ADR 014). 8 pruebas unitarias y 2 de integración.
+  producto (ADR 014). 8 pruebas unitarias y 2 de integración. Frontend en
+  `apps/web/features/catalog/variant-{form,manager}.tsx` con ruta `/catalog/variants` y 3 pruebas
+  Vitest.
 - **Clientes (entregado, ADR 021):** modelo `Customer` con `code` único, documento fiscal
   indexado sin unicidad, `email`, `phone`, `address` y estado. Endpoints `/customers` con
   búsqueda por nombre, código o documento y filtro de estado; permisos

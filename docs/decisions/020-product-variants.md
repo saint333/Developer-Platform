@@ -1,5 +1,8 @@
 # ADR 020: Módulo de Variantes de producto
 
+> Frontend añadido en `apps/web/features/catalog/variant-form.tsx` y `variant-manager.tsx`,
+> ruta `/catalog/variants` (alta/edición, filtro por producto, estado y paginación).
+
 - **Estado:** Aceptada
 - **Fecha:** 2026-12-02
 - **Fase:** FASE 4 (reapertura parcial, ADR 019)

@@ -70,6 +70,8 @@ Rutas en `apps/web/app/catalog/`:
 
 - `/catalog/categories`: alta/edición, búsqueda, estado y paginación.
 - `/catalog/products`: alta/edición, búsqueda, filtro por categoría, estado y paginación.
+- `/catalog/variants`: alta/edición, filtro por producto, estado y paginación. El precio de la
+  variante es opcional: vacío hereda el del producto. El producto no se cambia al editar.
 
 La UI usa TanStack Query para datos remotos, React Hook Form + Zod para formularios y los
 componentes de `packages/ui` y `packages/layouts`. El access token se mantiene solo en memoria;
