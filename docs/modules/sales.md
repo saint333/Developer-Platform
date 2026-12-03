@@ -42,7 +42,14 @@ Ventas a cliente con confirmación que descuenta inventario. Decisiones en
 - Auditoría `sale.created/updated/confirmed/cancelled`; el lote de inventario se audita como
   `inventory.movements_batch_created`.
 
+## Frontend
+
+Ruta `/sales` en `apps/web`, bajo el layout comercial. Permite crear borradores con varias
+líneas (cliente opcional, con "Venta de mostrador" por defecto), editar solo borradores, confirmar
+(descuenta stock) y cancelar; hay filtro por estado. El precio de cada línea lo introduce el
+usuario y se envía como número, sin copiarlo del producto (ADR 024). Pruebas en
+`features/sales/sale-form.test.tsx`.
+
 ## Fuera de alcance
 
-- UI de ventas en `apps/web`.
 - Devoluciones, reservas de stock, descuentos e impuestos por línea.
