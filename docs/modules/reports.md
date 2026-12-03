@@ -37,7 +37,13 @@ Resumen de solo lectura sobre ventas, compras e inventario. Decisiones en
   mantiene tablas propias.
 - Cálculo en el momento: no hay vistas materializadas ni procesos de consolidación.
 
+## Frontend
+
+Ruta `/reports` en `apps/web`, bajo el layout comercial. Muestra cuatro tarjetas (ventas
+confirmadas, compras recibidas, stock actual y productos con stock) para un periodo elegido entre
+30 días, 90 días o el año en curso. Solo consume `GET /reports/overview`. Pruebas en
+`features/reports/report-overview.test.tsx`.
+
 ## Fuera de alcance
 
 - Exportación CSV/Excel, series temporales, comparativas y desglose por producto o cliente.
-- UI de reportes en `apps/web`.
