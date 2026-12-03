@@ -18,6 +18,7 @@ import { CustomersModule } from "./modules/customers";
 import { SuppliersModule } from "./modules/suppliers";
 import { PurchasesModule } from "./modules/purchases";
 import { SalesModule } from "./modules/sales";
+import { ReportsModule } from "./modules/reports";
 import { WarehousesModule } from "./modules/warehouses";
 import { InventoryModule } from "./modules/inventory";
 import { PrismaModule } from "./infrastructure/prisma/prisma.module";
@@ -51,6 +52,7 @@ import { SecurityModule } from "./common/security/security.module";
     SuppliersModule,
     PurchasesModule,
     SalesModule,
+    ReportsModule,
     WarehousesModule,
     InventoryModule,
     AuditModule,

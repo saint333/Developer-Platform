@@ -65,6 +65,28 @@ export class SalesService {
     return { items, total };
   }
 
+  /** Agregado de ventas confirmadas en el periodo; el reporte lo consume sin leer tablas ajenas. */
+  async summary(
+    from: Date,
+    to: Date,
+  ): Promise<{ count: number; units: number; revenue: Prisma.Decimal }> {
+    const sales = await this.prisma.sale.findMany({
+      where: { status: "CONFIRMED", confirmedAt: { gte: from, lte: to } },
+      select: { lines: { select: { quantity: true, unitPrice: true } } },
+    });
+    return sales.reduce(
+      (acc, sale) => {
+        acc.count += 1;
+        for (const line of sale.lines) {
+          acc.units += line.quantity;
+          acc.revenue = acc.revenue.plus(line.unitPrice.mul(line.quantity));
+        }
+        return acc;
+      },
+      { count: 0, units: 0, revenue: new Prisma.Decimal(0) },
+    );
+  }
+
   async getById(id: string): Promise<SaleRow> {
     const sale = await this.prisma.sale.findUnique({ where: { id }, select: saleSelect });
     if (!sale) {

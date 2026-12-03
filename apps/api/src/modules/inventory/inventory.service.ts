@@ -105,6 +105,16 @@ export class InventoryService {
     return [...totals.values()].filter((row) => row.quantity !== 0);
   }
 
+  /** Totales del saldo vigente (solo filas distintas de cero), para el módulo de reportes. */
+  async summary(): Promise<{ totalUnits: number; productCount: number; warehouseCount: number }> {
+    const stock = await this.getStock({});
+    return {
+      totalUnits: stock.reduce((sum, row) => sum + row.quantity, 0),
+      productCount: new Set(stock.map((row) => row.productId)).size,
+      warehouseCount: new Set(stock.map((row) => row.warehouseId)).size,
+    };
+  }
+
   async createMovement(input: CreateMovementInput, actorId: string): Promise<MovementRow> {
     const existing = await this.findByIdempotencyKey(input.idempotencyKey);
     if (existing) {

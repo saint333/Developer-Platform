@@ -20,6 +20,7 @@ const PERMISSIONS = [
   { code: "variants.read", description: "Listar y ver variantes de producto" },
   { code: "variants.create", description: "Crear variantes de producto" },
   { code: "variants.update", description: "Editar variantes y su estado" },
+  { code: "reports.read", description: "Consultar reportes agregados" },
   { code: "sales.read", description: "Listar y ver ventas" },
   { code: "sales.create", description: "Crear ventas en borrador" },
   { code: "sales.update", description: "Editar y cancelar ventas" },

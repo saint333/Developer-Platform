@@ -68,5 +68,4 @@ cerrado de la fase en [ADR 015](../decisions/015-phase-4-scope.md).
 
 ## Fuera de alcance
 
-Transferencias entre almacenes, reservas y coste medio ponderado. Reportes sigue pendiente
-(ADR 019).
+Transferencias entre almacenes, reservas y coste medio ponderado.

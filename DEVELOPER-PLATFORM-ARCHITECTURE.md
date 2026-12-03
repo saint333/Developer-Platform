@@ -111,7 +111,7 @@ Cada módulo expone solo su `index.ts`. El acceso a tablas de otro módulo está
 | 1 | Fundación técnica: monorepo, Next.js, NestJS, PostgreSQL, Prisma, Docker Compose, ESLint, Prettier, CI | **Completada** (ver [setup.md](docs/development/setup.md)) |
 | 2 | Design System: tokens, temas, primitives, compuestos, layouts, DataTable, gráficos, Storybook | **Completada** (ADR 009) |
 | 3 | Backend Core: auth, usuarios, roles, permisos, auditoría, notificaciones, archivos, Swagger, health | **Completada** (ADR 010 y ADR 011) |
-| 4 | Módulos de negocio: productos, categorías, variantes, clientes, proveedores, almacenes, inventario, compras, ventas, reportes | **Reabierta (ADR 019)**: catálogo, almacenes, inventario, variantes, clientes, proveedores y compras y ventas entregados (ADR 015, ADR 020, ADR 021, ADR 022, ADR 023 y ADR 024); reportes en curso |
+| 4 | Módulos de negocio: productos, categorías, variantes, clientes, proveedores, almacenes, inventario, compras, ventas, reportes | **Completada (ADR 019)**: catálogo, almacenes, inventario, variantes, clientes, proveedores, compras, ventas y reportes entregados (ADR 015, ADR 020, ADR 021, ADR 022, ADR 023, ADR 024 y ADR 025) |
 | 5 | Calidad y publicación: E2E, OpenAPI, cliente API, Changesets, publicación privada, CI/CD | **Completada**: OpenAPI, cliente, Changesets, CI, E2E y publicación (ADR 013 y ADR 016) |
 | 6 | CLI generador de proyectos | **Completada**: plantilla y módulos seleccionables, validación de dependencias y configuración inicial (ADR 017) |
 | 7 | Dos aplicaciones de validación (tienda de ropa y almacén de fábrica) | **Completada**: ambas generadas con el CLI, instaladas desde GitHub Packages, con typecheck y build correctos (ADR 018) |
@@ -144,11 +144,11 @@ Cada módulo expone solo su `index.ts`. El acceso a tablas de otro módulo está
 - `pnpm run lint`, `pnpm run typecheck`, `pnpm run test` y `pnpm run build` pasan desde la raíz.
 - Documentación de módulos y estándares en `docs/modules/core.md` y `docs/standards/conventions.md`.
 
-### Estado de FASE 4 (cerrada)
+### Estado de FASE 4 (completada tras reapertura)
 
-Alcance cerrado en [ADR 015](docs/decisions/015-phase-4-scope.md): Productos, Categorías,
-Almacenes e Inventario. Variantes, clientes, proveedores, compras, ventas y reportes quedan
-fuera de la fase.
+Alcance inicial cerrado en [ADR 015](docs/decisions/015-phase-4-scope.md): Productos, Categorías,
+Almacenes e Inventario. La reapertura de [ADR 019](docs/decisions/019-phase-4-reopened-modules.md)
+añadió variantes, clientes, proveedores, compras, ventas y reportes, todos entregados.
 
 - Modelos `Category` y `Product` con migración aplicada; sin columna de stock (ADR 012).
 - Modelos `Warehouse` e `InventoryMovement` con migración aplicada; el saldo se deriva de los
@@ -194,7 +194,10 @@ Los módulos aplazados se implementan de uno en uno (ADR 019). Estado de los inc
   descuenta stock rechazando saldo negativo. Endpoints `/sales`; permisos
   `sales.read/create/update/confirm`. Migración `20261202235336_add_sales`. 11 pruebas unitarias
   y 2 de integración.
-- **Reportes:** pendiente.
+- **Reportes (entregado, ADR 025):** un endpoint de solo lectura `GET /reports/overview?from=&to=`
+  que compone ventas confirmadas, compras recibidas y saldo de inventario mediante los servicios
+  públicos de cada módulo; permiso `reports.read`. Sin migración. 3 pruebas unitarias y 1 de
+  integración.
 
 #### Detalle del catálogo
 
@@ -294,6 +297,7 @@ Los diagramas de módulos de negocio (inventario, compras, ventas) se crearán e
 | [022](docs/decisions/022-suppliers.md) | Módulo de proveedores | Aceptada |
 | [023](docs/decisions/023-purchases.md) | Módulo de compras | Aceptada |
 | [024](docs/decisions/024-sales.md) | Módulo de ventas | Aceptada |
+| [025](docs/decisions/025-reports.md) | Módulo de reportes | Aceptada |
 
 ## 10. Pendientes (no decididos)
 

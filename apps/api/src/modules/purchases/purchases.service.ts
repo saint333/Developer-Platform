@@ -69,6 +69,28 @@ export class PurchasesService {
     return { items, total };
   }
 
+  /** Agregado de compras recibidas en el periodo; el reporte lo consume sin leer tablas ajenas. */
+  async summary(
+    from: Date,
+    to: Date,
+  ): Promise<{ count: number; units: number; cost: Prisma.Decimal }> {
+    const purchases = await this.prisma.purchase.findMany({
+      where: { status: "RECEIVED", receivedAt: { gte: from, lte: to } },
+      select: { lines: { select: { quantity: true, unitCost: true } } },
+    });
+    return purchases.reduce(
+      (acc, purchase) => {
+        acc.count += 1;
+        for (const line of purchase.lines) {
+          acc.units += line.quantity;
+          acc.cost = acc.cost.plus(line.unitCost.mul(line.quantity));
+        }
+        return acc;
+      },
+      { count: 0, units: 0, cost: new Prisma.Decimal(0) },
+    );
+  }
+
   async getById(id: string): Promise<PurchaseRow> {
     const purchase = await this.prisma.purchase.findUnique({
       where: { id },

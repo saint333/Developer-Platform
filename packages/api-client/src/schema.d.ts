@@ -708,6 +708,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReportsController_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/files": {
         parameters: {
             query?: never;
@@ -1444,6 +1460,37 @@ export interface components {
             warehouseId?: string;
             notes?: Record<string, never> | null;
             lines?: components["schemas"]["SaleLineDto"][];
+        };
+        ReportPeriodDto: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+        };
+        SalesSummaryDto: {
+            /** @description Ventas confirmadas en el periodo */
+            count: number;
+            units: number;
+            /** @example 1250.00 */
+            revenue: string;
+        };
+        PurchasesSummaryDto: {
+            /** @description Compras recibidas en el periodo */
+            count: number;
+            units: number;
+            /** @example 840.00 */
+            cost: string;
+        };
+        StockSummaryDto: {
+            totalUnits: number;
+            productCount: number;
+            warehouseCount: number;
+        };
+        ReportOverviewDto: {
+            period: components["schemas"]["ReportPeriodDto"];
+            sales: components["schemas"]["SalesSummaryDto"];
+            purchases: components["schemas"]["PurchasesSummaryDto"];
+            stock: components["schemas"]["StockSummaryDto"];
         };
         FileResponseDto: {
             id: string;
@@ -3513,6 +3560,39 @@ export interface operations {
                 };
             };
             /** @description Falta el permiso sales.update */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ReportsController_overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportOverviewDto"];
+                };
+            };
+            /** @description Token ausente o no válido */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Falta el permiso reports.read */
             403: {
                 headers: {
                     [name: string]: unknown;

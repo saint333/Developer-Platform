@@ -3011,6 +3011,38 @@
         ]
       }
     },
+    "/reports/overview": {
+      "get": {
+        "operationId": "ReportsController_overview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportOverviewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente o no válido"
+          },
+          "403": {
+            "description": "Falta el permiso reports.read"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "reports"
+        ]
+      }
+    },
     "/files": {
       "post": {
         "operationId": "FilesController_upload",
@@ -5179,6 +5211,107 @@
             }
           }
         }
+      },
+      "ReportPeriodDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "SalesSummaryDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "description": "Ventas confirmadas en el periodo"
+          },
+          "units": {
+            "type": "number"
+          },
+          "revenue": {
+            "type": "string",
+            "example": "1250.00"
+          }
+        },
+        "required": [
+          "count",
+          "units",
+          "revenue"
+        ]
+      },
+      "PurchasesSummaryDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "description": "Compras recibidas en el periodo"
+          },
+          "units": {
+            "type": "number"
+          },
+          "cost": {
+            "type": "string",
+            "example": "840.00"
+          }
+        },
+        "required": [
+          "count",
+          "units",
+          "cost"
+        ]
+      },
+      "StockSummaryDto": {
+        "type": "object",
+        "properties": {
+          "totalUnits": {
+            "type": "number"
+          },
+          "productCount": {
+            "type": "number"
+          },
+          "warehouseCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "totalUnits",
+          "productCount",
+          "warehouseCount"
+        ]
+      },
+      "ReportOverviewDto": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/ReportPeriodDto"
+          },
+          "sales": {
+            "$ref": "#/components/schemas/SalesSummaryDto"
+          },
+          "purchases": {
+            "$ref": "#/components/schemas/PurchasesSummaryDto"
+          },
+          "stock": {
+            "$ref": "#/components/schemas/StockSummaryDto"
+          }
+        },
+        "required": [
+          "period",
+          "sales",
+          "purchases",
+          "stock"
+        ]
       },
       "FileResponseDto": {
         "type": "object",
