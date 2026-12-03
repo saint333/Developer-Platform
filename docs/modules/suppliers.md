@@ -31,7 +31,13 @@ orden de la reapertura está en [ADR 019](../decisions/019-phase-4-reopened-modu
 - Sin borrado físico: el estado se cambia con `/status` y se conserva la auditoría.
 - Cada alta, edición y cambio de estado se registra en auditoría (`supplier.*`).
 
+## Frontend
+
+Ruta `/suppliers` en `apps/web`, bajo el layout comercial. Incluye alta y edición, búsqueda por
+nombre, código o documento fiscal, filtro por estado y cambio de estado. El formulario usa
+React Hook Form y Zod; los campos opcionales vacíos se envían como `null`. Pruebas en
+`features/suppliers/supplier-form.test.tsx`.
+
 ## Fuera de alcance
 
-- UI de proveedores en `apps/web`.
-- Compras, que consumirán este módulo en el siguiente incremento.
+- Compras, que consumen este módulo en el siguiente incremento (`docs/modules/purchases.md`).
