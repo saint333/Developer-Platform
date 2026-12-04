@@ -175,6 +175,7 @@ export class InventoryService {
   async createMovementBatch(
     inputs: CreateMovementInput[],
     actorId: string,
+    external?: Prisma.TransactionClient,
   ): Promise<{ movements: MovementRow[]; replayed: boolean }> {
     if (inputs.length === 0) {
       return { movements: [], replayed: false };
@@ -199,37 +200,41 @@ export class InventoryService {
       await this.warehouses.ensureExists(warehouseId);
     }
 
-    try {
-      const movements = await this.prisma.$transaction(
-        async (tx) => {
-          const created: MovementRow[] = [];
-          for (const input of inputs) {
-            const delta = signedQuantity(input.type, input.quantity);
-            if (delta < 0) {
-              const balance = await this.balanceWithin(tx, input.productId, input.warehouseId);
-              if (balance + delta < 0) {
-                throw new ConflictException("Saldo insuficiente para registrar la salida");
-              }
-            }
-            created.push(
-              await tx.inventoryMovement.create({
-                data: {
-                  productId: input.productId,
-                  warehouseId: input.warehouseId,
-                  type: input.type,
-                  quantity: input.quantity,
-                  reason: input.reason ?? null,
-                  actorId,
-                  idempotencyKey: input.idempotencyKey,
-                },
-                select: movementSelect,
-              }),
-            );
+    const write = async (tx: Prisma.TransactionClient): Promise<MovementRow[]> => {
+      const created: MovementRow[] = [];
+      for (const input of inputs) {
+        const delta = signedQuantity(input.type, input.quantity);
+        if (delta < 0) {
+          const balance = await this.balanceWithin(tx, input.productId, input.warehouseId);
+          if (balance + delta < 0) {
+            throw new ConflictException("Saldo insuficiente para registrar la salida");
           }
-          return created;
-        },
-        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-      );
+        }
+        created.push(
+          await tx.inventoryMovement.create({
+            data: {
+              productId: input.productId,
+              warehouseId: input.warehouseId,
+              type: input.type,
+              quantity: input.quantity,
+              reason: input.reason ?? null,
+              actorId,
+              idempotencyKey: input.idempotencyKey,
+            },
+            select: movementSelect,
+          }),
+        );
+      }
+      return created;
+    };
+
+    try {
+      // Con cliente externo, los movimientos entran en la transacción del llamador.
+      const movements = external
+        ? await write(external)
+        : await this.prisma.$transaction(write, {
+            isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+          });
       await this.audit.record({
         actorId,
         action: "inventory.movements_batch_created",

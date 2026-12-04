@@ -175,22 +175,31 @@ export class SalesService {
     if (sale.status === "CONFIRMED") {
       return sale;
     }
-    const result = await this.inventory.createMovementBatch(
-      sale.lines.map((line) => ({
-        productId: line.productId,
-        warehouseId: sale.warehouse.id,
-        type: "OUT" as const,
-        quantity: line.quantity,
-        reason: `Venta ${sale.number}`,
-        idempotencyKey: `sale:${sale.id}:${line.id}`,
-      })),
-      actorId,
+    // Movimientos de stock y estado en una misma transacción: no puede quedar stock
+    // descontado con la venta aún en borrador.
+    const { result, confirmed } = await this.prisma.$transaction(
+      async (tx) => {
+        const batch = await this.inventory.createMovementBatch(
+          sale.lines.map((line) => ({
+            productId: line.productId,
+            warehouseId: sale.warehouse.id,
+            type: "OUT" as const,
+            quantity: line.quantity,
+            reason: `Venta ${sale.number}`,
+            idempotencyKey: `sale:${sale.id}:${line.id}`,
+          })),
+          actorId,
+          tx,
+        );
+        const updated = await tx.sale.update({
+          where: { id },
+          data: { status: "CONFIRMED", confirmedAt: new Date() },
+          select: saleSelect,
+        });
+        return { result: batch, confirmed: updated };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
-    const confirmed = await this.prisma.sale.update({
-      where: { id },
-      data: { status: "CONFIRMED", confirmedAt: new Date() },
-      select: saleSelect,
-    });
     await this.audit.record({
       actorId,
       action: "sale.confirmed",
