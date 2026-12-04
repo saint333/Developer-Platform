@@ -1,4 +1,9 @@
-import { ForbiddenException, PayloadTooLargeException, UnsupportedMediaTypeException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ForbiddenException,
+  PayloadTooLargeException,
+  UnsupportedMediaTypeException,
+} from "@nestjs/common";
 import type { PrismaService } from "../../infrastructure/prisma/prisma.module";
 import type { AuditService } from "../audit";
 import { FilesService, validateUpload } from "./files.service";
@@ -34,6 +39,31 @@ describe("validateUpload", () => {
   it("rechaza texto plano con bytes nulos (binario disfrazado)", () => {
     const bin = Buffer.from([0x68, 0x6f, 0x6c, 0x61, 0x00, 0x21]);
     expect(() => { validateUpload({ mimeType: "text/plain", sizeBytes: bin.length, content: bin }, max); }).toThrow(
+      UnsupportedMediaTypeException,
+    );
+  });
+
+  it("rechaza una extensión incoherente con el MIME declarado", () => {
+    const pdf = Buffer.from("%PDF-1.7 contenido", "ascii");
+    expect(() => { validateUpload({ mimeType: "application/pdf", sizeBytes: pdf.length, content: pdf, originalName: "factura.exe" }, max); }).toThrow(
+      UnsupportedMediaTypeException,
+    );
+  });
+
+  it("rechaza un ejecutable con nombre y MIME de imagen válidos", () => {
+    const exe = Buffer.from([0x4d, 0x5a, 0x90, 0x00, 0x03, 0x00]);
+    expect(() => { validateUpload({ mimeType: "image/png", sizeBytes: exe.length, content: exe, originalName: "foto.png" }, max); }).toThrow(
+      UnsupportedMediaTypeException,
+    );
+  });
+
+  it("rechaza un archivo vacío con 400", () => {
+    expect(() => { validateUpload({ mimeType: "text/plain", sizeBytes: 0 }, max); }).toThrow(BadRequestException);
+  });
+
+  it("rechaza texto plano que no es UTF-8 válido", () => {
+    const bad = Buffer.from([0x68, 0x6f, 0xc3, 0x28]);
+    expect(() => { validateUpload({ mimeType: "text/plain", sizeBytes: bad.length, content: bad }, max); }).toThrow(
       UnsupportedMediaTypeException,
     );
   });

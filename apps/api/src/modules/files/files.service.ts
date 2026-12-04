@@ -39,6 +39,19 @@ const MAGIC_SIGNATURES: Record<string, Buffer[]> = {
   "application/pdf": [Buffer.from("%PDF-", "ascii")],
 };
 
+/** Extensiones coherentes con cada tipo MIME permitido. */
+const ALLOWED_EXTENSIONS: Record<string, readonly string[]> = {
+  "image/png": [".png"],
+  "image/jpeg": [".jpg", ".jpeg"],
+  "application/pdf": [".pdf"],
+  "text/plain": [".txt"],
+};
+
+/** Comprueba que la extensión del nombre original es coherente con el MIME declarado. */
+function extensionMatchesMime(originalName: string, mimeType: string): boolean {
+  return ALLOWED_EXTENSIONS[mimeType]?.includes(extname(originalName).toLowerCase()) ?? false;
+}
+
 /** Comprueba que el contenido real coincide con el tipo declarado, no solo la cabecera MIME. */
 function contentMatchesMime(mimeType: string, content: Buffer): boolean {
   const signatures = MAGIC_SIGNATURES[mimeType];
@@ -49,16 +62,24 @@ function contentMatchesMime(mimeType: string, content: Buffer): boolean {
   if (content.includes(0)) {
     return false;
   }
-  return new TextDecoder("utf-8", { fatal: true }).decode(content) !== undefined;
+  try {
+    new TextDecoder("utf-8", { fatal: true }).decode(content);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Valida tipo, tamaño y, si se informa, el contenido antes de tocar el almacenamiento. Lanza 415, 413 o 400. */
 export function validateUpload(
-  input: Pick<UploadInput, "mimeType" | "sizeBytes"> & { content?: Buffer },
+  input: Pick<UploadInput, "mimeType" | "sizeBytes"> & { content?: Buffer; originalName?: string },
   maxSizeBytes: number,
 ): void {
   if (!(ALLOWED_MIME_TYPES as readonly string[]).includes(input.mimeType)) {
     throw new UnsupportedMediaTypeException(`Tipo de archivo no permitido: ${input.mimeType}`);
+  }
+  if (input.originalName !== undefined && !extensionMatchesMime(input.originalName, input.mimeType)) {
+    throw new UnsupportedMediaTypeException("La extensión no coincide con el tipo declarado");
   }
   if (input.sizeBytes <= 0) {
     throw new BadRequestException("El archivo está vacío");
