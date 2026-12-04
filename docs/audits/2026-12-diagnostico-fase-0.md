@@ -110,7 +110,7 @@ Lo que **no** se hace: duplicar módulos, duplicar esquemas ni crear un servicio
 | P1 | Reintento o 409 ante `P2034` en inventario (§3.3) | Respuesta 500 en concurrencia |
 | P1 | Ejecutar E2E (`pnpm run test:e2e`) con web y api levantados | No verificado |
 | P2 | Validación de contenido de archivos (magic bytes) (§4) | Subidas con MIME falso |
-| P2 | Agregaciones SQL en reportes y saldo (§4) | Escalabilidad |
+| P2 | Agregaciones SQL en reportes y saldo (§4) | Escalabilidad. Verificado: el saldo ya agrega con `groupBy`; `sales.summary` y `purchases.summary` cargan todas las líneas del periodo para sumar en memoria. Pendiente de medición y de decidir cómo sumar `cantidad × precio` (Prisma no lo hace en `aggregate`). |
 | P2 | Diseño de organizaciones (ADR nuevo) y migración §7 | Multiempresa |
 | P3 | Alinear catálogo del CLI con módulos reales (§6.1) | Selección engañosa |
 | P3 | Generación real de módulos (§8, §9) | Funcionalidad del CLI |
