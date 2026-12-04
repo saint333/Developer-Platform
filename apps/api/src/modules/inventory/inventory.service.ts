@@ -1,5 +1,6 @@
 import { ConflictException, Injectable } from "@nestjs/common";
 import { Prisma } from "../../infrastructure/prisma/generated/client";
+import { runSerializable, isSerializationFailure } from "../../infrastructure/prisma/serializable-transaction";
 import { PrismaService } from "../../infrastructure/prisma/prisma.module";
 import { AuditService } from "../audit";
 import { ProductsService } from "../products";
@@ -125,36 +126,38 @@ export class InventoryService {
     await this.warehouses.ensureExists(input.warehouseId);
 
     try {
-      const movement = await this.prisma.$transaction(
-        async (tx) => {
-          const delta = signedQuantity(input.type, input.quantity);
-          if (delta < 0) {
-            const balance = await this.balanceWithin(tx, input.productId, input.warehouseId);
-            if (balance + delta < 0) {
-              throw new ConflictException("Saldo insuficiente para registrar la salida");
-            }
+      const movement = await runSerializable(this.prisma, async (tx) => {
+        const delta = signedQuantity(input.type, input.quantity);
+        if (delta < 0) {
+          const balance = await this.balanceWithin(tx, input.productId, input.warehouseId);
+          if (balance + delta < 0) {
+            throw new ConflictException("Saldo insuficiente para registrar la salida");
           }
-          return tx.inventoryMovement.create({
-            data: {
-              productId: input.productId,
-              warehouseId: input.warehouseId,
-              type: input.type,
-              quantity: input.quantity,
-              reason: input.reason ?? null,
-              actorId,
-              idempotencyKey: input.idempotencyKey,
-            },
-            select: movementSelect,
-          });
-        },
-        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-      );
-      await this.audit.record({
-        actorId,
-        action: "inventory.movement_created",
-        entityType: "inventory_movement",
-        entityId: movement.id,
-        metadata: { type: movement.type, productId: movement.productId, warehouseId: movement.warehouseId },
+        }
+        const created = await tx.inventoryMovement.create({
+          data: {
+            productId: input.productId,
+            warehouseId: input.warehouseId,
+            type: input.type,
+            quantity: input.quantity,
+            reason: input.reason ?? null,
+            actorId,
+            idempotencyKey: input.idempotencyKey,
+          },
+          select: movementSelect,
+        });
+        // Auditoría en la misma transacción: un movimiento nunca queda sin registro.
+        await this.audit.record(
+          {
+            actorId,
+            action: "inventory.movement_created",
+            entityType: "inventory_movement",
+            entityId: created.id,
+            metadata: { type: created.type, productId: created.productId, warehouseId: created.warehouseId },
+          },
+          tx,
+        );
+        return created;
       });
       return movement;
     } catch (error) {
@@ -230,18 +233,22 @@ export class InventoryService {
 
     try {
       // Con cliente externo, los movimientos entran en la transacción del llamador.
-      const movements = external
-        ? await write(external)
-        : await this.prisma.$transaction(write, {
-            isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-          });
-      await this.audit.record({
-        actorId,
-        action: "inventory.movements_batch_created",
-        entityType: "inventory_movement",
-        entityId: movements[0]?.id ?? "batch",
-        metadata: { count: movements.length, movementIds: movements.map((row) => row.id) },
-      });
+      const persist = async (tx: Prisma.TransactionClient): Promise<MovementRow[]> => {
+        const rows = await write(tx);
+        await this.audit.record(
+          {
+            actorId,
+            action: "inventory.movements_batch_created",
+            entityType: "inventory_movement",
+            entityId: rows[0]?.id ?? "batch",
+            metadata: { count: rows.length, movementIds: rows.map((row) => row.id) },
+          },
+          tx,
+        );
+        return rows;
+      };
+      // Con cliente externo, movimientos y auditoría entran en la transacción del llamador.
+      const movements = external ? await persist(external) : await runSerializable(this.prisma, persist);
       return { movements, replayed: false };
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
@@ -272,11 +279,11 @@ export class InventoryService {
   }
 
   /**
-   * Un fallo de serialización de PostgreSQL (P2034) significa que otra operación concurrente
-   * modificó el mismo saldo. Se devuelve 409 para que el cliente reintente.
+   * Un P2034 que llega hasta aquí (cliente externo, o reintentos agotados) significa que otra
+   * operación concurrente modificó el mismo saldo. Se devuelve 409 para que el cliente reintente.
    */
   private toSerializationConflict(error: unknown): unknown {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") {
+    if (isSerializationFailure(error)) {
       return new ConflictException("El saldo cambió por otra operación concurrente. Reintente la operación.");
     }
     return error;

@@ -123,6 +123,85 @@ describeIfDb("InventoryService (integración con PostgreSQL)", () => {
     }
   });
 
+  it("un ajuste positivo suma al saldo", async () => {
+    const isolated = await prisma.warehouse.create({
+      data: { code: `WHA-${tag}`.toUpperCase(), name: "Almacén ajuste positivo" },
+    });
+    try {
+      await service.createMovement(
+        { productId, warehouseId: isolated.id, type: "ADJUSTMENT", quantity: 7, reason: "alta", idempotencyKey: `${tag}-adj-pos` },
+        actorId,
+      );
+      const stock = await service.getStock({ productId, warehouseId: isolated.id });
+      expect(stock).toEqual([{ productId, warehouseId: isolated.id, quantity: 7 }]);
+    } finally {
+      await prisma.inventoryMovement.deleteMany({ where: { warehouseId: isolated.id } });
+      await prisma.warehouse.deleteMany({ where: { id: isolated.id } });
+    }
+  });
+
+  it("dos ajustes negativos concurrentes que juntos superan el saldo: uno se acepta, el saldo nunca es negativo", async () => {
+    const isolated = await prisma.warehouse.create({
+      data: { code: `WHN-${tag}`.toUpperCase(), name: "Almacén ajuste negativo" },
+    });
+    try {
+      await service.createMovement(
+        { productId, warehouseId: isolated.id, type: "IN", quantity: 5, reason: null, idempotencyKey: `${tag}-neg-in` },
+        actorId,
+      );
+      const results = await Promise.allSettled(
+        ["a", "b"].map((suffix) =>
+          service.createMovement(
+            { productId, warehouseId: isolated.id, type: "ADJUSTMENT", quantity: -4, reason: "merma", idempotencyKey: `${tag}-neg-${suffix}` },
+            actorId,
+          ),
+        ),
+      );
+      const fulfilled = results.filter((r) => r.status === "fulfilled");
+      const rejected = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
+      expect(fulfilled).toHaveLength(1);
+      expect(rejected).toHaveLength(1);
+      expect(rejected[0]?.reason).toBeInstanceOf(ConflictException);
+
+      const [stock] = await service.getStock({ productId, warehouseId: isolated.id });
+      expect(stock?.quantity).toBe(1);
+    } finally {
+      await prisma.inventoryMovement.deleteMany({ where: { warehouseId: isolated.id } });
+      await prisma.warehouse.deleteMany({ where: { id: isolated.id } });
+    }
+  });
+
+  it("el saldo final coincide con la suma firmada de los movimientos", async () => {
+    const isolated = await prisma.warehouse.create({
+      data: { code: `WHS-${tag}`.toUpperCase(), name: "Almacén suma" },
+    });
+    try {
+      const steps = [
+        { type: "IN" as const, quantity: 10 },
+        { type: "OUT" as const, quantity: 3 },
+        { type: "ADJUSTMENT" as const, quantity: -2 },
+        { type: "ADJUSTMENT" as const, quantity: 5 },
+      ];
+      for (const [index, step] of steps.entries()) {
+        await service.createMovement(
+          { productId, warehouseId: isolated.id, ...step, reason: null, idempotencyKey: `${tag}-sum-${String(index)}` },
+          actorId,
+        );
+      }
+      const rows = await prisma.inventoryMovement.findMany({ where: { warehouseId: isolated.id } });
+      const expected = rows.reduce((total, row) => {
+        if (row.type === "OUT") return total - row.quantity;
+        return total + row.quantity;
+      }, 0);
+      const [stock] = await service.getStock({ productId, warehouseId: isolated.id });
+      expect(expected).toBe(10);
+      expect(stock?.quantity).toBe(expected);
+    } finally {
+      await prisma.inventoryMovement.deleteMany({ where: { warehouseId: isolated.id } });
+      await prisma.warehouse.deleteMany({ where: { id: isolated.id } });
+    }
+  });
+
   it("devuelve el mismo movimiento ante un reintento con la misma clave", async () => {
     const input = {
       productId,

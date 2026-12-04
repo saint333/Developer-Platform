@@ -71,8 +71,10 @@ describe("InventoryService", () => {
     expect(createMock.mock.calls[0]?.[0].data).toEqual(
       expect.objectContaining({ type: "IN", quantity: 10, idempotencyKey: "mov-0000-0001" }),
     );
+    // La auditoría se escribe dentro de la misma transacción que el movimiento.
     expect(audit.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: "inventory.movement_created" }),
+      tx,
     );
   });
 

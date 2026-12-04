@@ -1,5 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "../../infrastructure/prisma/generated/client";
+import { runSerializable } from "../../infrastructure/prisma/serializable-transaction";
 import { PrismaService } from "../../infrastructure/prisma/prisma.module";
 import { AuditService } from "../audit";
 import { InventoryService } from "../inventory";
@@ -182,56 +183,69 @@ export class PurchasesService {
     if (purchase.status === "RECEIVED") {
       return purchase;
     }
-    // Entradas de stock y estado en una misma transacción: no puede quedar stock
-    // recibido con la compra aún en borrador.
-    const { result, received } = await this.prisma.$transaction(
-      async (tx) => {
-        const batch = await this.inventory.createMovementBatch(
-          purchase.lines.map((line) => ({
-            productId: line.productId,
-            warehouseId: purchase.warehouse.id,
-            type: "IN" as const,
-            quantity: line.quantity,
-            reason: `Compra ${purchase.number}`,
-            idempotencyKey: `purchase:${purchase.id}:${line.id}`,
-          })),
+    // Estado condicional, entradas de stock y auditoría en una única transacción Serializable.
+    // Si otra recepción o una cancelación ganó la carrera, el `updateMany` no cambia
+    // ninguna fila y la transacción se revierte: no puede quedar stock recibido sin compra recibida.
+    return runSerializable(this.prisma, async (tx) => {
+      const claimed = await tx.purchase.updateMany({
+        where: { id, status: "DRAFT" },
+        data: { status: "RECEIVED", receivedAt: new Date() },
+      });
+      if (claimed.count === 0) {
+        // Lectura posterior dentro de la transacción: distingue "ya recibida" de "cancelada".
+        const latest = await tx.purchase.findUniqueOrThrow({ where: { id }, select: purchaseSelect });
+        if (latest.status === "RECEIVED") return latest;
+        throw new ConflictException("Una compra cancelada no se puede recibir");
+      }
+      await this.inventory.createMovementBatch(
+        purchase.lines.map((line) => ({
+          productId: line.productId,
+          warehouseId: purchase.warehouse.id,
+          type: "IN" as const,
+          quantity: line.quantity,
+          reason: `Compra ${purchase.number}`,
+          idempotencyKey: `purchase:${purchase.id}:${line.id}`,
+        })),
+        actorId,
+        tx,
+      );
+      const received = await tx.purchase.findUniqueOrThrow({ where: { id }, select: purchaseSelect });
+      await this.audit.record(
+        {
           actorId,
-          tx,
-        );
-        const updated = await tx.purchase.update({
-          where: { id },
-          data: { status: "RECEIVED", receivedAt: new Date() },
-          select: purchaseSelect,
-        });
-        return { result: batch, received: updated };
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-    );
-    await this.audit.record({
-      actorId,
-      action: "purchase.received",
-      entityType: "purchase",
-      entityId: id,
-      metadata: { lines: result.movements.length, replayed: result.replayed },
+          action: "purchase.received",
+          entityType: "purchase",
+          entityId: id,
+          metadata: { lines: purchase.lines.length },
+        },
+        tx,
+      );
+      return received;
     });
-    return received;
   }
 
+  /**
+   * Cancela solo un borrador. El cambio es condicional (`status = DRAFT`) para que una cancelación
+   * concurrente con una recepción no pueda cancelar una compra ya recibida.
+   */
   async cancel(id: string, actorId: string): Promise<PurchaseRow> {
-    const current = await this.getById(id);
-    this.assertDraft(current);
-    const purchase = await this.prisma.purchase.update({
-      where: { id },
-      data: { status: "CANCELLED" },
-      select: purchaseSelect,
+    return runSerializable(this.prisma, async (tx) => {
+      const current = await tx.purchase.findUniqueOrThrow({ where: { id }, select: purchaseSelect });
+      this.assertDraft(current);
+      const changed = await tx.purchase.updateMany({
+        where: { id, status: "DRAFT" },
+        data: { status: "CANCELLED" },
+      });
+      if (changed.count === 0) {
+        throw new ConflictException("Solo se pueden modificar compras en borrador");
+      }
+      const cancelled = await tx.purchase.findUniqueOrThrow({ where: { id }, select: purchaseSelect });
+      await this.audit.record(
+        { actorId, action: "purchase.cancelled", entityType: "purchase", entityId: id },
+        tx,
+      );
+      return cancelled;
     });
-    await this.audit.record({
-      actorId,
-      action: "purchase.cancelled",
-      entityType: "purchase",
-      entityId: id,
-    });
-    return purchase;
   }
 
   private assertDraft(purchase: PurchaseRow): void {
