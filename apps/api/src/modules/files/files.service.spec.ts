@@ -16,6 +16,28 @@ describe("validateUpload", () => {
     );
   });
 
+  it("acepta contenido cuya firma coincide con el tipo declarado", () => {
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
+    expect(() => { validateUpload({ mimeType: "image/png", sizeBytes: png.length, content: png }, max); }).not.toThrow();
+    const pdf = Buffer.from("%PDF-1.7 contenido", "ascii");
+    expect(() => { validateUpload({ mimeType: "application/pdf", sizeBytes: pdf.length, content: pdf }, max); }).not.toThrow();
+  });
+
+  it("rechaza un ejecutable con MIME de imagen falso con 415", () => {
+    // Cabecera MZ de un ejecutable de Windows declarado como PNG.
+    const exe = Buffer.from([0x4d, 0x5a, 0x90, 0x00, 0x03, 0x00]);
+    expect(() => { validateUpload({ mimeType: "image/png", sizeBytes: exe.length, content: exe }, max); }).toThrow(
+      UnsupportedMediaTypeException,
+    );
+  });
+
+  it("rechaza texto plano con bytes nulos (binario disfrazado)", () => {
+    const bin = Buffer.from([0x68, 0x6f, 0x6c, 0x61, 0x00, 0x21]);
+    expect(() => { validateUpload({ mimeType: "text/plain", sizeBytes: bin.length, content: bin }, max); }).toThrow(
+      UnsupportedMediaTypeException,
+    );
+  });
+
   it("rechaza un archivo que supera el máximo con 413", () => {
     expect(() => { validateUpload({ mimeType: "application/pdf", sizeBytes: max + 1 }, max); }).toThrow(
       PayloadTooLargeException,
