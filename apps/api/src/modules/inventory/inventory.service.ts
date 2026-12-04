@@ -164,7 +164,7 @@ export class InventoryService {
           return this.assertSameMovement(replay, input);
         }
       }
-      throw error;
+      throw this.toSerializationConflict(error);
     }
   }
 
@@ -245,7 +245,7 @@ export class InventoryService {
           return { movements: this.replayBatch(replay, inputs), replayed: true };
         }
       }
-      throw error;
+      throw this.toSerializationConflict(error);
     }
   }
 
@@ -264,6 +264,17 @@ export class InventoryService {
       }
       return this.assertSameMovement(row, input);
     });
+  }
+
+  /**
+   * Un fallo de serialización de PostgreSQL (P2034) significa que otra operación concurrente
+   * modificó el mismo saldo. Se devuelve 409 para que el cliente reintente.
+   */
+  private toSerializationConflict(error: unknown): unknown {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") {
+      return new ConflictException("El saldo cambió por otra operación concurrente. Reintente la operación.");
+    }
+    return error;
   }
 
   private async findByIdempotencyKey(key: string): Promise<MovementRow | null> {

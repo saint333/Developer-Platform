@@ -68,6 +68,61 @@ describeIfDb("InventoryService (integración con PostgreSQL)", () => {
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
+  it("rechaza un ajuste negativo que dejaría el saldo en negativo", async () => {
+    await service.createMovement(
+      { productId, warehouseId, type: "IN", quantity: 4, reason: null, idempotencyKey: `${tag}-adj-in` },
+      actorId,
+    );
+
+    await expect(
+      service.createMovement(
+        { productId, warehouseId, type: "ADJUSTMENT", quantity: -100, reason: "prueba", idempotencyKey: `${tag}-adj-neg` },
+        actorId,
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it("dos salidas concurrentes que superan el saldo: solo una se acepta y el saldo nunca es negativo", async () => {
+    const concurrentWarehouse = await prisma.warehouse.create({
+      data: { code: `WHC-${tag}`.toUpperCase(), name: "Almacén concurrencia" },
+    });
+    try {
+      await service.createMovement(
+        { productId, warehouseId: concurrentWarehouse.id, type: "IN", quantity: 5, reason: null, idempotencyKey: `${tag}-conc-in` },
+        actorId,
+      );
+
+      const outs = ["a", "b"].map((suffix) =>
+        service.createMovement(
+          { productId, warehouseId: concurrentWarehouse.id, type: "OUT", quantity: 4, reason: null, idempotencyKey: `${tag}-conc-out-${suffix}` },
+          actorId,
+        ),
+      );
+      const results = await Promise.allSettled(outs);
+
+      const fulfilled = results.filter((r) => r.status === "fulfilled");
+      const rejected = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
+      expect(fulfilled).toHaveLength(1);
+      expect(rejected).toHaveLength(1);
+      expect(rejected[0]?.reason).toBeInstanceOf(ConflictException);
+
+      // Las salidas se guardan con cantidad positiva y tipo OUT: el saldo resta por tipo.
+      const groups = await prisma.inventoryMovement.groupBy({
+        by: ["type"],
+        where: { productId, warehouseId: concurrentWarehouse.id },
+        _sum: { quantity: true },
+      });
+      const balance = groups.reduce((total, group) => {
+        const qty = group._sum.quantity ?? 0;
+        return total + (group.type === "OUT" ? -qty : qty);
+      }, 0);
+      expect(balance).toBe(1);
+    } finally {
+      await prisma.inventoryMovement.deleteMany({ where: { warehouseId: concurrentWarehouse.id } });
+      await prisma.warehouse.deleteMany({ where: { id: concurrentWarehouse.id } });
+    }
+  });
+
   it("devuelve el mismo movimiento ante un reintento con la misma clave", async () => {
     const input = {
       productId,
