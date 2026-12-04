@@ -28,6 +28,8 @@ describeIfDb("ReportsService (integración con PostgreSQL)", () => {
   let productId: string;
   let saleId: string;
   let purchaseId: string;
+  let inventory: InventoryService;
+  let baselineStock: { totalUnits: number };
   const actorId = "00000000-0000-4000-8000-00000000a007";
   const tag = `RP-${String(Date.now())}`;
 
@@ -41,10 +43,12 @@ describeIfDb("ReportsService (integración con PostgreSQL)", () => {
     const warehouses = new WarehousesService(db, audit);
     const customers = new CustomersService(db, audit);
     const suppliers = new SuppliersService(db, audit);
-    const inventory = new InventoryService(db, audit, products, warehouses);
+    inventory = new InventoryService(db, audit, products, warehouses);
     const sales = new SalesService(db, audit, customers, warehouses, products, inventory);
     const purchases = new PurchasesService(db, audit, suppliers, warehouses, products, inventory);
     reports = new ReportsService(sales, purchases, inventory);
+
+    baselineStock = await inventory.summary();
 
     const supplier = await prisma.supplier.create({
       data: { code: `${tag}-SUP`, name: "Proveedor de reportes" },
@@ -114,7 +118,8 @@ describeIfDb("ReportsService (integración con PostgreSQL)", () => {
     expect(overview.purchases.count).toBeGreaterThanOrEqual(1);
     expect(overview.purchases.units).toBeGreaterThanOrEqual(10);
     expect(Number(overview.purchases.cost)).toBeGreaterThanOrEqual(120);
-    expect(overview.stock.totalUnits).toBeGreaterThanOrEqual(8);
+    // El stock es global: se compara con la línea base tomada antes de las operaciones de esta suite.
+    expect(overview.stock.totalUnits - baselineStock.totalUnits).toBe(8);
     expect(overview.stock.productCount).toBeGreaterThanOrEqual(1);
     expect(overview.stock.warehouseCount).toBeGreaterThanOrEqual(1);
   });

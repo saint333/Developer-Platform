@@ -67,9 +67,14 @@ describeIfDb("SalesService (integración con PostgreSQL)", () => {
   });
 
   afterAll(async () => {
-    await prisma.sale.deleteMany({ where: { number: { startsWith: tag } } });
+    const ownSales = await prisma.sale.findMany({ where: { number: { startsWith: tag } }, select: { id: true } });
+    if (ownSales.length > 0) {
+      await prisma.inventoryMovement.deleteMany({
+        where: { OR: ownSales.map((s) => ({ idempotencyKey: { startsWith: `sale:${s.id}:` } })) },
+      });
+    }
     await prisma.inventoryMovement.deleteMany({ where: { idempotencyKey: { startsWith: tag } } });
-    await prisma.inventoryMovement.deleteMany({ where: { idempotencyKey: { startsWith: "sale:" } } });
+    await prisma.sale.deleteMany({ where: { number: { startsWith: tag } } });
     await prisma.customer.deleteMany({ where: { id: customerId } });
     await prisma.product.deleteMany({ where: { id: productId } });
     await prisma.warehouse.deleteMany({ where: { id: warehouseId } });
