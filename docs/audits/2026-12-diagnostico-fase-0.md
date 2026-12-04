@@ -110,7 +110,7 @@ Lo que **no** se hace: duplicar módulos, duplicar esquemas ni crear un servicio
 | P1 | Reintento o 409 ante `P2034` en inventario (§3.3) | Respuesta 500 en concurrencia |
 | P1 | Ejecutar E2E (`pnpm run test:e2e`) con web y api levantados | No verificado |
 | P2 | Validación de contenido de archivos (magic bytes) (§4) | Subidas con MIME falso |
-| P2 | Agregaciones SQL en reportes y saldo (§4) | Escalabilidad. Verificado: el saldo ya agrega con `groupBy`; `sales.summary` y `purchases.summary` cargan todas las líneas del periodo para sumar en memoria. Medido con 20.000 ventas de 2 líneas en la base de test: `sales.summary` tarda 134–339 ms (primera ejecución más lenta). Volumen bajo para el caso real; no se reescribe hasta que el volumen lo justifique. Prisma no suma `cantidad × precio` en `aggregate`. |
+| P2 | Agregaciones SQL en reportes y saldo (§4) | Escalabilidad. Verificado: el saldo ya agrega con `groupBy`; `sales.summary` y `purchases.summary` cargan todas las líneas del periodo para sumar en memoria. Medido con 20.000 ventas de 2 líneas en la base de test: `sales.summary` tarda 134–339 ms (primera ejecución más lenta). Compras: 20.000 compras de 2 líneas tardan 202–280 ms. Mismo orden de magnitud. Volumen bajo para el caso real; no se reescribe hasta que el volumen lo justifique. Prisma no suma `cantidad × precio` en `aggregate`. |
 | P2 | Diseño de organizaciones (ADR nuevo) y migración §7 | Multiempresa |
 | P3 | Alinear catálogo del CLI con módulos reales (§6.1) | Selección engañosa |
 | P3 | Generación real de módulos (§8, §9) | Funcionalidad del CLI |
