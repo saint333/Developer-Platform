@@ -35,8 +35,8 @@ describe("SessionService.rotate", () => {
       id: "s1", userId: "u1", familyId: "f1", revokedAt: null, expiresAt: future,
     });
     await service.rotate("valid-token", meta);
-    expect(prisma.session.update).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: "s1" } }),
+    expect(prisma.session.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: "s1", revokedAt: null } }),
     );
     const [createArgs] = prisma.session.create.mock.calls[0] as [{ data: { familyId: string } }];
     expect(createArgs.data.familyId).toBe("f1");
@@ -50,6 +50,18 @@ describe("SessionService.rotate", () => {
     const [revokeArgs] = prisma.session.updateMany.mock.calls[0] as [{ where: { familyId: string } }];
     expect(revokeArgs.where.familyId).toBe("f1");
     expect(prisma.session.create).not.toHaveBeenCalled();
+  });
+
+  it("si otro refresco gana la carrera con el mismo token, revoca la familia y rechaza", async () => {
+    const { service, prisma } = build({
+      id: "s1", userId: "u1", familyId: "f1", revokedAt: null, expiresAt: future,
+    });
+    // La primera llamada a updateMany (revocación condicionada) no cambia nada: otra petición ya rotó el token.
+    prisma.session.updateMany.mockResolvedValueOnce({ count: 0 });
+    await expect(service.rotate("raced-token", meta)).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(prisma.session.create).not.toHaveBeenCalled();
+    const [revokeArgs] = prisma.session.updateMany.mock.calls[1] as [{ where: { familyId: string } }];
+    expect(revokeArgs.where.familyId).toBe("f1");
   });
 
   it("rechaza sesiones expiradas sin emitir token nuevo", async () => {

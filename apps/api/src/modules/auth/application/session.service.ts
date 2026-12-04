@@ -55,7 +55,16 @@ export class SessionService {
       await this.revokeFamily(current.familyId);
       throw new UnauthorizedException();
     }
-    await this.prisma.session.update({ where: { id: current.id }, data: { revokedAt: new Date() } });
+    // Revocación condicionada: solo una petición concurrente con el mismo token gana la carrera.
+    const claimed = await this.prisma.session.updateMany({
+      where: { id: current.id, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    if (claimed.count !== 1) {
+      // Otro refresco ya rotó este token: reutilización. Se revoca la familia completa.
+      await this.revokeFamily(current.familyId);
+      throw new UnauthorizedException();
+    }
     return this.issue(current.userId, current.familyId, meta);
   }
 
