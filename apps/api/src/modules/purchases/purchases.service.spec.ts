@@ -38,7 +38,7 @@ describe("PurchasesService", () => {
   };
 
   function build() {
-    const prisma = {
+    const client = {
       purchase: {
         findMany: jest.fn().mockResolvedValue([draft]),
         count: jest.fn().mockResolvedValue(1),
@@ -46,7 +46,14 @@ describe("PurchasesService", () => {
         create: jest.fn().mockResolvedValue(draft),
         update: jest.fn().mockResolvedValue(draft),
       },
-      $transaction: jest.fn().mockResolvedValue([[draft], 1]),
+    };
+    const prisma = {
+      ...client,
+      $transaction: jest.fn((arg: unknown) =>
+        typeof arg === "function"
+          ? Promise.resolve((arg as (tx: typeof client) => Promise<unknown>)(client))
+          : Promise.resolve([[draft], 1]),
+      ),
     };
     const audit = { record: jest.fn().mockResolvedValue(undefined) };
     const suppliers = { getById: jest.fn().mockResolvedValue(draft.supplier) };
@@ -148,6 +155,8 @@ describe("PurchasesService", () => {
         },
       ],
       "admin",
+      // El lote recibe el cliente de la transacción compartida con la compra.
+      expect.objectContaining({ purchase: expect.any(Object) }) as unknown,
     );
     expect(prisma.purchase.update).toHaveBeenCalledWith(
       expect.objectContaining({

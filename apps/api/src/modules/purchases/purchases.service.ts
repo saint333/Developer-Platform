@@ -182,22 +182,31 @@ export class PurchasesService {
     if (purchase.status === "RECEIVED") {
       return purchase;
     }
-    const result = await this.inventory.createMovementBatch(
-      purchase.lines.map((line) => ({
-        productId: line.productId,
-        warehouseId: purchase.warehouse.id,
-        type: "IN" as const,
-        quantity: line.quantity,
-        reason: `Compra ${purchase.number}`,
-        idempotencyKey: `purchase:${purchase.id}:${line.id}`,
-      })),
-      actorId,
+    // Entradas de stock y estado en una misma transacción: no puede quedar stock
+    // recibido con la compra aún en borrador.
+    const { result, received } = await this.prisma.$transaction(
+      async (tx) => {
+        const batch = await this.inventory.createMovementBatch(
+          purchase.lines.map((line) => ({
+            productId: line.productId,
+            warehouseId: purchase.warehouse.id,
+            type: "IN" as const,
+            quantity: line.quantity,
+            reason: `Compra ${purchase.number}`,
+            idempotencyKey: `purchase:${purchase.id}:${line.id}`,
+          })),
+          actorId,
+          tx,
+        );
+        const updated = await tx.purchase.update({
+          where: { id },
+          data: { status: "RECEIVED", receivedAt: new Date() },
+          select: purchaseSelect,
+        });
+        return { result: batch, received: updated };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
-    const received = await this.prisma.purchase.update({
-      where: { id },
-      data: { status: "RECEIVED", receivedAt: new Date() },
-      select: purchaseSelect,
-    });
     await this.audit.record({
       actorId,
       action: "purchase.received",
