@@ -125,3 +125,49 @@ Pruebas que fallaron durante el proceso (corregidas, no suprimidas):
 - La detección de tipos de archivo cubre PNG, JPEG, PDF y texto. Otros formatos no se aceptan; no hay análisis antivirus.
 - La validación de extensión depende del nombre original, que el cliente controla; la firma del contenido es la barrera principal.
 - La protección de rotación de refresh tokens depende de la base de datos; un cambio de aislamiento en producción podría reabrir la carrera.
+
+## Validación final independiente
+
+Revisión realizada tras la fase, sobre la rama `feature/phase-1-stabilization`, sin commits ni push.
+
+### Archivos revisados
+- `apps/api/src/modules/auth/application/session.service.ts` (rotación de refresh tokens).
+- `apps/api/src/modules/sales/sales.service.ts` y `purchases.service.ts` (confirmación/cancelación y recepción/cancelación).
+- `apps/api/src/modules/files/files.service.ts` (validación de MIME, extensión, tamaño y firma).
+- `apps/api/src/infrastructure/prisma/serializable-transaction.ts` (reintentos, P2034, DriverAdapterError).
+- `apps/api/jest.config.js`, `apps/api/jest.integration.config.js`, `apps/api/prisma/seed.ts`, `e2e/auth.spec.ts`, `playwright.config.ts`.
+
+### Problemas encontrados y correcciones
+- No se requirieron cambios de código en esta revisión.
+- Entorno: el E2E devolvía 401 porque la base de pruebas tenía un admin sembrado con otra contraseña. Se vació `developer_platform_test` (solo esa base) y se resembró con la contraseña de `.env`.
+- Entorno: tras varios intentos de login, el limitador (`ThrottlerException`, 429, ventana de 15 min) bloqueó el E2E. Se reinició la API para reiniciar el contador en memoria.
+- `apps/web/next-env.d.ts` cambió automáticamente por el servidor de desarrollo de Next.js (rutas `.next/dev`). No se ha commiteado.
+
+### Resultados reales
+- Integración (`pnpm run test:integration`, base `developer_platform_test`, puerto 5434): **8 suites, 29 pruebas, EXIT=0**.
+- Unitarias (`pnpm run test` en `apps/api`): **19 suites, 117 pruebas, EXIT=0**.
+- Build API (`nest build`): EXIT=0.
+- E2E (`pnpm run test:e2e`): **2 passed, EXIT=0** (navegación protegida con cierre de sesión y credenciales inválidas).
+
+### Verificaciones de requisitos
+- Refresh token no consumible dos veces: pruebas de rotación concurrente y reutilización (revoca la familia y rechaza).
+- Sin movimientos duplicados: pruebas de recepción y confirmación simultáneas.
+- Sin inventario negativo: pruebas de salidas y ajustes concurrentes; el saldo nunca es negativo.
+- Sin confirmaciones dobles: confirmación concurrente descuenta stock una sola vez.
+- Errores de concurrencia: reintentos Serializable y 409 controlado tras agotar intentos (`serializable-transaction.spec.ts`).
+- Ejecutable con MIME de imagen: rechazado con 415 (`files.service.spec.ts`).
+- Auditoría crítica dentro de la transacción: pruebas de fallo que verifican rollback de stock, estado y auditoría en ventas y compras.
+- Aislamiento: las pruebas de integración solo leen `TEST_DATABASE_URL`; se usó `developer_platform_test` en el puerto 5434. No se usó la base de `.env` (puerto 5433).
+- CLI (`tooling/cli`): sin cambios en la rama. Multiempresa: sin cambios.
+
+### Riesgos
+- Rotación: si dos refrescos pierden la carrera, se revoca toda la familia, incluido el token ganador.
+- Archivos: se escribe en disco antes del registro en BD; un fallo deja un archivo huérfano. La auditoría de subida va fuera de transacción.
+- Ventas/compras: las líneas se leen fuera de la transacción; riesgo bajo porque solo se editan en borrador.
+- Reintentos Serializable sin backoff; bajo alta contención devuelven 409 y el cliente debe reintentar.
+- El limitador de login es en memoria: se reinicia con el proceso.
+
+### Pendientes
+- Medición de 20.000 ventas y compras: no reproducida en esta validación.
+- Agregaciones en memoria de `sales.summary` y `purchases.summary`.
+- Commit y push: pendientes de autorización. Fase 2: no iniciada.
