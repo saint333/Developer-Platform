@@ -26,6 +26,7 @@ describeIfDb("SalesService (integración con PostgreSQL)", () => {
   let customerId: string;
   let warehouseId: string;
   let productId: string;
+  let secondProductId: string;
   const actorId = "00000000-0000-4000-8000-00000000a006";
   const ORG = DEFAULT_ORGANIZATION_ID;
   const tag = `IV-${String(Date.now())}`;
@@ -54,6 +55,10 @@ describeIfDb("SalesService (integración con PostgreSQL)", () => {
       data: { organizationId: ORG, sku: `${tag}-SKU`, name: "Producto de integración", price: "20.00" },
     });
     productId = product.id;
+    const secondProduct = await prisma.product.create({
+      data: { organizationId: ORG, sku: `${tag}-SKU2`, name: "Segundo producto", price: "5.00" },
+    });
+    secondProductId = secondProduct.id;
 
     await inventory.createMovement(ORG, 
       {
@@ -78,9 +83,49 @@ describeIfDb("SalesService (integración con PostgreSQL)", () => {
     await prisma.inventoryMovement.deleteMany({ where: { idempotencyKey: { startsWith: tag } } });
     await prisma.sale.deleteMany({ where: { number: { startsWith: tag } } });
     await prisma.customer.deleteMany({ where: { id: customerId } });
-    await prisma.product.deleteMany({ where: { id: productId } });
+    await prisma.product.deleteMany({ where: { id: { in: [productId, secondProductId] } } });
     await prisma.warehouse.deleteMany({ where: { id: warehouseId } });
     await prisma.$disconnect();
+  });
+
+  it("summary cuenta cada línea una sola vez y coincide con la suma SQL", async () => {
+    const from = new Date("2099-01-01T00:00:00Z");
+    const to = new Date("2099-12-31T23:59:59Z");
+    const confirmedAt = new Date("2099-06-15T12:00:00Z");
+    // Varias ventas con varias líneas: con pocos datos el duplicado no siempre aparece.
+    const SALES = 30;
+    for (let i = 0; i < SALES; i++) {
+      await prisma.sale.create({
+        data: {
+          organizationId: ORG,
+          number: `${tag}-SUM-${String(i)}`,
+          customerId,
+          warehouseId,
+          status: "CONFIRMED",
+          confirmedAt,
+          lines: {
+            create: [
+              { productId, quantity: 3, unitPrice: "20.00" },
+              { productId: secondProductId, quantity: 1, unitPrice: "5.00" },
+            ],
+          },
+        },
+      });
+    }
+
+    const result = await service.summary(ORG, from, to);
+    const sql = await prisma.$queryRaw<{ units: bigint; revenue: string }[]>`
+      SELECT COALESCE(SUM(l.quantity), 0)::bigint AS units,
+             COALESCE(SUM(l.quantity * l.unit_price), 0)::text AS revenue
+      FROM sales s JOIN sale_lines l ON l.sale_id = s.id
+      WHERE s.organization_id = ${ORG} AND s.status = 'CONFIRMED'
+        AND s.confirmed_at >= ${from} AND s.confirmed_at <= ${to}`;
+
+    expect(result.count).toBe(SALES);
+    expect(result.units).toBe(Number(sql[0]?.units));
+    expect(result.revenue.toFixed(2)).toBe(sql[0]?.revenue ? Number(sql[0].revenue).toFixed(2) : "0.00");
+    expect(result.units).toBe(SALES * 4);
+    expect(result.revenue.toFixed(2)).toBe(String(SALES * 65) + ".00");
   });
 
   it("confirma la venta descontando stock una sola vez", async () => {

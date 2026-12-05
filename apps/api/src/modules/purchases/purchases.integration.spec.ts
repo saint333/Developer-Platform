@@ -26,6 +26,7 @@ describeIfDb("PurchasesService (integración con PostgreSQL)", () => {
   let supplierId: string;
   let warehouseId: string;
   let productId: string;
+  let secondProductId: string;
   let purchaseId: string;
   const actorId = "00000000-0000-4000-8000-00000000a005";
   const ORG = DEFAULT_ORGANIZATION_ID;
@@ -55,6 +56,10 @@ describeIfDb("PurchasesService (integración con PostgreSQL)", () => {
       data: { organizationId: ORG, sku: `${tag}-SKU`, name: "Producto de integración", price: "12.50" },
     });
     productId = product.id;
+    const secondProduct = await prisma.product.create({
+      data: { organizationId: ORG, sku: `${tag}-SKU2`, name: "Segundo producto", price: "2.50" },
+    });
+    secondProductId = secondProduct.id;
   });
 
   afterAll(async () => {
@@ -64,8 +69,9 @@ describeIfDb("PurchasesService (integración con PostgreSQL)", () => {
       });
       await prisma.purchase.deleteMany({ where: { id: purchaseId } });
     }
+    await prisma.purchase.deleteMany({ where: { number: { startsWith: tag } } });
     await prisma.supplier.deleteMany({ where: { id: supplierId } });
-    await prisma.product.deleteMany({ where: { id: productId } });
+    await prisma.product.deleteMany({ where: { id: { in: [productId, secondProductId] } } });
     await prisma.warehouse.deleteMany({ where: { id: warehouseId } });
     await prisma.$disconnect();
   });
@@ -182,5 +188,45 @@ describeIfDb("PurchasesService (integración con PostgreSQL)", () => {
     expect(movements).toBe(0);
     expect(await inventory.getStock(ORG, { productId, warehouseId })).toEqual(before);
     await prisma.purchase.deleteMany({ where: { id: created.id } });
+  });
+
+  it("summary cuenta cada línea una sola vez y coincide con la suma SQL", async () => {
+    const from = new Date("2098-01-01T00:00:00Z");
+    const to = new Date("2098-12-31T23:59:59Z");
+    const receivedAt = new Date("2098-06-15T12:00:00Z");
+    // Varias compras con varias líneas: con pocos datos el duplicado no siempre aparece.
+    const PURCHASES = 30;
+    for (let i = 0; i < PURCHASES; i++) {
+      await prisma.purchase.create({
+        data: {
+          organizationId: ORG,
+          number: `${tag}-SUM-${String(i)}`,
+          supplierId,
+          warehouseId,
+          status: "RECEIVED",
+          receivedAt,
+          lines: {
+            create: [
+              { productId, quantity: 3, unitCost: "4.00" },
+              { productId: secondProductId, quantity: 1, unitCost: "2.50" },
+            ],
+          },
+        },
+      });
+    }
+
+    const result = await service.summary(ORG, from, to);
+    const sql = await prisma.$queryRaw<{ units: bigint; cost: string }[]>`
+      SELECT COALESCE(SUM(l.quantity), 0)::bigint AS units,
+             COALESCE(SUM(l.quantity * l.unit_cost), 0)::text AS cost
+      FROM purchases p JOIN purchase_lines l ON l.purchase_id = p.id
+      WHERE p.organization_id = ${ORG} AND p.status = 'RECEIVED'
+        AND p.received_at >= ${from} AND p.received_at <= ${to}`;
+
+    expect(result.count).toBe(PURCHASES);
+    expect(result.units).toBe(Number(sql[0]?.units));
+    expect(result.units).toBe(PURCHASES * 4);
+    expect(Number(result.cost).toFixed(2)).toBe(Number(sql[0]?.cost ?? 0).toFixed(2));
+    expect(Number(result.cost).toFixed(2)).toBe((PURCHASES * 14.5).toFixed(2));
   });
 });

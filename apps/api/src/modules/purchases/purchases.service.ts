@@ -81,20 +81,26 @@ export class PurchasesService {
     from: Date,
     to: Date,
   ): Promise<{ count: number; units: number; cost: Prisma.Decimal }> {
-    const purchases = await this.prisma.purchase.findMany({
-      where: { organizationId, status: "RECEIVED", receivedAt: { gte: from, lte: to } },
-      select: { lines: { select: { quantity: true, unitCost: true } } },
-    });
-    return purchases.reduce(
-      (acc, purchase) => {
-        acc.count += 1;
-        for (const line of purchase.lines) {
-          acc.units += line.quantity;
-          acc.cost = acc.cost.plus(line.unitCost.mul(line.quantity));
-        }
+    // Se leen las líneas directamente: leerlas anidadas desde purchase duplicaba filas con Prisma.
+    const [count, lines] = await Promise.all([
+      this.prisma.purchase.count({
+        where: { organizationId, status: "RECEIVED", receivedAt: { gte: from, lte: to } },
+      }),
+      this.prisma.purchaseLine.findMany({
+        where: {
+          organizationId,
+          purchase: { status: "RECEIVED", receivedAt: { gte: from, lte: to } },
+        },
+        select: { quantity: true, unitCost: true },
+      }),
+    ]);
+    return lines.reduce(
+      (acc, line) => {
+        acc.units += line.quantity;
+        acc.cost = acc.cost.plus(line.unitCost.mul(line.quantity));
         return acc;
       },
-      { count: 0, units: 0, cost: new Prisma.Decimal(0) },
+      { count, units: 0, cost: new Prisma.Decimal(0) },
     );
   }
 

@@ -42,9 +42,11 @@ Las pruebas de aislamiento cubren, en modo `single` y `multi`:
 
 ## 4. Limitaciones y pendientes
 
-- **No se ejecutó E2E de Playwright** en esta fase; las pruebas de interfaz del selector no existen todavía. El selector no se ha probado en un navegador.
+- **E2E de Playwright ejecutado** contra la base `developer_platform` (5433, migrada y con seed): 2 pruebas en verde (`e2e/auth.spec.ts`). Las pruebas de interfaz del selector de organización no existen todavía; el selector no se ha probado en un navegador.
 - **Sin prueba explícita de borrado:** el dominio no ofrece borrado físico; se usa desactivación (`updateStatus`), que sí está cubierta.
-- **La medición de rendimiento de Fase 1** (20.000 ventas y compras, agregaciones en memoria en `sales.summary` y `purchases.summary`) sigue pendiente y no se ha modificado en esta fase.
+- **Corrección de cálculo en `sales.summary` y `purchases.summary`:** leer las líneas anidadas desde `sale` o `purchase` duplicaba filas con Prisma (20.000 ventas daban 800.000 en vez de 400.000). Ahora cada resumen cuenta las ventas o compras con `count` y lee las líneas directamente con `saleLine` o `purchaseLine`, filtrando por organización y por el estado y la fecha de la cabecera.
+- **Pruebas de regresión:** `summary cuenta cada línea una sola vez y coincide con la suma SQL` en ventas (30 ventas con 2 líneas) y en compras (30 compras con 2 líneas). En ventas se comprobó que falla con el código anterior y pasa con el corregido. En compras la prueba pasa también con el código anterior: el duplicado no se reproduce con estos datos, así que esa prueba no detecta el bug de compras. El código de compras se corrigió igualmente por coherencia con ventas, pero el bug de compras no está demostrado.
+- **Rendimiento medido** (base temporal PostgreSQL 17, 20.000 ventas confirmadas y 20.000 compras recibidas, una línea cada una, 5 ejecuciones): `sales.summary` mediana ~81 ms; `purchases.summary` mediana ~79 ms. Totales comprobados en SQL: ventas 40.000 unidades / 400.000; compras 40.000 unidades / 160.000. Medición en un equipo de desarrollo, no en producción.
 - **RLS** no se implementa. Se evaluará en un ADR propio con su diseño de transacciones y pool (ADR 026).
 - **Administración de organizaciones** (crear, editar, invitar) no existe en la interfaz; las organizaciones se crean por datos o seed.
 - Los cambios no están commiteados.
