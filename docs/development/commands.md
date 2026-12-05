@@ -10,7 +10,7 @@ Todos los comandos se ejecutan desde la raíz del repositorio, salvo que se indi
 | `pnpm run build` | Compila todos los paquetes y apps | Verificado |
 | `pnpm run lint` | ESLint en todos los workspaces | Verificado |
 | `pnpm run typecheck` | `tsc --noEmit` en todos los workspaces | Verificado |
-| `pnpm run test` | Ejecuta `test` de cada workspace | Verificado: 115 pruebas Jest en `apps/api` (25 suites; 13 de integración en 7 suites que se omiten sin `TEST_DATABASE_URL`), 47 de `packages/ui` (14 archivos, Vitest + RTL), 2 de `packages/api-client` y 4 de `apps/web` (2 archivos) |
+| `pnpm run test` | Ejecuta `test` de cada workspace | Verificado: 116 pruebas Jest unitarias en `apps/api` (19 suites; la integración va en `test:integration`), 47 de `packages/ui` (14 archivos, Vitest + RTL), 2 de `packages/api-client` y 4 de `apps/web` (2 archivos) |
 | `pnpm run test:e2e` | Playwright contra `apps/web` en `http://localhost:3000` | Verificado: 2 pruebas (`e2e/auth.spec.ts`) con API y PostgreSQL reales; se omiten sin `E2E_ADMIN_PASSWORD` |
 | `pnpm run storybook` | Storybook en `http://localhost:6006` | Definido; no ejecutado en esta sesión |
 | `pnpm run build:storybook` | Build estático en `storybook-static/` | Verificado |
@@ -78,15 +78,21 @@ Para validar el artefacto sin publicar: `pnpm --filter @saint333/ui pack --pack-
 | `pnpm --filter @saint333/api run db:deploy` | Aplica migraciones pendientes sin generar nuevas (CI y despliegue) | Verificado |
 | `pnpm --filter @saint333/api run db:seed` | Crea permisos, rol `SUPER_ADMIN` y administrador | Verificado con `SEED_ADMIN_PASSWORD` definida; idempotente |
 
-Para las suites de integración (inventario, variantes, clientes, proveedores, compras, ventas y reportes), define `TEST_DATABASE_URL` (base aislada,
-nunca la de desarrollo) junto con `DATABASE_URL`:
+Los tests se separan por nombre de archivo (fase 1):
+
+- `pnpm run test` (en `apps/api`): unitarias. Excluye `*.integration.spec.ts`; no necesitan base de datos.
+- `pnpm run test:integration` (en `apps/api`): solo `*.integration.spec.ts` (8 suites) contra PostgreSQL. Exige `TEST_DATABASE_URL` y falla con error explícito si no está; nunca se omite en silencio.
+
+Usa una base dedicada de pruebas (nunca la de desarrollo). Ejemplo local, con contraseña en variable de entorno (no escribirla en archivos):
 
 ```bash
 cd apps/api
-TEST_DATABASE_URL="postgresql://developer:change-me@localhost:5433/developer_platform_test?schema=public" \
-DATABASE_URL="postgresql://developer:change-me@localhost:5433/developer_platform_test?schema=public" \
-pnpm run test -- inventory.integration
+export TEST_DATABASE_URL="postgresql://developer:$TEST_DB_PASSWORD@localhost:5434/developer_platform_test?schema=public"
+export DATABASE_URL="$TEST_DATABASE_URL"
+pnpm run test:integration
 ```
+
+CI (`.github/workflows/ci.yml`) usa el PostgreSQL de servicio del propio job.
 
 ## Design System
 

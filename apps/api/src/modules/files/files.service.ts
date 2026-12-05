@@ -32,16 +32,63 @@ export interface FileActor {
   permissions: string[];
 }
 
-/** Valida tipo y tamaño antes de tocar el almacenamiento. Lanza 415 o 413 según el caso. */
-export function validateUpload(input: Pick<UploadInput, "mimeType" | "sizeBytes">, maxSizeBytes: number): void {
+/** Firmas (magic bytes) de los tipos binarios permitidos. text/plain no tiene firma. */
+const MAGIC_SIGNATURES: Record<string, Buffer[]> = {
+  "image/png": [Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])],
+  "image/jpeg": [Buffer.from([0xff, 0xd8, 0xff])],
+  "application/pdf": [Buffer.from("%PDF-", "ascii")],
+};
+
+/** Extensiones coherentes con cada tipo MIME permitido. */
+const ALLOWED_EXTENSIONS: Record<string, readonly string[]> = {
+  "image/png": [".png"],
+  "image/jpeg": [".jpg", ".jpeg"],
+  "application/pdf": [".pdf"],
+  "text/plain": [".txt"],
+};
+
+/** Comprueba que la extensión del nombre original es coherente con el MIME declarado. */
+function extensionMatchesMime(originalName: string, mimeType: string): boolean {
+  return ALLOWED_EXTENSIONS[mimeType]?.includes(extname(originalName).toLowerCase()) ?? false;
+}
+
+/** Comprueba que el contenido real coincide con el tipo declarado, no solo la cabecera MIME. */
+function contentMatchesMime(mimeType: string, content: Buffer): boolean {
+  const signatures = MAGIC_SIGNATURES[mimeType];
+  if (signatures) {
+    return signatures.some((sig) => content.subarray(0, sig.length).equals(sig));
+  }
+  // text/plain: UTF-8 válido y sin bytes nulos (los binarios suelen contenerlos).
+  if (content.includes(0)) {
+    return false;
+  }
+  try {
+    new TextDecoder("utf-8", { fatal: true }).decode(content);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Valida tipo, tamaño y, si se informa, el contenido antes de tocar el almacenamiento. Lanza 415, 413 o 400. */
+export function validateUpload(
+  input: Pick<UploadInput, "mimeType" | "sizeBytes"> & { content?: Buffer; originalName?: string },
+  maxSizeBytes: number,
+): void {
   if (!(ALLOWED_MIME_TYPES as readonly string[]).includes(input.mimeType)) {
     throw new UnsupportedMediaTypeException(`Tipo de archivo no permitido: ${input.mimeType}`);
+  }
+  if (input.originalName !== undefined && !extensionMatchesMime(input.originalName, input.mimeType)) {
+    throw new UnsupportedMediaTypeException("La extensión no coincide con el tipo declarado");
   }
   if (input.sizeBytes <= 0) {
     throw new BadRequestException("El archivo está vacío");
   }
   if (input.sizeBytes > maxSizeBytes) {
     throw new PayloadTooLargeException(`El archivo supera el máximo de ${String(maxSizeBytes)} bytes`);
+  }
+  if (input.content && !contentMatchesMime(input.mimeType, input.content)) {
+    throw new UnsupportedMediaTypeException("El contenido no coincide con el tipo declarado");
   }
 }
 

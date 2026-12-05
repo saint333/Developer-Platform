@@ -1,5 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "../../infrastructure/prisma/generated/client";
+import { runSerializable } from "../../infrastructure/prisma/serializable-transaction";
 import { PrismaService } from "../../infrastructure/prisma/prisma.module";
 import { AuditService } from "../audit";
 import { CustomersService } from "../customers";
@@ -175,47 +176,69 @@ export class SalesService {
     if (sale.status === "CONFIRMED") {
       return sale;
     }
-    const result = await this.inventory.createMovementBatch(
-      sale.lines.map((line) => ({
-        productId: line.productId,
-        warehouseId: sale.warehouse.id,
-        type: "OUT" as const,
-        quantity: line.quantity,
-        reason: `Venta ${sale.number}`,
-        idempotencyKey: `sale:${sale.id}:${line.id}`,
-      })),
-      actorId,
-    );
-    const confirmed = await this.prisma.sale.update({
-      where: { id },
-      data: { status: "CONFIRMED", confirmedAt: new Date() },
-      select: saleSelect,
+    // Estado condicional, salidas de stock y auditoría en una única transacción Serializable.
+    // Si otra confirmación o una cancelación ganó la carrera, el `updateMany` no cambia
+    // ninguna fila y la transacción se revierte: no puede quedar stock descontado sin venta confirmada.
+    return runSerializable(this.prisma, async (tx) => {
+      const claimed = await tx.sale.updateMany({
+        where: { id, status: "DRAFT" },
+        data: { status: "CONFIRMED", confirmedAt: new Date() },
+      });
+      if (claimed.count === 0) {
+        // Lectura dentro de la transacción: distingue "ya confirmada" de "cancelada".
+        const latest = await tx.sale.findUniqueOrThrow({ where: { id }, select: saleSelect });
+        if (latest.status === "CONFIRMED") return latest;
+        throw new ConflictException("Una venta cancelada no se puede confirmar");
+      }
+      await this.inventory.createMovementBatch(
+        sale.lines.map((line) => ({
+          productId: line.productId,
+          warehouseId: sale.warehouse.id,
+          type: "OUT" as const,
+          quantity: line.quantity,
+          reason: `Venta ${sale.number}`,
+          idempotencyKey: `sale:${sale.id}:${line.id}`,
+        })),
+        actorId,
+        tx,
+      );
+      const confirmed = await tx.sale.findUniqueOrThrow({ where: { id }, select: saleSelect });
+      await this.audit.record(
+        {
+          actorId,
+          action: "sale.confirmed",
+          entityType: "sale",
+          entityId: id,
+          metadata: { lines: sale.lines.length },
+        },
+        tx,
+      );
+      return confirmed;
     });
-    await this.audit.record({
-      actorId,
-      action: "sale.confirmed",
-      entityType: "sale",
-      entityId: id,
-      metadata: { lines: result.movements.length, replayed: result.replayed },
-    });
-    return confirmed;
   }
 
+  /**
+   * Cancela solo un borrador. El cambio es condicional (`status = DRAFT`) para que una cancelación
+   * concurrente con una confirmación no pueda cancelar una venta ya confirmada.
+   */
   async cancel(id: string, actorId: string): Promise<SaleRow> {
-    const current = await this.getById(id);
-    this.assertDraft(current);
-    const sale = await this.prisma.sale.update({
-      where: { id },
-      data: { status: "CANCELLED" },
-      select: saleSelect,
+    return runSerializable(this.prisma, async (tx) => {
+      const current = await tx.sale.findUniqueOrThrow({ where: { id }, select: saleSelect });
+      this.assertDraft(current);
+      const changed = await tx.sale.updateMany({
+        where: { id, status: "DRAFT" },
+        data: { status: "CANCELLED" },
+      });
+      if (changed.count === 0) {
+        throw new ConflictException("Solo se pueden modificar ventas en borrador");
+      }
+      const cancelled = await tx.sale.findUniqueOrThrow({ where: { id }, select: saleSelect });
+      await this.audit.record(
+        { actorId, action: "sale.cancelled", entityType: "sale", entityId: id },
+        tx,
+      );
+      return cancelled;
     });
-    await this.audit.record({
-      actorId,
-      action: "sale.cancelled",
-      entityType: "sale",
-      entityId: id,
-    });
-    return sale;
   }
 
   private assertDraft(sale: SaleRow): void {

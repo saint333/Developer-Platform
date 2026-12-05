@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "../../infrastructure/prisma/generated/client";
+import { Prisma, type PrismaClient } from "../../infrastructure/prisma/generated/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.module";
 
 export interface AuditEntry {
@@ -15,8 +15,13 @@ export interface AuditEntry {
 export class AuditService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async record(entry: AuditEntry): Promise<void> {
-    await this.prisma.auditLog.create({
+  /**
+   * Registra la entrada. Con `tx`, se escribe dentro de la transacción de la operación de negocio
+   * (confirmación, recepción, cancelación): si esa transacción revierte, la auditoría también.
+   */
+  async record(entry: AuditEntry, tx?: Prisma.TransactionClient): Promise<void> {
+    const client: Pick<PrismaClient, "auditLog"> = tx ?? this.prisma;
+    await client.auditLog.create({
       data: {
         actorId: entry.actorId ?? null,
         action: entry.action,

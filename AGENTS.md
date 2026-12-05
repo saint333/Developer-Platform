@@ -222,3 +222,47 @@ Roadmap: FASE 0 Diseño → FASE 1 Fundación técnica → FASE 2 Design System 
 | Estrategia de multi-tenant (RLS u otra) | Pendiente, solo si se requiere SaaS (ADR 006) |
 | Proveedor de email y reset de contraseña autoservicio | Pendiente, FASE 5; entretanto, cambio autenticado (ADR 011) |
 | Convención de ramas y commits | Resuelto en FASE 1 · sección 13 (Conventional Commits) |
+
+## 18. Uso automático de skills [DEFINITIVO]
+
+Detalle, ejemplos y solución de problemas en `docs/development/ai-skills.md`.
+
+### A. Detección automática
+
+Antes de ejecutar cualquier tarea, clasificar su naturaleza (diseño, diagrama, revisión, auditoría, desarrollo) y elegir las skills necesarias. No esperar a que el usuario nombre una skill ni pedir confirmación solo para elegirla.
+
+### B. Política de selección
+
+| Tipo de tarea | Skill |
+|---|---|
+| Desarrollo habitual | ponytail |
+| Rediseño completo de interfaces | hallmark |
+| Auditoría y refinamiento de UI/UX | impeccable |
+| Accesibilidad y responsive design | impeccable |
+| Diagramas de arquitectura | anatomy |
+| Revisión de código | ponytail-review |
+| Auditoría técnica | ponytail-audit |
+| Identificación de deuda técnica | ponytail-debt |
+| Identificación de mejoras y optimizaciones | ponytail-gain |
+| Ayuda sobre funcionalidades Ponytail | ponytail-help |
+
+- Usar solo las skills que aporten valor; no ejecutar todas en cada tarea.
+- Rediseños visuales importantes: combinar hallmark e impeccable.
+- No mezclar skills con objetivos incompatibles (por ejemplo, hallmark para rediseñar un diseño existente no se combina con impeccable de auditoría sin decidir antes la dirección).
+- Tareas en varias fases: elegir una skill por fase.
+- Los `ponytail*` están instalados globalmente en `C:\Users\SAINT\.agents\skills\`, no en `.agents/skills/` del proyecto. Usarlos si el mecanismo nativo `skill` los lista; si no aparecen, leer su `SKILL.md` global. Si ninguno de los dos está disponible, seguir las reglas de esta sección sin ellas.
+
+### C. Carga de instrucciones
+
+- Usar primero el mecanismo nativo `skill` si lista la skill. Si no aparece, leer directamente `.agents/skills/<nombre>/SKILL.md`.
+- Leer las referencias adicionales solo cuando la tarea las necesite.
+- Respetar las instrucciones originales de cada skill; no copiar su contenido en este archivo ni en el código.
+- No inventar comandos de invocación ni usar comandos slash de otros agentes.
+
+### D. Estándares de desarrollo
+
+Las skills no sustituyen las reglas del proyecto. Aplican siempre las secciones 2, 5–7, 10–12 y 16: arquitectura y stack existentes, sin dependencias nuevas, sin refactorizaciones ajenas a la solicitud, accesibilidad, seguridad y verificación.
+
+### E. Ejecución autónoma
+
+Si los requisitos son suficientes, analizar, planificar brevemente, seleccionar skills, implementar, validar y documentar sin detenerse a preguntar qué skill usar. Preguntar solo ante bloqueos según la sección 15.

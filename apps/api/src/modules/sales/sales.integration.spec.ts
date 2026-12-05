@@ -67,9 +67,14 @@ describeIfDb("SalesService (integración con PostgreSQL)", () => {
   });
 
   afterAll(async () => {
-    await prisma.sale.deleteMany({ where: { number: { startsWith: tag } } });
+    const ownSales = await prisma.sale.findMany({ where: { number: { startsWith: tag } }, select: { id: true } });
+    if (ownSales.length > 0) {
+      await prisma.inventoryMovement.deleteMany({
+        where: { OR: ownSales.map((s) => ({ idempotencyKey: { startsWith: `sale:${s.id}:` } })) },
+      });
+    }
     await prisma.inventoryMovement.deleteMany({ where: { idempotencyKey: { startsWith: tag } } });
-    await prisma.inventoryMovement.deleteMany({ where: { idempotencyKey: { startsWith: "sale:" } } });
+    await prisma.sale.deleteMany({ where: { number: { startsWith: tag } } });
     await prisma.customer.deleteMany({ where: { id: customerId } });
     await prisma.product.deleteMany({ where: { id: productId } });
     await prisma.warehouse.deleteMany({ where: { id: warehouseId } });
@@ -121,5 +126,76 @@ describeIfDb("SalesService (integración con PostgreSQL)", () => {
     expect(current.status).toBe("DRAFT");
     const stock = await inventory.getStock({ productId, warehouseId });
     expect(stock).toEqual([{ productId, warehouseId, quantity: 6 }]);
+  });
+
+  it("dos confirmaciones simultáneas: una descuenta stock, la otra no duplica nada", async () => {
+    const sale = await service.create(
+      { number: `${tag}-3`, warehouseId, lines: [{ productId, quantity: 1, unitPrice: 19.9 }] },
+      actorId,
+    );
+    const before = await inventory.getStock({ productId, warehouseId });
+
+    const results = await Promise.allSettled([service.confirm(sale.id, actorId), service.confirm(sale.id, actorId)]);
+    expect(results.every((r) => r.status === "fulfilled")).toBe(true);
+
+    const outMovements = await prisma.inventoryMovement.count({
+      where: { idempotencyKey: { startsWith: `sale:${sale.id}:` } },
+    });
+    expect(outMovements).toBe(1);
+    const after = await inventory.getStock({ productId, warehouseId });
+    expect(after[0]?.quantity).toBe((before[0]?.quantity ?? 0) - 1);
+    expect((await service.getById(sale.id)).status).toBe("CONFIRMED");
+  });
+
+  it("confirmación y cancelación simultáneas: el resultado final es coherente con el stock", async () => {
+    const sale = await service.create(
+      { number: `${tag}-4`, warehouseId, lines: [{ productId, quantity: 1, unitPrice: 19.9 }] },
+      actorId,
+    );
+    const before = await inventory.getStock({ productId, warehouseId });
+
+    await Promise.allSettled([service.confirm(sale.id, actorId), service.cancel(sale.id, actorId)]);
+
+    const current = await service.getById(sale.id);
+    const outMovements = await prisma.inventoryMovement.count({
+      where: { idempotencyKey: { startsWith: `sale:${sale.id}:` } },
+    });
+    const after = await inventory.getStock({ productId, warehouseId });
+    if (current.status === "CONFIRMED") {
+      expect(outMovements).toBe(1);
+      expect(after[0]?.quantity).toBe((before[0]?.quantity ?? 0) - 1);
+    } else {
+      // Cancelada: ni movimiento ni descuento de stock.
+      expect(current.status).toBe("CANCELLED");
+      expect(outMovements).toBe(0);
+      expect(after[0]?.quantity).toBe(before[0]?.quantity);
+    }
+  });
+
+  it("fallo tras crear movimientos: la transacción revierte stock, estado y auditoría", async () => {
+    const sale = await service.create(
+      { number: `${tag}-5`, warehouseId, lines: [{ productId, quantity: 2, unitPrice: 19.9 }] },
+      actorId,
+    );
+    const before = await inventory.getStock({ productId, warehouseId });
+    const failing = new SalesService(
+      prisma as unknown as PrismaService,
+      { record: jest.fn().mockRejectedValue(new Error("fallo inyectado")) } as unknown as AuditService,
+      new CustomersService(prisma as unknown as PrismaService, { record: jest.fn() } as unknown as AuditService),
+      new WarehousesService(prisma as unknown as PrismaService, { record: jest.fn() } as unknown as AuditService),
+      new ProductsService(prisma as unknown as PrismaService, { record: jest.fn() } as unknown as AuditService, {
+        ensureExists: jest.fn(),
+      } as unknown as CategoriesService),
+      inventory,
+    );
+
+    await expect(failing.confirm(sale.id, actorId)).rejects.toThrow("fallo inyectado");
+
+    expect((await service.getById(sale.id)).status).toBe("DRAFT");
+    const outMovements = await prisma.inventoryMovement.count({
+      where: { idempotencyKey: { startsWith: `sale:${sale.id}:` } },
+    });
+    expect(outMovements).toBe(0);
+    expect(await inventory.getStock({ productId, warehouseId })).toEqual(before);
   });
 });
