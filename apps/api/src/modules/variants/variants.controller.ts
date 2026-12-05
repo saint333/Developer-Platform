@@ -49,9 +49,10 @@ export class VariantsController {
   @ApiForbiddenResponse({ description: "Falta el permiso variants.read" })
   @ApiUnauthorizedResponse({ description: "Token ausente o no válido" })
   async list(
+    @CurrentUser() actor: AuthenticatedUser,
     @Query(new ZodValidationPipe(listVariantsQuerySchema)) query: ListVariantsQuery,
   ): Promise<PaginatedVariantsDto> {
-    const result = await this.variants.list(query);
+    const result = await this.variants.list(actor.organizationId, query);
     return Object.assign(new PaginatedVariantsDto(), {
       items: result.items.map(toDto),
       total: result.total,
@@ -64,8 +65,8 @@ export class VariantsController {
   @RequirePermissions("variants.read")
   @ApiOkResponse({ type: VariantResponseDto })
   @ApiNotFoundResponse({ description: "Variante no encontrada" })
-  async get(@Param("id") id: string): Promise<VariantResponseDto> {
-    return toDto(await this.variants.getById(id));
+  async get(@CurrentUser() actor: AuthenticatedUser, @Param("id") id: string): Promise<VariantResponseDto> {
+    return toDto(await this.variants.getById(actor.organizationId, id));
   }
 
   @Post()
@@ -77,7 +78,7 @@ export class VariantsController {
     @CurrentUser() actor: AuthenticatedUser,
     @Body(new ZodValidationPipe(createVariantSchema)) body: CreateVariantInput,
   ): Promise<VariantResponseDto> {
-    return toDto(await this.variants.create(body, actor.id));
+    return toDto(await this.variants.create(actor.organizationId, body, actor.id));
   }
 
   @Patch(":id")
@@ -90,7 +91,7 @@ export class VariantsController {
     @CurrentUser() actor: AuthenticatedUser,
     @Body(new ZodValidationPipe(updateVariantSchema)) body: UpdateVariantInput,
   ): Promise<VariantResponseDto> {
-    return toDto(await this.variants.update(id, body, actor.id));
+    return toDto(await this.variants.update(actor.organizationId, id, body, actor.id));
   }
 
   @Patch(":id/status")
@@ -103,7 +104,7 @@ export class VariantsController {
     @CurrentUser() actor: AuthenticatedUser,
     @Body(new ZodValidationPipe(updateVariantStatusSchema)) body: UpdateVariantStatusInput,
   ): Promise<VariantResponseDto> {
-    return toDto(await this.variants.updateStatus(id, body, actor.id));
+    return toDto(await this.variants.updateStatus(actor.organizationId, id, body, actor.id));
   }
 }
 

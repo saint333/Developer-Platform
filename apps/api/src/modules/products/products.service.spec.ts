@@ -6,6 +6,8 @@ import type { CategoriesService } from "../categories";
 import { createProductSchema } from "./dto/product-input.dto";
 import { ProductsService } from "./products.service";
 
+const ORG = "org-1";
+
 describe("ProductsService", () => {
   const category = { id: "c1", name: "Ropa", slug: "ropa" };
   const row = {
@@ -26,7 +28,7 @@ describe("ProductsService", () => {
       product: {
         findMany: jest.fn().mockResolvedValue([row]),
         count: jest.fn().mockResolvedValue(1),
-        findUnique: jest.fn().mockResolvedValue(row),
+        findFirst: jest.fn().mockResolvedValue(row),
         create: jest.fn().mockResolvedValue(row),
         update: jest.fn().mockResolvedValue(row),
       },
@@ -45,13 +47,15 @@ describe("ProductsService", () => {
   it("crea el producto con precio Decimal y audita", async () => {
     const { service, prisma, audit, categories } = build();
     await service.create(
+      ORG,
       { sku: "CAM-001", name: "Camiseta", price: 19.99, categoryId: "c1" },
       "admin",
     );
-    expect(categories.ensureExists).toHaveBeenCalledWith("c1");
+    expect(categories.ensureExists).toHaveBeenCalledWith(ORG, "c1");
     expect(prisma.product.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: {
+          organizationId: ORG,
           sku: "CAM-001",
           name: "Camiseta",
           description: null,
@@ -62,7 +66,7 @@ describe("ProductsService", () => {
       }),
     );
     expect(audit.record).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "product.created", actorId: "admin" }),
+      expect.objectContaining({ action: "product.created", actorId: "admin", organizationId: ORG }),
     );
   });
 
@@ -70,7 +74,7 @@ describe("ProductsService", () => {
     const { service, prisma, categories } = build();
     categories.ensureExists.mockRejectedValue(new NotFoundException("Categoría no encontrada"));
     await expect(
-      service.create({ sku: "CAM-001", name: "Camiseta", price: 19.99, categoryId: "c1" }, "admin"),
+      service.create(ORG, { sku: "CAM-001", name: "Camiseta", price: 19.99, categoryId: "c1" }, "admin"),
     ).rejects.toBeInstanceOf(NotFoundException);
     expect(prisma.product.create).not.toHaveBeenCalled();
   });
@@ -83,14 +87,14 @@ describe("ProductsService", () => {
         clientVersion: "test",
       }),
     );
-    await expect(service.create({ sku: "CAM-001", name: "Camiseta", price: 19.99 }, "admin")).rejects.toBeInstanceOf(
-      ConflictException,
-    );
+    await expect(
+      service.create(ORG, { sku: "CAM-001", name: "Camiseta", price: 19.99 }, "admin"),
+    ).rejects.toBeInstanceOf(ConflictException);
   });
 
-  it("pagina y filtra por texto, categoría y estado", async () => {
+  it("pagina y filtra por organización, texto, categoría y estado", async () => {
     const { service, prisma } = build();
-    const result = await service.list({
+    const result = await service.list(ORG, {
       page: 1,
       pageSize: 5,
       search: "cam",
@@ -101,14 +105,19 @@ describe("ProductsService", () => {
     expect(prisma.product.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         take: 5,
-        where: { OR: expect.any(Array) as unknown, categoryId: "c1", isActive: true },
+        where: {
+          organizationId: ORG,
+          OR: expect.any(Array) as unknown,
+          categoryId: "c1",
+          isActive: true,
+        },
       }),
     );
   });
 
   it("permite quitar el coste y la categoría al actualizar", async () => {
     const { service, prisma, audit } = build();
-    await service.update("p1", { cost: null, categoryId: null }, "admin");
+    await service.update(ORG, "p1", { cost: null, categoryId: null }, "admin");
     expect(prisma.product.update).toHaveBeenCalledWith(
       expect.objectContaining({
         data: {
@@ -122,13 +131,13 @@ describe("ProductsService", () => {
       }),
     );
     expect(audit.record).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "product.updated" }),
+      expect.objectContaining({ action: "product.updated", organizationId: ORG }),
     );
   });
 
   it("registra la desactivación", async () => {
     const { service, audit } = build();
-    await service.updateStatus("p1", { isActive: false }, "admin");
+    await service.updateStatus(ORG, "p1", { isActive: false }, "admin");
     expect(audit.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: "product.deactivated", entityId: "p1" }),
     );

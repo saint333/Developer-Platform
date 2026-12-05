@@ -9,6 +9,8 @@ import type { WarehousesService } from "../warehouses";
 import { createSaleSchema, updateSaleSchema } from "./dto/sale-input.dto";
 import { SalesService } from "./sales.service";
 
+const ORG = "org-1";
+
 describe("SalesService", () => {
   const draft = {
     id: "sa1",
@@ -42,8 +44,8 @@ describe("SalesService", () => {
       sale: {
         findMany: jest.fn().mockResolvedValue([draft]),
         count: jest.fn().mockResolvedValue(1),
-        findUnique: jest.fn().mockResolvedValue(draft),
-        findUniqueOrThrow: jest.fn().mockResolvedValue(draft),
+        findFirst: jest.fn().mockResolvedValue(draft),
+        findFirstOrThrow: jest.fn().mockResolvedValue(draft),
         create: jest.fn().mockResolvedValue(draft),
         update: jest.fn().mockResolvedValue(draft),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -78,29 +80,34 @@ describe("SalesService", () => {
     return { service, prisma, audit, customers, warehouses, products, inventory };
   }
 
-  it("crea la venta validando referencias y audita", async () => {
+  it("crea la venta validando referencias de la organización y audita", async () => {
     const { service, prisma, customers, warehouses, products, audit } = build();
-    await service.create(input, "seller");
-    expect(customers.getById).toHaveBeenCalledWith("c1");
-    expect(warehouses.ensureExists).toHaveBeenCalledWith("w1");
-    expect(products.getById).toHaveBeenCalledWith("p1");
+    await service.create(ORG, input, "seller");
+    expect(customers.getById).toHaveBeenCalledWith(ORG, "c1");
+    expect(warehouses.ensureExists).toHaveBeenCalledWith(ORG, "w1");
+    expect(products.getById).toHaveBeenCalledWith(ORG, "p1");
     expect(prisma.sale.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
+          organizationId: ORG,
           number: "VTA-0001",
           createdById: "seller",
           lines: {
-            create: [{ productId: "p1", quantity: 2, unitPrice: new Prisma.Decimal(19.9) }],
+            create: [
+              { productId: "p1", quantity: 2, unitPrice: new Prisma.Decimal(19.9) },
+            ],
           },
         }) as unknown,
       }),
     );
-    expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: "sale.created" }));
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "sale.created", organizationId: ORG }),
+    );
   });
 
   it("permite ventas sin cliente", async () => {
     const { service, prisma, customers } = build();
-    await service.create({ ...input, customerId: null }, "seller");
+    await service.create(ORG, { ...input, customerId: null }, "seller");
     expect(customers.getById).not.toHaveBeenCalled();
     expect(prisma.sale.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -117,22 +124,28 @@ describe("SalesService", () => {
         clientVersion: "test",
       }),
     );
-    await expect(service.create(input, "seller")).rejects.toBeInstanceOf(ConflictException);
+    await expect(service.create(ORG, input, "seller")).rejects.toBeInstanceOf(ConflictException);
   });
 
   it("rechaza editar una venta que no está en borrador", async () => {
     const { service, prisma } = build();
-    prisma.sale.findUnique.mockResolvedValue({ ...draft, status: "CONFIRMED" });
-    await expect(service.update("sa1", { notes: "x" }, "seller")).rejects.toBeInstanceOf(
+    prisma.sale.findFirst.mockResolvedValue({ ...draft, status: "CONFIRMED" });
+    await expect(service.update(ORG, "sa1", { notes: "x" }, "seller")).rejects.toBeInstanceOf(
       ConflictException,
     );
   });
 
   it("reemplaza las líneas al actualizar un borrador", async () => {
     const { service, prisma, audit } = build();
-    await service.update("sa1", { lines: [{ productId: "p2", quantity: 1, unitPrice: 5 }] }, "seller");
+    await service.update(
+      ORG,
+      "sa1",
+      { lines: [{ productId: "p2", quantity: 1, unitPrice: 5 }] },
+      "seller",
+    );
     expect(prisma.sale.update).toHaveBeenCalledWith(
       expect.objectContaining({
+        where: { organizationId_id: { organizationId: ORG, id: "sa1" } },
         data: expect.objectContaining({
           lines: {
             deleteMany: {},
@@ -141,14 +154,17 @@ describe("SalesService", () => {
         }) as unknown,
       }),
     );
-    expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: "sale.updated" }));
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "sale.updated", organizationId: ORG }),
+    );
   });
 
   it("confirma la venta con una salida de inventario por línea", async () => {
     const { service, prisma, inventory, audit } = build();
-    prisma.sale.findUniqueOrThrow.mockResolvedValue({ ...draft, status: "CONFIRMED" });
-    await service.confirm("sa1", "seller");
+    prisma.sale.findFirstOrThrow.mockResolvedValue({ ...draft, status: "CONFIRMED" });
+    await service.confirm(ORG, "sa1", "seller");
     expect(inventory.createMovementBatch).toHaveBeenCalledWith(
+      ORG,
       [
         {
           productId: "p1",
@@ -165,30 +181,30 @@ describe("SalesService", () => {
     );
     expect(prisma.sale.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: "sa1", status: "DRAFT" },
+        where: { id: "sa1", organizationId: ORG, status: "DRAFT" },
         data: expect.objectContaining({ status: "CONFIRMED" }) as unknown,
       }),
     );
     expect(audit.record).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "sale.confirmed" }),
+      expect.objectContaining({ action: "sale.confirmed", organizationId: ORG }),
       expect.objectContaining({ sale: expect.any(Object) as unknown }),
     );
   });
 
   it("no confirma dos veces ni deja confirmar una venta cancelada", async () => {
     const { service, prisma, inventory } = build();
-    prisma.sale.findUnique.mockResolvedValue({ ...draft, status: "CONFIRMED" });
-    await service.confirm("sa1", "seller");
+    prisma.sale.findFirst.mockResolvedValue({ ...draft, status: "CONFIRMED" });
+    await service.confirm(ORG, "sa1", "seller");
     expect(inventory.createMovementBatch).not.toHaveBeenCalled();
-    prisma.sale.findUnique.mockResolvedValue({ ...draft, status: "CANCELLED" });
-    await expect(service.confirm("sa1", "seller")).rejects.toBeInstanceOf(ConflictException);
+    prisma.sale.findFirst.mockResolvedValue({ ...draft, status: "CANCELLED" });
+    await expect(service.confirm(ORG, "sa1", "seller")).rejects.toBeInstanceOf(ConflictException);
   });
 
   it("si otra operación ganó la carrera, no confirma y no genera salidas", async () => {
     const { service, prisma, inventory } = build();
     prisma.sale.updateMany.mockResolvedValue({ count: 0 });
-    prisma.sale.findUniqueOrThrow.mockResolvedValue({ ...draft, status: "CANCELLED" });
-    await expect(service.confirm("sa1", "seller")).rejects.toBeInstanceOf(ConflictException);
+    prisma.sale.findFirstOrThrow.mockResolvedValue({ ...draft, status: "CANCELLED" });
+    await expect(service.confirm(ORG, "sa1", "seller")).rejects.toBeInstanceOf(ConflictException);
     expect(inventory.createMovementBatch).not.toHaveBeenCalled();
   });
 
@@ -197,28 +213,28 @@ describe("SalesService", () => {
     inventory.createMovementBatch.mockRejectedValue(
       new ConflictException("Saldo insuficiente para registrar la salida"),
     );
-    await expect(service.confirm("sa1", "seller")).rejects.toBeInstanceOf(ConflictException);
-    expect(prisma.sale.findUniqueOrThrow).not.toHaveBeenCalled();
+    await expect(service.confirm(ORG, "sa1", "seller")).rejects.toBeInstanceOf(ConflictException);
+    expect(prisma.sale.updateMany).toHaveBeenCalledTimes(1);
   });
 
   it("solo cancela borradores", async () => {
     const { service, prisma } = build();
-    prisma.sale.findUniqueOrThrow.mockResolvedValue(draft);
-    await service.cancel("sa1", "seller");
+    prisma.sale.findFirstOrThrow.mockResolvedValue(draft);
+    await service.cancel(ORG, "sa1", "seller");
     expect(prisma.sale.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: "sa1", status: "DRAFT" },
+        where: { id: "sa1", organizationId: ORG, status: "DRAFT" },
         data: { status: "CANCELLED" },
       }),
     );
-    prisma.sale.findUniqueOrThrow.mockResolvedValue({ ...draft, status: "CONFIRMED" });
-    await expect(service.cancel("sa1", "seller")).rejects.toBeInstanceOf(ConflictException);
+    prisma.sale.findFirstOrThrow.mockResolvedValue({ ...draft, status: "CONFIRMED" });
+    await expect(service.cancel(ORG, "sa1", "seller")).rejects.toBeInstanceOf(ConflictException);
   });
 
-  it("responde 404 si la venta no existe", async () => {
+  it("responde 404 si la venta no existe en la organización", async () => {
     const { service, prisma } = build();
-    prisma.sale.findUnique.mockResolvedValue(null);
-    await expect(service.getById("nope")).rejects.toBeInstanceOf(NotFoundException);
+    prisma.sale.findFirst.mockResolvedValue(null);
+    await expect(service.getById(ORG, "nope")).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it("valida líneas, cantidades y productos repetidos", () => {

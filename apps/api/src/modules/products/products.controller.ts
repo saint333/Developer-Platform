@@ -50,9 +50,10 @@ export class ProductsController {
   @ApiForbiddenResponse({ description: "Falta el permiso products.read" })
   @ApiUnauthorizedResponse({ description: "Token ausente o no válido" })
   async list(
+    @CurrentUser() actor: AuthenticatedUser,
     @Query(new ZodValidationPipe(listProductsQuerySchema)) query: ListProductsQuery,
   ): Promise<PaginatedProductsDto> {
-    const result = await this.products.list(query);
+    const result = await this.products.list(actor.organizationId, query);
     return Object.assign(new PaginatedProductsDto(), {
       items: result.items.map(toDto),
       total: result.total,
@@ -65,8 +66,8 @@ export class ProductsController {
   @RequirePermissions("products.read")
   @ApiOkResponse({ type: ProductResponseDto })
   @ApiNotFoundResponse({ description: "Producto no encontrado" })
-  async get(@Param("id") id: string): Promise<ProductResponseDto> {
-    return toDto(await this.products.getById(id));
+  async get(@CurrentUser() actor: AuthenticatedUser, @Param("id") id: string): Promise<ProductResponseDto> {
+    return toDto(await this.products.getById(actor.organizationId, id));
   }
 
   @Post()
@@ -78,7 +79,7 @@ export class ProductsController {
     @CurrentUser() actor: AuthenticatedUser,
     @Body(new ZodValidationPipe(createProductSchema)) body: CreateProductInput,
   ): Promise<ProductResponseDto> {
-    return toDto(await this.products.create(body, actor.id));
+    return toDto(await this.products.create(actor.organizationId, body, actor.id));
   }
 
   @Patch(":id")
@@ -91,7 +92,7 @@ export class ProductsController {
     @CurrentUser() actor: AuthenticatedUser,
     @Body(new ZodValidationPipe(updateProductSchema)) body: UpdateProductInput,
   ): Promise<ProductResponseDto> {
-    return toDto(await this.products.update(id, body, actor.id));
+    return toDto(await this.products.update(actor.organizationId, id, body, actor.id));
   }
 
   @Patch(":id/status")
@@ -104,7 +105,7 @@ export class ProductsController {
     @CurrentUser() actor: AuthenticatedUser,
     @Body(new ZodValidationPipe(updateProductStatusSchema)) body: UpdateProductStatusInput,
   ): Promise<ProductResponseDto> {
-    return toDto(await this.products.updateStatus(id, body, actor.id));
+    return toDto(await this.products.updateStatus(actor.organizationId, id, body, actor.id));
   }
 }
 

@@ -4,6 +4,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../../infrastructure/prisma/generated/client";
 import type { AuditService } from "../audit/audit.service";
 import type { PrismaService } from "../../infrastructure/prisma/prisma.module";
+import { DEFAULT_ORGANIZATION_ID } from "../organizations/organization-context.service";
 import { CustomersService } from "./customers.service";
 
 /**
@@ -19,6 +20,7 @@ describeIfDb("CustomersService (integración con PostgreSQL)", () => {
   const actorId = "00000000-0000-4000-8000-00000000a003";
   const tag = `ic-${String(Date.now())}`;
   const code = tag.toUpperCase();
+  const ORG = DEFAULT_ORGANIZATION_ID;
 
   beforeAll(() => {
     prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: testUrl ?? "" }) });
@@ -33,18 +35,19 @@ describeIfDb("CustomersService (integración con PostgreSQL)", () => {
 
   it("crea el cliente y persiste el cambio de estado", async () => {
     const created = await service.create(
+      ORG,
       { code, name: "Cliente de integración", email: "cliente@example.com" },
       actorId,
     );
     expect(created.code).toBe(code);
 
-    const deactivated = await service.updateStatus(created.id, { isActive: false }, actorId);
+    const deactivated = await service.updateStatus(ORG, created.id, { isActive: false }, actorId);
     expect(deactivated.isActive).toBe(false);
   });
 
   it("rechaza un código duplicado contra la restricción única real", async () => {
     await expect(
-      service.create({ code, name: "Cliente duplicado" }, actorId),
+      service.create(ORG, { code, name: "Cliente duplicado" }, actorId),
     ).rejects.toBeInstanceOf(ConflictException);
   });
 });

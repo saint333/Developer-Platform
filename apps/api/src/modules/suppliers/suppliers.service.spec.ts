@@ -5,6 +5,8 @@ import type { AuditService } from "../audit";
 import { createSupplierSchema, updateSupplierSchema } from "./dto/supplier-input.dto";
 import { SuppliersService } from "./suppliers.service";
 
+const ORG = "org-1";
+
 describe("SuppliersService", () => {
   const row = {
     id: "su1",
@@ -25,7 +27,7 @@ describe("SuppliersService", () => {
       supplier: {
         findMany: jest.fn().mockResolvedValue([row]),
         count: jest.fn().mockResolvedValue(1),
-        findUnique: jest.fn().mockResolvedValue(row),
+        findFirst: jest.fn().mockResolvedValue(row),
         create: jest.fn().mockResolvedValue(row),
         update: jest.fn().mockResolvedValue(row),
       },
@@ -41,10 +43,11 @@ describe("SuppliersService", () => {
 
   it("crea el proveedor con campos opcionales nulos y audita", async () => {
     const { service, prisma, audit } = build();
-    await service.create({ code: "PROV-001", name: "Suministros García S.L." }, "admin");
+    await service.create(ORG, { code: "PROV-001", name: "Suministros García S.L." }, "admin");
     expect(prisma.supplier.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: {
+          organizationId: ORG,
           code: "PROV-001",
           name: "Suministros García S.L.",
           taxId: null,
@@ -56,7 +59,7 @@ describe("SuppliersService", () => {
       }),
     );
     expect(audit.record).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "supplier.created", actorId: "admin" }),
+      expect.objectContaining({ action: "supplier.created", actorId: "admin", organizationId: ORG }),
     );
   });
 
@@ -69,30 +72,30 @@ describe("SuppliersService", () => {
       }),
     );
     await expect(
-      service.create({ code: "PROV-001", name: "Repetido" }, "admin"),
+      service.create(ORG, { code: "PROV-001", name: "Repetido" }, "admin"),
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
-  it("responde 404 si el proveedor no existe", async () => {
+  it("responde 404 si el proveedor no existe en la organización", async () => {
     const { service, prisma } = build();
-    prisma.supplier.findUnique.mockResolvedValue(null);
-    await expect(service.getById("nope")).rejects.toBeInstanceOf(NotFoundException);
+    prisma.supplier.findFirst.mockResolvedValue(null);
+    await expect(service.getById(ORG, "nope")).rejects.toBeInstanceOf(NotFoundException);
   });
 
-  it("busca por nombre, código o documento y filtra por estado", async () => {
+  it("busca por nombre, código o documento y filtra por organización y estado", async () => {
     const { service, prisma } = build();
-    const result = await service.list({ page: 1, pageSize: 20, search: "gar", isActive: true });
+    const result = await service.list(ORG, { page: 1, pageSize: 20, search: "gar", isActive: true });
     expect(result.total).toBe(1);
     expect(prisma.supplier.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { OR: expect.any(Array) as unknown, isActive: true },
+        where: { organizationId: ORG, OR: expect.any(Array) as unknown, isActive: true },
       }),
     );
   });
 
   it("permite vaciar campos opcionales al actualizar", async () => {
     const { service, prisma, audit } = build();
-    await service.update("su1", { contactName: null, address: null }, "admin");
+    await service.update(ORG, "su1", { contactName: null, address: null }, "admin");
     expect(prisma.supplier.update).toHaveBeenCalledWith(
       expect.objectContaining({
         data: {
@@ -107,13 +110,13 @@ describe("SuppliersService", () => {
       }),
     );
     expect(audit.record).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "supplier.updated", entityId: "su1" }),
+      expect.objectContaining({ action: "supplier.updated", entityId: "su1", organizationId: ORG }),
     );
   });
 
   it("audita la desactivación", async () => {
     const { service, audit } = build();
-    await service.updateStatus("su1", { isActive: false }, "admin");
+    await service.updateStatus(ORG, "su1", { isActive: false }, "admin");
     expect(audit.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: "supplier.deactivated", entityId: "su1" }),
     );

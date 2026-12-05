@@ -23,7 +23,7 @@ const variantSelect = {
 
 export type VariantRow = Prisma.ProductVariantGetPayload<{ select: typeof variantSelect }>;
 
-/** Casos de uso de variantes. Las variantes no tienen saldo propio: el inventario sigue por producto (ADR 014). */
+/** Casos de uso de variantes. Las variantes no tienen saldo propio: el inventario sigue por producto (ADR 014). Todo se filtra por organización. */
 @Injectable()
 export class VariantsService {
   constructor(
@@ -32,8 +32,12 @@ export class VariantsService {
     private readonly products: ProductsService,
   ) {}
 
-  async list(query: ListVariantsQuery): Promise<{ items: VariantRow[]; total: number }> {
+  async list(
+    organizationId: string,
+    query: ListVariantsQuery,
+  ): Promise<{ items: VariantRow[]; total: number }> {
     const where: Prisma.ProductVariantWhereInput = {
+      organizationId,
       ...(query.productId ? { productId: query.productId } : {}),
       ...(query.isActive === undefined ? {} : { isActive: query.isActive }),
     };
@@ -50,9 +54,9 @@ export class VariantsService {
     return { items, total };
   }
 
-  async getById(id: string): Promise<VariantRow> {
-    const variant = await this.prisma.productVariant.findUnique({
-      where: { id },
+  async getById(organizationId: string, id: string): Promise<VariantRow> {
+    const variant = await this.prisma.productVariant.findFirst({
+      where: { id, organizationId },
       select: variantSelect,
     });
     if (!variant) {
@@ -61,11 +65,16 @@ export class VariantsService {
     return variant;
   }
 
-  async create(input: CreateVariantInput, actorId: string): Promise<VariantRow> {
-    await this.products.getById(input.productId);
+  async create(
+    organizationId: string,
+    input: CreateVariantInput,
+    actorId: string,
+  ): Promise<VariantRow> {
+    await this.products.getById(organizationId, input.productId);
     try {
       const variant = await this.prisma.productVariant.create({
         data: {
+          organizationId,
           productId: input.productId,
           sku: input.sku,
           name: input.name,
@@ -75,6 +84,7 @@ export class VariantsService {
       });
       await this.audit.record({
         actorId,
+        organizationId,
         action: "variant.created",
         entityType: "variant",
         entityId: variant.id,
@@ -85,8 +95,13 @@ export class VariantsService {
     }
   }
 
-  async update(id: string, input: UpdateVariantInput, actorId: string): Promise<VariantRow> {
-    await this.getById(id);
+  async update(
+    organizationId: string,
+    id: string,
+    input: UpdateVariantInput,
+    actorId: string,
+  ): Promise<VariantRow> {
+    await this.getById(organizationId, id);
     try {
       const variant = await this.prisma.productVariant.update({
         where: { id },
@@ -104,6 +119,7 @@ export class VariantsService {
       });
       await this.audit.record({
         actorId,
+        organizationId,
         action: "variant.updated",
         entityType: "variant",
         entityId: id,
@@ -116,11 +132,12 @@ export class VariantsService {
   }
 
   async updateStatus(
+    organizationId: string,
     id: string,
     input: UpdateVariantStatusInput,
     actorId: string,
   ): Promise<VariantRow> {
-    await this.getById(id);
+    await this.getById(organizationId, id);
     const variant = await this.prisma.productVariant.update({
       where: { id },
       data: { isActive: input.isActive },
@@ -128,6 +145,7 @@ export class VariantsService {
     });
     await this.audit.record({
       actorId,
+      organizationId,
       action: input.isActive ? "variant.activated" : "variant.deactivated",
       entityType: "variant",
       entityId: id,

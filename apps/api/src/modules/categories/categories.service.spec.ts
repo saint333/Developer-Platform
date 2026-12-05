@@ -4,6 +4,8 @@ import { Prisma } from "../../infrastructure/prisma/generated/client";
 import type { AuditService } from "../audit";
 import { CategoriesService } from "./categories.service";
 
+const ORG = "org-1";
+
 describe("CategoriesService", () => {
   const row = {
     id: "c1",
@@ -21,7 +23,7 @@ describe("CategoriesService", () => {
       category: {
         findMany: jest.fn().mockResolvedValue([row]),
         count: jest.fn().mockResolvedValue(1),
-        findUnique: jest.fn().mockResolvedValue(row),
+        findFirst: jest.fn().mockResolvedValue(row),
         create: jest.fn().mockResolvedValue(row),
         update: jest.fn().mockResolvedValue(row),
       },
@@ -37,14 +39,14 @@ describe("CategoriesService", () => {
 
   it("crea la categoría con slug derivado del nombre y audita", async () => {
     const { service, prisma, audit } = build();
-    await service.create({ name: "Ropa Niño" }, "admin");
+    await service.create(ORG, { name: "Ropa Niño" }, "admin");
     expect(prisma.category.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: { name: "Ropa Niño", slug: "ropa-nino", description: null },
+        data: { organizationId: ORG, name: "Ropa Niño", slug: "ropa-nino", description: null },
       }),
     );
     expect(audit.record).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "category.created", actorId: "admin" }),
+      expect.objectContaining({ action: "category.created", actorId: "admin", organizationId: ORG }),
     );
   });
 
@@ -56,33 +58,36 @@ describe("CategoriesService", () => {
         clientVersion: "test",
       }),
     );
-    await expect(service.create({ name: "Ropa", slug: "ropa" }, "admin")).rejects.toBeInstanceOf(
+    await expect(service.create(ORG, { name: "Ropa", slug: "ropa" }, "admin")).rejects.toBeInstanceOf(
       ConflictException,
     );
   });
 
-  it("pagina y filtra por texto y estado", async () => {
+  it("pagina y filtra por organización, texto y estado", async () => {
     const { service, prisma } = build();
-    const result = await service.list({ page: 2, pageSize: 10, search: "rop", isActive: true });
+    const result = await service.list(ORG, { page: 2, pageSize: 10, search: "rop", isActive: true });
     expect(result.total).toBe(1);
     expect(prisma.category.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         skip: 10,
         take: 10,
-        where: { OR: expect.any(Array) as unknown, isActive: true },
+        where: { organizationId: ORG, OR: expect.any(Array) as unknown, isActive: true },
       }),
     );
   });
 
-  it("devuelve 404 si la categoría no existe", async () => {
+  it("devuelve 404 si la categoría no existe en la organización", async () => {
     const { service, prisma } = build();
-    prisma.category.findUnique.mockResolvedValue(null);
-    await expect(service.getById("missing")).rejects.toBeInstanceOf(NotFoundException);
+    prisma.category.findFirst.mockResolvedValue(null);
+    await expect(service.getById(ORG, "missing")).rejects.toBeInstanceOf(NotFoundException);
+    expect(prisma.category.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: "missing", organizationId: ORG } }),
+    );
   });
 
   it("actualiza campos y registra la auditoría", async () => {
     const { service, prisma, audit } = build();
-    await service.update("c1", { name: "Abrigos" }, "admin");
+    await service.update(ORG, "c1", { name: "Abrigos" }, "admin");
     expect(prisma.category.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: { name: "Abrigos", slug: undefined, description: undefined } }),
     );
@@ -93,9 +98,9 @@ describe("CategoriesService", () => {
 
   it("registra la desactivación", async () => {
     const { service, audit } = build();
-    await service.updateStatus("c1", { isActive: false }, "admin");
+    await service.updateStatus(ORG, "c1", { isActive: false }, "admin");
     expect(audit.record).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "category.deactivated", entityId: "c1" }),
+      expect.objectContaining({ action: "category.deactivated", entityId: "c1", organizationId: ORG }),
     );
   });
 });

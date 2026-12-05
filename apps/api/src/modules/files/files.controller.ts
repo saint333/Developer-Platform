@@ -72,7 +72,7 @@ export class FilesController {
     if (!file) {
       throw new BadRequestException("Falta el campo 'file' en la subida");
     }
-    const stored = await this.files.upload(user.id, {
+    const stored = await this.files.upload(user.organizationId, user.id, {
       originalName: file.originalname,
       mimeType: file.mimetype,
       sizeBytes: file.size,

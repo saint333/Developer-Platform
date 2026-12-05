@@ -10,6 +10,7 @@ import { useState, type ReactNode } from "react";
 
 import { ApiError } from "../api/client";
 import { AuthProvider, useAuth } from "../auth/auth-provider";
+import { OrganizationSelector } from "../auth/organization-selector";
 import { RequireAuth } from "../auth/require-auth";
 
 export function CatalogShell({ children }: { children: ReactNode }) {
@@ -80,7 +81,12 @@ function CatalogFrame({ children }: { children: ReactNode }) {
       navItems={navItems}
       brand={{ name: "Developer Platform", href: "/catalog/categories", icon: Boxes }}
       title="Catálogo"
-      actions={<ThemeToggle />}
+      actions={
+        <>
+          <OrganizationSelector />
+          <ThemeToggle />
+        </>
+      }
       userMenu={
         status === "authenticated" ? (
           <Button variant="ghost" size="sm" onClick={() => void signOut()}>

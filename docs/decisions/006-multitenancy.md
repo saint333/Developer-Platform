@@ -1,6 +1,6 @@
 # ADR 006: Multiempresa diferida
 
-- **Estado:** Aceptado
+- **Estado:** Superado por [ADR 026](026-multiempresa.md) (la multiempresa se implementa en la Fase 2)
 - **Fecha:** 2026-11-29
 
 ## Decisión

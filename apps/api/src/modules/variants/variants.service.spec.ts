@@ -6,6 +6,8 @@ import type { ProductsService } from "../products";
 import { createVariantSchema, updateVariantSchema } from "./dto/variant-input.dto";
 import { VariantsService } from "./variants.service";
 
+const ORG = "org-1";
+
 describe("VariantsService", () => {
   const row = {
     id: "v1",
@@ -23,7 +25,7 @@ describe("VariantsService", () => {
       productVariant: {
         findMany: jest.fn().mockResolvedValue([row]),
         count: jest.fn().mockResolvedValue(1),
-        findUnique: jest.fn().mockResolvedValue(row),
+        findFirst: jest.fn().mockResolvedValue(row),
         create: jest.fn().mockResolvedValue(row),
         update: jest.fn().mockResolvedValue(row),
       },
@@ -42,13 +44,15 @@ describe("VariantsService", () => {
   it("crea la variante con precio Decimal y audita", async () => {
     const { service, prisma, audit, products } = build();
     await service.create(
+      ORG,
       { productId: "p1", sku: "CAM-001-M-RJ", name: "Talla M, rojo", price: 21.5 },
       "admin",
     );
-    expect(products.getById).toHaveBeenCalledWith("p1");
+    expect(products.getById).toHaveBeenCalledWith(ORG, "p1");
     expect(prisma.productVariant.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: {
+          organizationId: ORG,
           productId: "p1",
           sku: "CAM-001-M-RJ",
           name: "Talla M, rojo",
@@ -57,13 +61,13 @@ describe("VariantsService", () => {
       }),
     );
     expect(audit.record).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "variant.created", actorId: "admin" }),
+      expect.objectContaining({ action: "variant.created", actorId: "admin", organizationId: ORG }),
     );
   });
 
   it("hereda el precio del producto cuando la variante no define uno", async () => {
     const { service, prisma } = build();
-    await service.create({ productId: "p1", sku: "CAM-001-L", name: "Talla L" }, "admin");
+    await service.create(ORG, { productId: "p1", sku: "CAM-001-L", name: "Talla L" }, "admin");
     expect(prisma.productVariant.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ price: null }) as unknown,
@@ -75,7 +79,7 @@ describe("VariantsService", () => {
     const { service, prisma, products } = build();
     products.getById.mockRejectedValue(new NotFoundException("Producto no encontrado"));
     await expect(
-      service.create({ productId: "p404", sku: "CAM-001-X", name: "Inexistente" }, "admin"),
+      service.create(ORG, { productId: "p404", sku: "CAM-001-X", name: "Inexistente" }, "admin"),
     ).rejects.toBeInstanceOf(NotFoundException);
     expect(prisma.productVariant.create).not.toHaveBeenCalled();
   });
@@ -89,35 +93,39 @@ describe("VariantsService", () => {
       }),
     );
     await expect(
-      service.create({ productId: "p1", sku: "CAM-001-M-RJ", name: "Repetida" }, "admin"),
+      service.create(ORG, { productId: "p1", sku: "CAM-001-M-RJ", name: "Repetida" }, "admin"),
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
-  it("filtra por producto y estado al listar", async () => {
+  it("filtra por organización, producto y estado al listar", async () => {
     const { service, prisma } = build();
-    const result = await service.list({ page: 2, pageSize: 10, productId: "p1", isActive: true });
+    const result = await service.list(ORG, { page: 2, pageSize: 10, productId: "p1", isActive: true });
     expect(result.total).toBe(1);
     expect(prisma.productVariant.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ skip: 10, take: 10, where: { productId: "p1", isActive: true } }),
+      expect.objectContaining({
+        skip: 10,
+        take: 10,
+        where: { organizationId: ORG, productId: "p1", isActive: true },
+      }),
     );
   });
 
   it("permite quitar el precio propio al actualizar", async () => {
     const { service, prisma, audit } = build();
-    await service.update("v1", { price: null }, "admin");
+    await service.update(ORG, "v1", { price: null }, "admin");
     expect(prisma.productVariant.update).toHaveBeenCalledWith(
       expect.objectContaining({
         data: { sku: undefined, name: undefined, price: null },
       }),
     );
     expect(audit.record).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "variant.updated", entityId: "v1" }),
+      expect.objectContaining({ action: "variant.updated", entityId: "v1", organizationId: ORG }),
     );
   });
 
   it("audita la desactivación", async () => {
     const { service, audit } = build();
-    await service.updateStatus("v1", { isActive: false }, "admin");
+    await service.updateStatus(ORG, "v1", { isActive: false }, "admin");
     expect(audit.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: "variant.deactivated", entityId: "v1" }),
     );

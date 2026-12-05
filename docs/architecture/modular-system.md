@@ -68,3 +68,9 @@ products ──► categories (validación de la categoría vía `ensureExists`)
 4. Declarar permisos en el seed y proteger cada endpoint.
 5. Añadir DTO de entrada/salida, documentación Swagger y tests.
 6. Documentar la dependencia en este archivo y en el ADR de la fase si es estructural.
+
+## Multiempresa (ADR 026)
+
+- Todos los módulos de negocio reciben `organizationId` como primer argumento de sus servicios y filtran cada consulta por él.
+- El contexto (`organizationId` y permisos) se resuelve solo en `OrganizationContextService`, dentro del módulo `organizations`. Ningún otro módulo lee la cabecera `X-Organization-Id`.
+- Los módulos no consultan tablas de otros módulos; la pertenencia a una organización se comprueba con `OrganizationMember` a través del servicio de contexto.

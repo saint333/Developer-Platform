@@ -40,6 +40,7 @@ export type PurchaseRow = Prisma.PurchaseGetPayload<{ select: typeof purchaseSel
 /**
  * Compras: borrador editable y recepción que genera una entrada de inventario por línea.
  * La recepción es idempotente por clave de movimiento derivada de compra y línea (ADR 023).
+ * Todas las operaciones se acotan a la organización (ADR 026).
  */
 @Injectable()
 export class PurchasesService {
@@ -52,8 +53,12 @@ export class PurchasesService {
     private readonly inventory: InventoryService,
   ) {}
 
-  async list(query: ListPurchasesQuery): Promise<{ items: PurchaseRow[]; total: number }> {
+  async list(
+    organizationId: string,
+    query: ListPurchasesQuery,
+  ): Promise<{ items: PurchaseRow[]; total: number }> {
     const where: Prisma.PurchaseWhereInput = {
+      organizationId,
       ...(query.status ? { status: query.status } : {}),
       ...(query.supplierId ? { supplierId: query.supplierId } : {}),
     };
@@ -72,11 +77,12 @@ export class PurchasesService {
 
   /** Agregado de compras recibidas en el periodo; el reporte lo consume sin leer tablas ajenas. */
   async summary(
+    organizationId: string,
     from: Date,
     to: Date,
   ): Promise<{ count: number; units: number; cost: Prisma.Decimal }> {
     const purchases = await this.prisma.purchase.findMany({
-      where: { status: "RECEIVED", receivedAt: { gte: from, lte: to } },
+      where: { organizationId, status: "RECEIVED", receivedAt: { gte: from, lte: to } },
       select: { lines: { select: { quantity: true, unitCost: true } } },
     });
     return purchases.reduce(
@@ -92,9 +98,9 @@ export class PurchasesService {
     );
   }
 
-  async getById(id: string): Promise<PurchaseRow> {
-    const purchase = await this.prisma.purchase.findUnique({
-      where: { id },
+  async getById(organizationId: string, id: string): Promise<PurchaseRow> {
+    const purchase = await this.prisma.purchase.findFirst({
+      where: { id, organizationId },
       select: purchaseSelect,
     });
     if (!purchase) {
@@ -103,11 +109,16 @@ export class PurchasesService {
     return purchase;
   }
 
-  async create(input: CreatePurchaseInput, actorId: string): Promise<PurchaseRow> {
-    await this.validateReferences(input.supplierId, input.warehouseId, input.lines);
+  async create(
+    organizationId: string,
+    input: CreatePurchaseInput,
+    actorId: string,
+  ): Promise<PurchaseRow> {
+    await this.validateReferences(organizationId, input.supplierId, input.warehouseId, input.lines);
     try {
       const purchase = await this.prisma.purchase.create({
         data: {
+          organizationId,
           number: input.number,
           supplierId: input.supplierId,
           warehouseId: input.warehouseId,
@@ -124,6 +135,7 @@ export class PurchasesService {
         select: purchaseSelect,
       });
       await this.audit.record({
+        organizationId,
         actorId,
         action: "purchase.created",
         entityType: "purchase",
@@ -135,16 +147,22 @@ export class PurchasesService {
     }
   }
 
-  async update(id: string, input: UpdatePurchaseInput, actorId: string): Promise<PurchaseRow> {
-    const current = await this.getById(id);
+  async update(
+    organizationId: string,
+    id: string,
+    input: UpdatePurchaseInput,
+    actorId: string,
+  ): Promise<PurchaseRow> {
+    const current = await this.getById(organizationId, id);
     this.assertDraft(current);
     await this.validateReferences(
+      organizationId,
       input.supplierId ?? current.supplier.id,
       input.warehouseId ?? current.warehouse.id,
       input.lines,
     );
     const purchase = await this.prisma.purchase.update({
-      where: { id },
+      where: { organizationId_id: { organizationId, id } },
       data: {
         supplierId: input.supplierId,
         warehouseId: input.warehouseId,
@@ -165,6 +183,7 @@ export class PurchasesService {
       select: purchaseSelect,
     });
     await this.audit.record({
+      organizationId,
       actorId,
       action: "purchase.updated",
       entityType: "purchase",
@@ -175,8 +194,8 @@ export class PurchasesService {
   }
 
   /** Recibe la compra: una entrada de inventario por línea, en lote atómico e idempotente. */
-  async receive(id: string, actorId: string): Promise<PurchaseRow> {
-    const purchase = await this.getById(id);
+  async receive(organizationId: string, id: string, actorId: string): Promise<PurchaseRow> {
+    const purchase = await this.getById(organizationId, id);
     if (purchase.status === "CANCELLED") {
       throw new ConflictException("Una compra cancelada no se puede recibir");
     }
@@ -188,16 +207,20 @@ export class PurchasesService {
     // ninguna fila y la transacción se revierte: no puede quedar stock recibido sin compra recibida.
     return runSerializable(this.prisma, async (tx) => {
       const claimed = await tx.purchase.updateMany({
-        where: { id, status: "DRAFT" },
+        where: { id, organizationId, status: "DRAFT" },
         data: { status: "RECEIVED", receivedAt: new Date() },
       });
       if (claimed.count === 0) {
         // Lectura posterior dentro de la transacción: distingue "ya recibida" de "cancelada".
-        const latest = await tx.purchase.findUniqueOrThrow({ where: { id }, select: purchaseSelect });
+        const latest = await tx.purchase.findFirstOrThrow({
+          where: { id, organizationId },
+          select: purchaseSelect,
+        });
         if (latest.status === "RECEIVED") return latest;
         throw new ConflictException("Una compra cancelada no se puede recibir");
       }
       await this.inventory.createMovementBatch(
+        organizationId,
         purchase.lines.map((line) => ({
           productId: line.productId,
           warehouseId: purchase.warehouse.id,
@@ -209,9 +232,13 @@ export class PurchasesService {
         actorId,
         tx,
       );
-      const received = await tx.purchase.findUniqueOrThrow({ where: { id }, select: purchaseSelect });
+      const received = await tx.purchase.findFirstOrThrow({
+        where: { id, organizationId },
+        select: purchaseSelect,
+      });
       await this.audit.record(
         {
+          organizationId,
           actorId,
           action: "purchase.received",
           entityType: "purchase",
@@ -228,20 +255,32 @@ export class PurchasesService {
    * Cancela solo un borrador. El cambio es condicional (`status = DRAFT`) para que una cancelación
    * concurrente con una recepción no pueda cancelar una compra ya recibida.
    */
-  async cancel(id: string, actorId: string): Promise<PurchaseRow> {
+  async cancel(organizationId: string, id: string, actorId: string): Promise<PurchaseRow> {
     return runSerializable(this.prisma, async (tx) => {
-      const current = await tx.purchase.findUniqueOrThrow({ where: { id }, select: purchaseSelect });
+      const current = await tx.purchase.findFirstOrThrow({
+        where: { id, organizationId },
+        select: purchaseSelect,
+      });
       this.assertDraft(current);
       const changed = await tx.purchase.updateMany({
-        where: { id, status: "DRAFT" },
+        where: { id, organizationId, status: "DRAFT" },
         data: { status: "CANCELLED" },
       });
       if (changed.count === 0) {
         throw new ConflictException("Solo se pueden modificar compras en borrador");
       }
-      const cancelled = await tx.purchase.findUniqueOrThrow({ where: { id }, select: purchaseSelect });
+      const cancelled = await tx.purchase.findFirstOrThrow({
+        where: { id, organizationId },
+        select: purchaseSelect,
+      });
       await this.audit.record(
-        { actorId, action: "purchase.cancelled", entityType: "purchase", entityId: id },
+        {
+          organizationId,
+          actorId,
+          action: "purchase.cancelled",
+          entityType: "purchase",
+          entityId: id,
+        },
         tx,
       );
       return cancelled;
@@ -255,14 +294,15 @@ export class PurchasesService {
   }
 
   private async validateReferences(
+    organizationId: string,
     supplierId: string,
     warehouseId: string,
     lines: Array<{ productId: string }> | undefined,
   ): Promise<void> {
-    await this.suppliers.getById(supplierId);
-    await this.warehouses.ensureExists(warehouseId);
+    await this.suppliers.getById(organizationId, supplierId);
+    await this.warehouses.ensureExists(organizationId, warehouseId);
     for (const line of lines ?? []) {
-      await this.products.getById(line.productId);
+      await this.products.getById(organizationId, line.productId);
     }
   }
 }

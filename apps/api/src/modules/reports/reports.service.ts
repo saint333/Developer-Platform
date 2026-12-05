@@ -24,14 +24,17 @@ export class ReportsService {
     private readonly inventory: InventoryService,
   ) {}
 
-  async overview(query: { from?: Date; to?: Date }): Promise<ReportOverview> {
+  async overview(
+    organizationId: string,
+    query: { from?: Date; to?: Date },
+  ): Promise<ReportOverview> {
     const to = query.to ?? new Date();
     const from =
       query.from ?? new Date(to.getTime() - DEFAULT_PERIOD_DAYS * 24 * 60 * 60 * 1000);
     const [sales, purchases, stock] = await Promise.all([
-      this.sales.summary(from, to),
-      this.purchases.summary(from, to),
-      this.inventory.summary(),
+      this.sales.summary(organizationId, from, to),
+      this.purchases.summary(organizationId, from, to),
+      this.inventory.summary(organizationId),
     ]);
     return {
       period: { from, to },

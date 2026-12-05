@@ -5,6 +5,8 @@ import type { ProductsService } from "../products";
 import type { WarehousesService } from "../warehouses";
 import { InventoryService } from "./inventory.service";
 
+const ORG = "org-1";
+
 describe("InventoryService", () => {
   const productId = "11111111-1111-4111-8111-111111111111";
   const warehouseId = "22222222-2222-4222-8222-222222222222";
@@ -28,7 +30,7 @@ describe("InventoryService", () => {
     };
     const prisma = {
       inventoryMovement: {
-        findUnique: jest.fn().mockResolvedValue(options.existing ?? null),
+        findFirst: jest.fn().mockResolvedValue(options.existing ?? null),
         findMany: jest.fn().mockResolvedValue([movement]),
         count: jest.fn().mockResolvedValue(1),
         groupBy: jest.fn().mockResolvedValue([]),
@@ -62,7 +64,7 @@ describe("InventoryService", () => {
 
   it("registra una entrada en transacción Serializable y audita", async () => {
     const { service, prisma, tx, audit } = build();
-    const result = await service.createMovement(baseInput, "admin");
+    const result = await service.createMovement(ORG, baseInput, "admin");
     expect(result).toEqual(movement);
     expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), {
       isolationLevel: "Serializable",
@@ -80,7 +82,7 @@ describe("InventoryService", () => {
 
   it("devuelve el movimiento original ante un reintento con la misma clave", async () => {
     const { service, prisma } = build({ existing: movement });
-    const result = await service.createMovement(baseInput, "admin");
+    const result = await service.createMovement(ORG, baseInput, "admin");
     expect(result).toEqual(movement);
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
@@ -88,7 +90,7 @@ describe("InventoryService", () => {
   it("rechaza reutilizar la clave de idempotencia con datos distintos", async () => {
     const { service } = build({ existing: movement });
     await expect(
-      service.createMovement({ ...baseInput, quantity: 99 }, "admin"),
+      service.createMovement(ORG, { ...baseInput, quantity: 99 }, "admin"),
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
@@ -97,7 +99,7 @@ describe("InventoryService", () => {
       balanceGroups: [{ type: "IN", _sum: { quantity: 4 } }],
     });
     await expect(
-      service.createMovement({ ...baseInput, type: "OUT", quantity: 5 }, "admin"),
+      service.createMovement(ORG, { ...baseInput, type: "OUT", quantity: 5 }, "admin"),
     ).rejects.toBeInstanceOf(ConflictException);
     expect(tx.inventoryMovement.create).not.toHaveBeenCalled();
   });
@@ -106,7 +108,7 @@ describe("InventoryService", () => {
     const { service, tx } = build({
       balanceGroups: [{ type: "IN", _sum: { quantity: 5 } }],
     });
-    await service.createMovement({ ...baseInput, type: "OUT", quantity: 5 }, "admin");
+    await service.createMovement(ORG, { ...baseInput, type: "OUT", quantity: 5 }, "admin");
     expect(tx.inventoryMovement.create).toHaveBeenCalled();
   });
 
@@ -118,7 +120,7 @@ describe("InventoryService", () => {
       ],
     });
     await expect(
-      service.createMovement({ ...baseInput, type: "OUT", quantity: 8 }, "admin"),
+      service.createMovement(ORG, { ...baseInput, type: "OUT", quantity: 8 }, "admin"),
     ).rejects.toBeInstanceOf(ConflictException);
     expect(tx.inventoryMovement.create).not.toHaveBeenCalled();
   });

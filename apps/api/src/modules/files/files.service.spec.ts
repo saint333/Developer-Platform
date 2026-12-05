@@ -75,6 +75,8 @@ describe("validateUpload", () => {
   });
 });
 
+const ORG = "org-1";
+
 describe("FilesService acceso a archivos", () => {
   const file = {
     id: "f1",
@@ -89,7 +91,7 @@ describe("FilesService acceso a archivos", () => {
   function build() {
     const prisma = {
       storedFile: {
-        findUnique: jest.fn().mockResolvedValue(file),
+        findFirst: jest.fn().mockResolvedValue(file),
         delete: jest.fn().mockResolvedValue(file),
         findMany: jest.fn().mockResolvedValue([file]),
         count: jest.fn().mockResolvedValue(1),
@@ -112,13 +114,13 @@ describe("FilesService acceso a archivos", () => {
 
   it("permite al propietario descargar su archivo", async () => {
     const { service } = build();
-    const result = await service.downloadForUser({ id: "owner", permissions: [] }, "f1");
+    const result = await service.downloadForUser({ id: "owner", organizationId: ORG, permissions: [] }, "f1");
     expect(result.content.toString()).toBe("data");
   });
 
   it("oculta el archivo a otro usuario sin files.read", async () => {
     const { service } = build();
-    await expect(service.getForUser({ id: "other", permissions: [] }, "f1")).rejects.toBeInstanceOf(
+    await expect(service.getForUser({ id: "other", organizationId: ORG, permissions: [] }, "f1")).rejects.toBeInstanceOf(
       ForbiddenException,
     );
   });
@@ -126,15 +128,15 @@ describe("FilesService acceso a archivos", () => {
   it("permite el acceso ajeno con el permiso files.read", async () => {
     const { service } = build();
     await expect(
-      service.getForUser({ id: "other", permissions: ["files.read"] }, "f1"),
+      service.getForUser({ id: "other", organizationId: ORG, permissions: ["files.read"] }, "f1"),
     ).resolves.toMatchObject({ id: "f1" });
   });
 
   it("elimina el contenido y el registro solo con acceso autorizado", async () => {
     const { service, prisma, storage, audit } = build();
-    await service.deleteForUser({ id: "other", permissions: ["files.delete"] }, "f1");
+    await service.deleteForUser({ id: "other", organizationId: ORG, permissions: ["files.delete"] }, "f1");
     expect(storage.delete).toHaveBeenCalledWith("key-1");
     expect(prisma.storedFile.delete).toHaveBeenCalledWith({ where: { id: "f1" } });
-    expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: "file.deleted" }));
+    expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: "file.deleted", organizationId: ORG }));
   });
 });

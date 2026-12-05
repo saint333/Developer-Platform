@@ -48,9 +48,10 @@ export class InventoryController {
   @ApiForbiddenResponse({ description: "Falta el permiso inventory.read" })
   @ApiUnauthorizedResponse({ description: "Token ausente o no válido" })
   async listMovements(
+    @CurrentUser() actor: AuthenticatedUser,
     @Query(new ZodValidationPipe(listMovementsQuerySchema)) query: ListMovementsQuery,
   ): Promise<PaginatedMovementsDto> {
-    const result = await this.inventory.listMovements(query);
+    const result = await this.inventory.listMovements(actor.organizationId, query);
     return Object.assign(new PaginatedMovementsDto(), {
       items: result.items.map(toMovementDto),
       total: result.total,
@@ -66,9 +67,10 @@ export class InventoryController {
   @ApiOkResponse({ type: [StockResponseDto] })
   @ApiForbiddenResponse({ description: "Falta el permiso inventory.read" })
   async stock(
+    @CurrentUser() actor: AuthenticatedUser,
     @Query(new ZodValidationPipe(stockQuerySchema)) query: StockQuery,
   ): Promise<StockResponseDto[]> {
-    return this.inventory.getStock(query);
+    return this.inventory.getStock(actor.organizationId, query);
   }
 
   @Post("movements")
@@ -80,7 +82,9 @@ export class InventoryController {
     @CurrentUser() actor: AuthenticatedUser,
     @Body(new ZodValidationPipe(createMovementSchema)) body: CreateMovementInput,
   ): Promise<MovementResponseDto> {
-    return toMovementDto(await this.inventory.createMovement(body, actor.id));
+    return toMovementDto(
+      await this.inventory.createMovement(actor.organizationId, body, actor.id),
+    );
   }
 }
 

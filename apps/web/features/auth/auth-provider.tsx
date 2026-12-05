@@ -21,7 +21,11 @@ type AuthContextValue = {
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   request: ApiRequest;
+  organizationId: string | null;
+  selectOrganization: (organizationId: string) => void;
 };
+
+const ORGANIZATION_STORAGE_KEY = "active-organization-id";
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
@@ -31,7 +35,17 @@ const AuthContext = createContext<AuthContextValue | null>(null);
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>("loading");
+  const [organizationId, setOrganizationId] = useState<string | null>(null);
   const tokenRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    setOrganizationId(window.sessionStorage.getItem(ORGANIZATION_STORAGE_KEY));
+  }, []);
+
+  const selectOrganization = useCallback((next: string) => {
+    window.sessionStorage.setItem(ORGANIZATION_STORAGE_KEY, next);
+    setOrganizationId(next);
+  }, []);
   const refreshPromiseRef = useRef<Promise<string | null> | null>(null);
 
   const ensureToken = useCallback(async (): Promise<string | null> => {
@@ -77,14 +91,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const request = useCallback(
-    async <T,>(path: string, init?: RequestInit): Promise<T> => {
+    async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
       let token = await ensureToken();
       if (!token) {
         setStatus("anonymous");
         throw new ApiError("Inicia sesión para continuar", 401);
       }
+      // En modo multi la organización activa viaja en cabecera; el backend la valida siempre (ADR 026).
+      const headers = new Headers(init.headers);
+      if (organizationId) {
+        headers.set("X-Organization-Id", organizationId);
+      }
+      const scoped: RequestInit = { ...init, headers };
       try {
-        return await apiRequest<T>(path, init, token);
+        return await apiRequest<T>(path, scoped, token);
       } catch (error) {
         if (!(error instanceof ApiError) || error.status !== 401) {
           throw error;
@@ -95,15 +115,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setStatus("anonymous");
           throw error;
         }
-        return apiRequest<T>(path, init, token);
+        return apiRequest<T>(path, scoped, token);
       }
     },
-    [ensureToken],
+    [ensureToken, organizationId],
   );
 
   const value = useMemo<AuthContextValue>(
-    () => ({ status, signIn, signOut, request }),
-    [status, signIn, signOut, request],
+    () => ({ status, signIn, signOut, request, organizationId, selectOrganization }),
+    [status, signIn, signOut, request, organizationId, selectOrganization],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

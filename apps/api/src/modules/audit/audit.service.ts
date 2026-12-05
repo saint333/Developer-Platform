@@ -4,6 +4,8 @@ import { PrismaService } from "../../infrastructure/prisma/prisma.module";
 
 export interface AuditEntry {
   actorId?: string | null;
+  /** Organización del contexto. Nulo en eventos sin organización (p. ej. login). */
+  organizationId?: string | null;
   action: string;
   entityType: string;
   entityId?: string | null;
@@ -24,6 +26,7 @@ export class AuditService {
     await client.auditLog.create({
       data: {
         actorId: entry.actorId ?? null,
+        organizationId: entry.organizationId ?? null,
         action: entry.action,
         entityType: entry.entityType,
         entityId: entry.entityId ?? null,
@@ -32,10 +35,11 @@ export class AuditService {
     });
   }
 
-  async list(params: { skip: number; take: number }) {
+  async list(params: { skip: number; take: number; organizationId: string }) {
+    const where = { organizationId: params.organizationId };
     const [items, total] = await this.prisma.$transaction([
-      this.prisma.auditLog.findMany({ orderBy: { createdAt: "desc" }, skip: params.skip, take: params.take }),
-      this.prisma.auditLog.count(),
+      this.prisma.auditLog.findMany({ where, orderBy: { createdAt: "desc" }, skip: params.skip, take: params.take }),
+      this.prisma.auditLog.count({ where }),
     ]);
     return { items, total };
   }

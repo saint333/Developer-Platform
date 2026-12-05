@@ -47,7 +47,7 @@ export class UsersController {
   @ApiOkResponse({ type: UserResponseDto })
   @ApiUnauthorizedResponse({ description: "Token ausente o no válido" })
   async me(@CurrentUser() user: AuthenticatedUser): Promise<UserResponseDto> {
-    return toDto(await this.users.getById(user.id));
+    return toDto(await this.users.getById(user.organizationId, user.id));
   }
 
   @Patch("me")
@@ -57,7 +57,7 @@ export class UsersController {
     @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodValidationPipe(updateProfileSchema)) body: UpdateProfileInput,
   ): Promise<UserResponseDto> {
-    return toDto(await this.users.updateProfile(user.id, body));
+    return toDto(await this.users.updateProfile(user.organizationId, user.id, body));
   }
 
   @Get()
@@ -66,8 +66,11 @@ export class UsersController {
   @ApiQuery({ name: "search", required: false, schema: { type: "string", maxLength: 120 } })
   @ApiOkResponse({ type: PaginatedUsersDto })
   @ApiForbiddenResponse({ description: "Falta el permiso users.read" })
-  async list(@Query(new ZodValidationPipe(listUsersQuerySchema)) query: ListUsersQuery): Promise<PaginatedUsersDto> {
-    const result = await this.users.list(query);
+  async list(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Query(new ZodValidationPipe(listUsersQuerySchema)) query: ListUsersQuery,
+  ): Promise<PaginatedUsersDto> {
+    const result = await this.users.list(actor.organizationId, query);
     return Object.assign(new PaginatedUsersDto(), {
       items: result.items.map(toDto),
       total: result.total,
@@ -80,8 +83,11 @@ export class UsersController {
   @RequirePermissions("users.read")
   @ApiOkResponse({ type: UserResponseDto })
   @ApiNotFoundResponse({ description: "Usuario no encontrado" })
-  async get(@Param("id") id: string): Promise<UserResponseDto> {
-    return toDto(await this.users.getById(id));
+  async get(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param("id") id: string,
+  ): Promise<UserResponseDto> {
+    return toDto(await this.users.getById(actor.organizationId, id));
   }
 
   @Post()
@@ -93,7 +99,7 @@ export class UsersController {
     @CurrentUser() actor: AuthenticatedUser,
     @Body(new ZodValidationPipe(createUserSchema)) body: CreateUserInput,
   ): Promise<UserResponseDto> {
-    return toDto(await this.users.create(body, actor.id));
+    return toDto(await this.users.create(actor.organizationId, body, actor.id));
   }
 
   @Patch(":id")
@@ -106,7 +112,7 @@ export class UsersController {
     @CurrentUser() actor: AuthenticatedUser,
     @Body(new ZodValidationPipe(updateUserSchema)) body: UpdateUserInput,
   ): Promise<UserResponseDto> {
-    return toDto(await this.users.update(id, body, actor.id));
+    return toDto(await this.users.update(actor.organizationId, id, body, actor.id));
   }
 
   @Patch(":id/status")
@@ -119,7 +125,7 @@ export class UsersController {
     @CurrentUser() actor: AuthenticatedUser,
     @Body(new ZodValidationPipe(updateUserStatusSchema)) body: UpdateUserStatusInput,
   ): Promise<UserResponseDto> {
-    return toDto(await this.users.updateStatus(id, body, actor.id));
+    return toDto(await this.users.updateStatus(actor.organizationId, id, body, actor.id));
   }
 }
 

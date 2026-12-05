@@ -6,6 +6,9 @@ import { loadEnv } from "../src/config/env";
 
 config({ path: "../../.env" });
 
+/** Mismo id que la migración multiempresa (ADR 026). */
+const DEFAULT_ORGANIZATION_ID = "00000000-0000-4000-8000-000000000001";
+
 /** Permisos base `recurso.acción` (AGENTS §11). Los roles se configuran en datos. */
 const PERMISSIONS = [
   { code: "users.read", description: "Listar y ver usuarios" },
@@ -83,10 +86,22 @@ async function main(): Promise<void> {
         passwordHash: await argon2.hash(adminPassword, { type: argon2.argon2id }),
       },
     });
-    await prisma.userRole.upsert({
-      where: { userId_roleId: { userId: user.id, roleId: role.id } },
+    const organization = await prisma.organization.upsert({
+      where: { id: DEFAULT_ORGANIZATION_ID },
       update: {},
-      create: { userId: user.id, roleId: role.id },
+      create: { id: DEFAULT_ORGANIZATION_ID, name: "Organización predeterminada", slug: "default" },
+    });
+    await prisma.organizationMember.upsert({
+      where: { organizationId_userId: { organizationId: organization.id, userId: user.id } },
+      update: {},
+      create: { organizationId: organization.id, userId: user.id },
+    });
+    await prisma.userRole.upsert({
+      where: {
+        userId_roleId_organizationId: { userId: user.id, roleId: role.id, organizationId: organization.id },
+      },
+      update: {},
+      create: { userId: user.id, roleId: role.id, organizationId: organization.id },
     });
     console.log(`Seed completado: administrador ${adminEmail} con rol SUPER_ADMIN.`);
   } finally {

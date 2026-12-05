@@ -5,6 +5,8 @@ import type { SalesService } from "../sales";
 import { reportQuerySchema } from "./dto/report-query.dto";
 import { ReportsService } from "./reports.service";
 
+const ORG = "org-1";
+
 describe("ReportsService", () => {
   function build() {
     const sales = {
@@ -40,10 +42,10 @@ describe("ReportsService", () => {
     const { service, sales, purchases, inventory } = build();
     const from = new Date("2026-11-01T00:00:00.000Z");
     const to = new Date("2026-11-30T23:59:59.999Z");
-    const overview = await service.overview({ from, to });
-    expect(sales.summary).toHaveBeenCalledWith(from, to);
-    expect(purchases.summary).toHaveBeenCalledWith(from, to);
-    expect(inventory.summary).toHaveBeenCalled();
+    const overview = await service.overview(ORG, { from, to });
+    expect(sales.summary).toHaveBeenCalledWith(ORG, from, to);
+    expect(purchases.summary).toHaveBeenCalledWith(ORG, from, to);
+    expect(inventory.summary).toHaveBeenCalledWith(ORG);
     expect(overview).toEqual({
       period: { from, to },
       sales: { count: 2, units: 5, revenue: "99.50" },
@@ -57,10 +59,10 @@ describe("ReportsService", () => {
     const to = new Date("2026-12-02T12:00:00.000Z");
     jest.useFakeTimers().setSystemTime(to);
     try {
-      const overview = await service.overview({});
+      const overview = await service.overview(ORG, {});
       expect(overview.period.to).toEqual(to);
       expect(overview.period.from).toEqual(new Date("2026-11-02T12:00:00.000Z"));
-      expect(sales.summary).toHaveBeenCalledWith(overview.period.from, to);
+      expect(sales.summary).toHaveBeenCalledWith(ORG, overview.period.from, to);
     } finally {
       jest.useRealTimers();
     }
