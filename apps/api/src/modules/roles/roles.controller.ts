@@ -40,16 +40,19 @@ export class RolesController {
   @RequirePermissions("roles.read")
   @ApiOkResponse({ type: [RoleResponseDto] })
   @ApiForbiddenResponse({ description: "Falta el permiso roles.read" })
-  async list(): Promise<RoleResponseDto[]> {
-    return (await this.roles.list()).map(toDto);
+  async list(@CurrentUser() actor: AuthenticatedUser): Promise<RoleResponseDto[]> {
+    return (await this.roles.list(actor.organizationId)).map(toDto);
   }
 
   @Get(":id")
   @RequirePermissions("roles.read")
   @ApiOkResponse({ type: RoleResponseDto })
   @ApiNotFoundResponse({ description: "Rol no encontrado" })
-  async get(@Param("id") id: string): Promise<RoleResponseDto> {
-    return toDto(await this.roles.getById(id));
+  async get(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param("id") id: string,
+  ): Promise<RoleResponseDto> {
+    return toDto(await this.roles.getById(actor.organizationId, id));
   }
 
   @Post()
@@ -61,7 +64,7 @@ export class RolesController {
     @CurrentUser() actor: AuthenticatedUser,
     @Body(new ZodValidationPipe(createRoleSchema)) body: CreateRoleInput,
   ): Promise<RoleResponseDto> {
-    return toDto(await this.roles.create(body, actor.id));
+    return toDto(await this.roles.create(actor.organizationId, body, actor.id));
   }
 
   @Patch(":id")
@@ -73,7 +76,7 @@ export class RolesController {
     @CurrentUser() actor: AuthenticatedUser,
     @Body(new ZodValidationPipe(updateRoleSchema)) body: UpdateRoleInput,
   ): Promise<RoleResponseDto> {
-    return toDto(await this.roles.update(id, body, actor.id));
+    return toDto(await this.roles.update(actor.organizationId, id, body, actor.id));
   }
 
   @Put(":id/permissions")
@@ -85,7 +88,7 @@ export class RolesController {
     @CurrentUser() actor: AuthenticatedUser,
     @Body(new ZodValidationPipe(setPermissionsSchema)) body: SetPermissionsInput,
   ): Promise<RoleResponseDto> {
-    return toDto(await this.roles.setPermissions(id, body, actor.id));
+    return toDto(await this.roles.setPermissions(actor.organizationId, id, body, actor.id));
   }
 
   @Post(":id/users/:userId")
@@ -97,7 +100,7 @@ export class RolesController {
     @Param("userId") userId: string,
     @CurrentUser() actor: AuthenticatedUser,
   ): Promise<void> {
-    await this.roles.assignToUser(id, userId, actor.id);
+    await this.roles.assignToUser(actor.organizationId, id, userId, actor.id);
   }
 
   @Delete(":id/users/:userId")
@@ -109,7 +112,7 @@ export class RolesController {
     @Param("userId") userId: string,
     @CurrentUser() actor: AuthenticatedUser,
   ): Promise<void> {
-    await this.roles.removeFromUser(id, userId, actor.id);
+    await this.roles.removeFromUser(actor.organizationId, id, userId, actor.id);
   }
 }
 

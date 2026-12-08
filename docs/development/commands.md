@@ -10,8 +10,8 @@ Todos los comandos se ejecutan desde la raíz del repositorio, salvo que se indi
 | `pnpm run build` | Compila todos los paquetes y apps | Verificado |
 | `pnpm run lint` | ESLint en todos los workspaces | Verificado |
 | `pnpm run typecheck` | `tsc --noEmit` en todos los workspaces | Verificado |
-| `pnpm run test` | Ejecuta `test` de cada workspace | Verificado: 116 pruebas Jest unitarias en `apps/api` (19 suites; la integración va en `test:integration`), 47 de `packages/ui` (14 archivos, Vitest + RTL), 2 de `packages/api-client` y 4 de `apps/web` (2 archivos) |
-| `pnpm run test:e2e` | Playwright contra `apps/web` en `http://localhost:3000` | Verificado: 2 pruebas (`e2e/auth.spec.ts`) con API y PostgreSQL reales; se omiten sin `E2E_ADMIN_PASSWORD` |
+| `pnpm run test` | Ejecuta `test` de cada workspace | Verificado: 118 pruebas Jest unitarias en `apps/api` (19 suites; la integración va en `test:integration`), 47 de `packages/ui` (14 archivos, Vitest + RTL), 2 de `packages/api-client` y 20 de `apps/web` (9 archivos) |
+| `pnpm run test:e2e` | Playwright contra `apps/web` en `http://localhost:3000` | Verificado: 5 pruebas (`e2e/auth.spec.ts` y `e2e/organization-selector.spec.ts`) con API y PostgreSQL reales; el selector requiere `db:seed:e2e`. Se omiten sin `E2E_ADMIN_PASSWORD` |
 | `pnpm run storybook` | Storybook en `http://localhost:6006` | Definido; no ejecutado en esta sesión |
 | `pnpm run build:storybook` | Build estático en `storybook-static/` | Verificado |
 | `pnpm run openapi:export` | Compila la API y exporta `packages/api-client/openapi.json` | Verificado |
@@ -77,6 +77,7 @@ Para validar el artefacto sin publicar: `pnpm --filter @saint333/ui pack --pack-
 | `pnpm --filter @saint333/api run db:migrate` | Crea y aplica migraciones de desarrollo | Verificado: `20261130004323_init_core` y `20261201025739_add_catalog` aplicadas |
 | `pnpm --filter @saint333/api run db:deploy` | Aplica migraciones pendientes sin generar nuevas (CI y despliegue) | Verificado |
 | `pnpm --filter @saint333/api run db:seed` | Crea permisos, rol `SUPER_ADMIN` y administrador | Verificado con `SEED_ADMIN_PASSWORD` definida; idempotente |
+| `pnpm --filter @saint333/api run db:seed:e2e` | Datos de las E2E del selector: segunda organización, membresía y almacén propio | Verificado; idempotente; requiere el seed previo |
 
 Los tests se separan por nombre de archivo (fase 1):
 

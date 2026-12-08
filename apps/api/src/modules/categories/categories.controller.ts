@@ -49,9 +49,10 @@ export class CategoriesController {
   @ApiForbiddenResponse({ description: "Falta el permiso categories.read" })
   @ApiUnauthorizedResponse({ description: "Token ausente o no válido" })
   async list(
+    @CurrentUser() actor: AuthenticatedUser,
     @Query(new ZodValidationPipe(listCategoriesQuerySchema)) query: ListCategoriesQuery,
   ): Promise<PaginatedCategoriesDto> {
-    const result = await this.categories.list(query);
+    const result = await this.categories.list(actor.organizationId, query);
     return Object.assign(new PaginatedCategoriesDto(), {
       items: result.items.map(toDto),
       total: result.total,
@@ -64,8 +65,8 @@ export class CategoriesController {
   @RequirePermissions("categories.read")
   @ApiOkResponse({ type: CategoryResponseDto })
   @ApiNotFoundResponse({ description: "Categoría no encontrada" })
-  async get(@Param("id") id: string): Promise<CategoryResponseDto> {
-    return toDto(await this.categories.getById(id));
+  async get(@CurrentUser() actor: AuthenticatedUser, @Param("id") id: string): Promise<CategoryResponseDto> {
+    return toDto(await this.categories.getById(actor.organizationId, id));
   }
 
   @Post()
@@ -77,7 +78,7 @@ export class CategoriesController {
     @CurrentUser() actor: AuthenticatedUser,
     @Body(new ZodValidationPipe(createCategorySchema)) body: CreateCategoryInput,
   ): Promise<CategoryResponseDto> {
-    return toDto(await this.categories.create(body, actor.id));
+    return toDto(await this.categories.create(actor.organizationId, body, actor.id));
   }
 
   @Patch(":id")
@@ -90,7 +91,7 @@ export class CategoriesController {
     @CurrentUser() actor: AuthenticatedUser,
     @Body(new ZodValidationPipe(updateCategorySchema)) body: UpdateCategoryInput,
   ): Promise<CategoryResponseDto> {
-    return toDto(await this.categories.update(id, body, actor.id));
+    return toDto(await this.categories.update(actor.organizationId, id, body, actor.id));
   }
 
   @Patch(":id/status")
@@ -103,7 +104,7 @@ export class CategoriesController {
     @CurrentUser() actor: AuthenticatedUser,
     @Body(new ZodValidationPipe(updateCategoryStatusSchema)) body: UpdateCategoryStatusInput,
   ): Promise<CategoryResponseDto> {
-    return toDto(await this.categories.updateStatus(id, body, actor.id));
+    return toDto(await this.categories.updateStatus(actor.organizationId, id, body, actor.id));
   }
 }
 

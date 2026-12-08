@@ -63,9 +63,11 @@ export class InventoryService {
   ) {}
 
   async listMovements(
+    organizationId: string,
     query: ListMovementsQuery,
   ): Promise<{ items: MovementRow[]; total: number }> {
     const where: Prisma.InventoryMovementWhereInput = {
+      organizationId,
       ...(query.productId ? { productId: query.productId } : {}),
       ...(query.warehouseId ? { warehouseId: query.warehouseId } : {}),
     };
@@ -82,8 +84,9 @@ export class InventoryService {
     return { items, total };
   }
 
-  async getStock(query: StockQuery): Promise<StockRow[]> {
+  async getStock(organizationId: string, query: StockQuery): Promise<StockRow[]> {
     const where: Prisma.InventoryMovementWhereInput = {
+      organizationId,
       ...(query.productId ? { productId: query.productId } : {}),
       ...(query.warehouseId ? { warehouseId: query.warehouseId } : {}),
     };
@@ -107,8 +110,10 @@ export class InventoryService {
   }
 
   /** Totales del saldo vigente (solo filas distintas de cero), para el módulo de reportes. */
-  async summary(): Promise<{ totalUnits: number; productCount: number; warehouseCount: number }> {
-    const stock = await this.getStock({});
+  async summary(
+    organizationId: string,
+  ): Promise<{ totalUnits: number; productCount: number; warehouseCount: number }> {
+    const stock = await this.getStock(organizationId, {});
     return {
       totalUnits: stock.reduce((sum, row) => sum + row.quantity, 0),
       productCount: new Set(stock.map((row) => row.productId)).size,
@@ -116,26 +121,31 @@ export class InventoryService {
     };
   }
 
-  async createMovement(input: CreateMovementInput, actorId: string): Promise<MovementRow> {
-    const existing = await this.findByIdempotencyKey(input.idempotencyKey);
+  async createMovement(
+    organizationId: string,
+    input: CreateMovementInput,
+    actorId: string,
+  ): Promise<MovementRow> {
+    const existing = await this.findByIdempotencyKey(organizationId, input.idempotencyKey);
     if (existing) {
       return this.assertSameMovement(existing, input);
     }
 
-    await this.products.getById(input.productId);
-    await this.warehouses.ensureExists(input.warehouseId);
+    await this.products.getById(organizationId, input.productId);
+    await this.warehouses.ensureExists(organizationId, input.warehouseId);
 
     try {
       const movement = await runSerializable(this.prisma, async (tx) => {
         const delta = signedQuantity(input.type, input.quantity);
         if (delta < 0) {
-          const balance = await this.balanceWithin(tx, input.productId, input.warehouseId);
+          const balance = await this.balanceWithin(tx, organizationId, input.productId, input.warehouseId);
           if (balance + delta < 0) {
             throw new ConflictException("Saldo insuficiente para registrar la salida");
           }
         }
         const created = await tx.inventoryMovement.create({
           data: {
+            organizationId,
             productId: input.productId,
             warehouseId: input.warehouseId,
             type: input.type,
@@ -150,6 +160,7 @@ export class InventoryService {
         await this.audit.record(
           {
             actorId,
+            organizationId,
             action: "inventory.movement_created",
             entityType: "inventory_movement",
             entityId: created.id,
@@ -162,7 +173,7 @@ export class InventoryService {
       return movement;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-        const replay = await this.findByIdempotencyKey(input.idempotencyKey);
+        const replay = await this.findByIdempotencyKey(organizationId, input.idempotencyKey);
         if (replay) {
           return this.assertSameMovement(replay, input);
         }
@@ -176,6 +187,7 @@ export class InventoryService {
    * recepción sea atómica: o entran todas las líneas o ninguna (ADR 023).
    */
   async createMovementBatch(
+    organizationId: string,
     inputs: CreateMovementInput[],
     actorId: string,
     external?: Prisma.TransactionClient,
@@ -188,7 +200,7 @@ export class InventoryService {
       throw new ConflictException("Las claves de idempotencia deben ser únicas en el lote");
     }
 
-    const existing = await this.findByIdempotencyKeys(keys);
+    const existing = await this.findByIdempotencyKeys(organizationId, keys);
     if (existing.length > 0) {
       if (existing.length !== inputs.length) {
         throw new ConflictException("Parte de la operación ya se registró; repite el lote completo");
@@ -197,10 +209,10 @@ export class InventoryService {
     }
 
     for (const productId of new Set(inputs.map((input) => input.productId))) {
-      await this.products.getById(productId);
+      await this.products.getById(organizationId, productId);
     }
     for (const warehouseId of new Set(inputs.map((input) => input.warehouseId))) {
-      await this.warehouses.ensureExists(warehouseId);
+      await this.warehouses.ensureExists(organizationId, warehouseId);
     }
 
     const write = async (tx: Prisma.TransactionClient): Promise<MovementRow[]> => {
@@ -208,7 +220,7 @@ export class InventoryService {
       for (const input of inputs) {
         const delta = signedQuantity(input.type, input.quantity);
         if (delta < 0) {
-          const balance = await this.balanceWithin(tx, input.productId, input.warehouseId);
+          const balance = await this.balanceWithin(tx, organizationId, input.productId, input.warehouseId);
           if (balance + delta < 0) {
             throw new ConflictException("Saldo insuficiente para registrar la salida");
           }
@@ -216,6 +228,7 @@ export class InventoryService {
         created.push(
           await tx.inventoryMovement.create({
             data: {
+              organizationId,
               productId: input.productId,
               warehouseId: input.warehouseId,
               type: input.type,
@@ -238,6 +251,7 @@ export class InventoryService {
         await this.audit.record(
           {
             actorId,
+            organizationId,
             action: "inventory.movements_batch_created",
             entityType: "inventory_movement",
             entityId: rows[0]?.id ?? "batch",
@@ -252,7 +266,7 @@ export class InventoryService {
       return { movements, replayed: false };
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-        const replay = await this.findByIdempotencyKeys(keys);
+        const replay = await this.findByIdempotencyKeys(organizationId, keys);
         if (replay.length === inputs.length) {
           return { movements: this.replayBatch(replay, inputs), replayed: true };
         }
@@ -261,9 +275,12 @@ export class InventoryService {
     }
   }
 
-  private async findByIdempotencyKeys(keys: string[]): Promise<MovementWithKey[]> {
+  private async findByIdempotencyKeys(
+    organizationId: string,
+    keys: string[],
+  ): Promise<MovementWithKey[]> {
     return this.prisma.inventoryMovement.findMany({
-      where: { idempotencyKey: { in: keys } },
+      where: { organizationId, idempotencyKey: { in: keys } },
       select: movementWithKeySelect,
     });
   }
@@ -289,9 +306,12 @@ export class InventoryService {
     return error;
   }
 
-  private async findByIdempotencyKey(key: string): Promise<MovementRow | null> {
-    return this.prisma.inventoryMovement.findUnique({
-      where: { idempotencyKey: key },
+  private async findByIdempotencyKey(
+    organizationId: string,
+    key: string,
+  ): Promise<MovementRow | null> {
+    return this.prisma.inventoryMovement.findFirst({
+      where: { organizationId, idempotencyKey: key },
       select: movementSelect,
     });
   }
@@ -311,12 +331,13 @@ export class InventoryService {
 
   private async balanceWithin(
     tx: Prisma.TransactionClient,
+    organizationId: string,
     productId: string,
     warehouseId: string,
   ): Promise<number> {
     const groups = await tx.inventoryMovement.groupBy({
       by: ["type"],
-      where: { productId, warehouseId },
+      where: { organizationId, productId, warehouseId },
       _sum: { quantity: true },
     });
     return groups.reduce(

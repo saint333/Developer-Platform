@@ -24,7 +24,7 @@ const customerSelect = {
 
 export type CustomerRow = Prisma.CustomerGetPayload<{ select: typeof customerSelect }>;
 
-/** Casos de uso de clientes. Sin acceso a Prisma desde el controller. */
+/** Casos de uso de clientes. Sin acceso a Prisma desde el controller. Todo se filtra por organización. */
 @Injectable()
 export class CustomersService {
   constructor(
@@ -32,8 +32,12 @@ export class CustomersService {
     private readonly audit: AuditService,
   ) {}
 
-  async list(query: ListCustomersQuery): Promise<{ items: CustomerRow[]; total: number }> {
+  async list(
+    organizationId: string,
+    query: ListCustomersQuery,
+  ): Promise<{ items: CustomerRow[]; total: number }> {
     const where: Prisma.CustomerWhereInput = {
+      organizationId,
       ...(query.search
         ? {
             OR: [
@@ -58,9 +62,9 @@ export class CustomersService {
     return { items, total };
   }
 
-  async getById(id: string): Promise<CustomerRow> {
-    const customer = await this.prisma.customer.findUnique({
-      where: { id },
+  async getById(organizationId: string, id: string): Promise<CustomerRow> {
+    const customer = await this.prisma.customer.findFirst({
+      where: { id, organizationId },
       select: customerSelect,
     });
     if (!customer) {
@@ -69,10 +73,15 @@ export class CustomersService {
     return customer;
   }
 
-  async create(input: CreateCustomerInput, actorId: string): Promise<CustomerRow> {
+  async create(
+    organizationId: string,
+    input: CreateCustomerInput,
+    actorId: string,
+  ): Promise<CustomerRow> {
     try {
       const customer = await this.prisma.customer.create({
         data: {
+          organizationId,
           code: input.code,
           name: input.name,
           taxId: input.taxId ?? null,
@@ -84,6 +93,7 @@ export class CustomersService {
       });
       await this.audit.record({
         actorId,
+        organizationId,
         action: "customer.created",
         entityType: "customer",
         entityId: customer.id,
@@ -94,11 +104,16 @@ export class CustomersService {
     }
   }
 
-  async update(id: string, input: UpdateCustomerInput, actorId: string): Promise<CustomerRow> {
-    await this.getById(id);
+  async update(
+    organizationId: string,
+    id: string,
+    input: UpdateCustomerInput,
+    actorId: string,
+  ): Promise<CustomerRow> {
+    await this.getById(organizationId, id);
     try {
       const customer = await this.prisma.customer.update({
-        where: { id },
+        where: { id, organizationId },
         data: {
           code: input.code,
           name: input.name,
@@ -111,6 +126,7 @@ export class CustomersService {
       });
       await this.audit.record({
         actorId,
+        organizationId,
         action: "customer.updated",
         entityType: "customer",
         entityId: id,
@@ -123,18 +139,20 @@ export class CustomersService {
   }
 
   async updateStatus(
+    organizationId: string,
     id: string,
     input: UpdateCustomerStatusInput,
     actorId: string,
   ): Promise<CustomerRow> {
-    await this.getById(id);
+    await this.getById(organizationId, id);
     const customer = await this.prisma.customer.update({
-      where: { id },
+      where: { id, organizationId },
       data: { isActive: input.isActive },
       select: customerSelect,
     });
     await this.audit.record({
       actorId,
+      organizationId,
       action: input.isActive ? "customer.activated" : "customer.deactivated",
       entityType: "customer",
       entityId: id,

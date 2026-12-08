@@ -25,7 +25,7 @@ const productSelect = {
 
 export type ProductRow = Prisma.ProductGetPayload<{ select: typeof productSelect }>;
 
-/** Casos de uso de productos. Sin stock: el inventario se gestiona con movimientos. */
+/** Casos de uso de productos. Sin stock: el inventario se gestiona con movimientos. Todo se filtra por organización. */
 @Injectable()
 export class ProductsService {
   constructor(
@@ -34,8 +34,12 @@ export class ProductsService {
     private readonly categories: CategoriesService,
   ) {}
 
-  async list(query: ListProductsQuery): Promise<{ items: ProductRow[]; total: number }> {
+  async list(
+    organizationId: string,
+    query: ListProductsQuery,
+  ): Promise<{ items: ProductRow[]; total: number }> {
     const where: Prisma.ProductWhereInput = {
+      organizationId,
       ...(query.search
         ? {
             OR: [
@@ -60,21 +64,29 @@ export class ProductsService {
     return { items, total };
   }
 
-  async getById(id: string): Promise<ProductRow> {
-    const product = await this.prisma.product.findUnique({ where: { id }, select: productSelect });
+  async getById(organizationId: string, id: string): Promise<ProductRow> {
+    const product = await this.prisma.product.findFirst({
+      where: { id, organizationId },
+      select: productSelect,
+    });
     if (!product) {
       throw new NotFoundException("Producto no encontrado");
     }
     return product;
   }
 
-  async create(input: CreateProductInput, actorId: string): Promise<ProductRow> {
+  async create(
+    organizationId: string,
+    input: CreateProductInput,
+    actorId: string,
+  ): Promise<ProductRow> {
     if (input.categoryId) {
-      await this.assertCategory(input.categoryId);
+      await this.assertCategory(organizationId, input.categoryId);
     }
     try {
       const product = await this.prisma.product.create({
         data: {
+          organizationId,
           sku: input.sku,
           name: input.name,
           description: input.description ?? null,
@@ -86,6 +98,7 @@ export class ProductsService {
       });
       await this.audit.record({
         actorId,
+        organizationId,
         action: "product.created",
         entityType: "product",
         entityId: product.id,
@@ -96,14 +109,19 @@ export class ProductsService {
     }
   }
 
-  async update(id: string, input: UpdateProductInput, actorId: string): Promise<ProductRow> {
-    await this.getById(id);
+  async update(
+    organizationId: string,
+    id: string,
+    input: UpdateProductInput,
+    actorId: string,
+  ): Promise<ProductRow> {
+    await this.getById(organizationId, id);
     if (input.categoryId) {
-      await this.assertCategory(input.categoryId);
+      await this.assertCategory(organizationId, input.categoryId);
     }
     try {
       const product = await this.prisma.product.update({
-        where: { id },
+        where: { id, organizationId },
         data: {
           sku: input.sku,
           name: input.name,
@@ -121,6 +139,7 @@ export class ProductsService {
       });
       await this.audit.record({
         actorId,
+        organizationId,
         action: "product.updated",
         entityType: "product",
         entityId: id,
@@ -133,18 +152,20 @@ export class ProductsService {
   }
 
   async updateStatus(
+    organizationId: string,
     id: string,
     input: UpdateProductStatusInput,
     actorId: string,
   ): Promise<ProductRow> {
-    await this.getById(id);
+    await this.getById(organizationId, id);
     const product = await this.prisma.product.update({
-      where: { id },
+      where: { id, organizationId },
       data: { isActive: input.isActive },
       select: productSelect,
     });
     await this.audit.record({
       actorId,
+      organizationId,
       action: input.isActive ? "product.activated" : "product.deactivated",
       entityType: "product",
       entityId: id,
@@ -152,8 +173,8 @@ export class ProductsService {
     return product;
   }
 
-  private async assertCategory(categoryId: string): Promise<void> {
-    await this.categories.ensureExists(categoryId);
+  private async assertCategory(organizationId: string, categoryId: string): Promise<void> {
+    await this.categories.ensureExists(organizationId, categoryId);
   }
 }
 

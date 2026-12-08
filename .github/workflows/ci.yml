@@ -118,6 +118,8 @@ jobs:
 
       - run: pnpm --filter @saint333/api run db:seed
 
+      - run: pnpm --filter @saint333/api run db:seed:e2e
+
       - run: pnpm exec playwright install --with-deps chromium
 
       - name: Arrancar la API

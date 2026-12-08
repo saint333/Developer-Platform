@@ -48,9 +48,10 @@ export class SalesController {
   @ApiForbiddenResponse({ description: "Falta el permiso sales.read" })
   @ApiUnauthorizedResponse({ description: "Token ausente o no válido" })
   async list(
+    @CurrentUser() actor: AuthenticatedUser,
     @Query(new ZodValidationPipe(listSalesQuerySchema)) query: ListSalesQuery,
   ): Promise<PaginatedSalesDto> {
-    const result = await this.sales.list(query);
+    const result = await this.sales.list(actor.organizationId, query);
     return Object.assign(new PaginatedSalesDto(), {
       items: result.items.map(toDto),
       total: result.total,
@@ -63,8 +64,11 @@ export class SalesController {
   @RequirePermissions("sales.read")
   @ApiOkResponse({ type: SaleResponseDto })
   @ApiNotFoundResponse({ description: "Venta no encontrada" })
-  async get(@Param("id") id: string): Promise<SaleResponseDto> {
-    return toDto(await this.sales.getById(id));
+  async get(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param("id") id: string,
+  ): Promise<SaleResponseDto> {
+    return toDto(await this.sales.getById(actor.organizationId, id));
   }
 
   @Post()
@@ -76,7 +80,7 @@ export class SalesController {
     @CurrentUser() actor: AuthenticatedUser,
     @Body(new ZodValidationPipe(createSaleSchema)) body: CreateSaleInput,
   ): Promise<SaleResponseDto> {
-    return toDto(await this.sales.create(body, actor.id));
+    return toDto(await this.sales.create(actor.organizationId, body, actor.id));
   }
 
   @Patch(":id")
@@ -89,7 +93,7 @@ export class SalesController {
     @CurrentUser() actor: AuthenticatedUser,
     @Body(new ZodValidationPipe(updateSaleSchema)) body: UpdateSaleInput,
   ): Promise<SaleResponseDto> {
-    return toDto(await this.sales.update(id, body, actor.id));
+    return toDto(await this.sales.update(actor.organizationId, id, body, actor.id));
   }
 
   @Post(":id/confirm")
@@ -100,7 +104,7 @@ export class SalesController {
     @Param("id") id: string,
     @CurrentUser() actor: AuthenticatedUser,
   ): Promise<SaleResponseDto> {
-    return toDto(await this.sales.confirm(id, actor.id));
+    return toDto(await this.sales.confirm(actor.organizationId, id, actor.id));
   }
 
   @Post(":id/cancel")
@@ -111,7 +115,7 @@ export class SalesController {
     @Param("id") id: string,
     @CurrentUser() actor: AuthenticatedUser,
   ): Promise<SaleResponseDto> {
-    return toDto(await this.sales.cancel(id, actor.id));
+    return toDto(await this.sales.cancel(actor.organizationId, id, actor.id));
   }
 }
 

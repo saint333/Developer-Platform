@@ -25,7 +25,7 @@ const supplierSelect = {
 
 export type SupplierRow = Prisma.SupplierGetPayload<{ select: typeof supplierSelect }>;
 
-/** Casos de uso de proveedores. Sin acceso a Prisma desde el controller. */
+/** Casos de uso de proveedores. Sin acceso a Prisma desde el controller. Todo se filtra por organización. */
 @Injectable()
 export class SuppliersService {
   constructor(
@@ -33,8 +33,12 @@ export class SuppliersService {
     private readonly audit: AuditService,
   ) {}
 
-  async list(query: ListSuppliersQuery): Promise<{ items: SupplierRow[]; total: number }> {
+  async list(
+    organizationId: string,
+    query: ListSuppliersQuery,
+  ): Promise<{ items: SupplierRow[]; total: number }> {
     const where: Prisma.SupplierWhereInput = {
+      organizationId,
       ...(query.search
         ? {
             OR: [
@@ -59,9 +63,9 @@ export class SuppliersService {
     return { items, total };
   }
 
-  async getById(id: string): Promise<SupplierRow> {
-    const supplier = await this.prisma.supplier.findUnique({
-      where: { id },
+  async getById(organizationId: string, id: string): Promise<SupplierRow> {
+    const supplier = await this.prisma.supplier.findFirst({
+      where: { id, organizationId },
       select: supplierSelect,
     });
     if (!supplier) {
@@ -70,10 +74,15 @@ export class SuppliersService {
     return supplier;
   }
 
-  async create(input: CreateSupplierInput, actorId: string): Promise<SupplierRow> {
+  async create(
+    organizationId: string,
+    input: CreateSupplierInput,
+    actorId: string,
+  ): Promise<SupplierRow> {
     try {
       const supplier = await this.prisma.supplier.create({
         data: {
+          organizationId,
           code: input.code,
           name: input.name,
           taxId: input.taxId ?? null,
@@ -86,6 +95,7 @@ export class SuppliersService {
       });
       await this.audit.record({
         actorId,
+        organizationId,
         action: "supplier.created",
         entityType: "supplier",
         entityId: supplier.id,
@@ -96,11 +106,16 @@ export class SuppliersService {
     }
   }
 
-  async update(id: string, input: UpdateSupplierInput, actorId: string): Promise<SupplierRow> {
-    await this.getById(id);
+  async update(
+    organizationId: string,
+    id: string,
+    input: UpdateSupplierInput,
+    actorId: string,
+  ): Promise<SupplierRow> {
+    await this.getById(organizationId, id);
     try {
       const supplier = await this.prisma.supplier.update({
-        where: { id },
+        where: { id, organizationId },
         data: {
           code: input.code,
           name: input.name,
@@ -114,6 +129,7 @@ export class SuppliersService {
       });
       await this.audit.record({
         actorId,
+        organizationId,
         action: "supplier.updated",
         entityType: "supplier",
         entityId: id,
@@ -126,18 +142,20 @@ export class SuppliersService {
   }
 
   async updateStatus(
+    organizationId: string,
     id: string,
     input: UpdateSupplierStatusInput,
     actorId: string,
   ): Promise<SupplierRow> {
-    await this.getById(id);
+    await this.getById(organizationId, id);
     const supplier = await this.prisma.supplier.update({
-      where: { id },
+      where: { id, organizationId },
       data: { isActive: input.isActive },
       select: supplierSelect,
     });
     await this.audit.record({
       actorId,
+      organizationId,
       action: input.isActive ? "supplier.activated" : "supplier.deactivated",
       entityType: "supplier",
       entityId: id,

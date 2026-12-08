@@ -11,6 +11,7 @@ import { PurchasesService } from "../purchases/purchases.service";
 import { SalesService } from "../sales/sales.service";
 import { SuppliersService } from "../suppliers/suppliers.service";
 import { WarehousesService } from "../warehouses/warehouses.service";
+import { DEFAULT_ORGANIZATION_ID } from "../organizations/organization-context.service";
 import { ReportsService } from "./reports.service";
 
 /**
@@ -31,6 +32,7 @@ describeIfDb("ReportsService (integración con PostgreSQL)", () => {
   let inventory: InventoryService;
   let baselineStock: { totalUnits: number };
   const actorId = "00000000-0000-4000-8000-00000000a007";
+  const ORG = DEFAULT_ORGANIZATION_ID;
   const tag = `RP-${String(Date.now())}`;
 
   beforeAll(async () => {
@@ -48,22 +50,22 @@ describeIfDb("ReportsService (integración con PostgreSQL)", () => {
     const purchases = new PurchasesService(db, audit, suppliers, warehouses, products, inventory);
     reports = new ReportsService(sales, purchases, inventory);
 
-    baselineStock = await inventory.summary();
+    baselineStock = await inventory.summary(ORG);
 
     const supplier = await prisma.supplier.create({
-      data: { code: `${tag}-SUP`, name: "Proveedor de reportes" },
+      data: { organizationId: ORG, code: `${tag}-SUP`, name: "Proveedor de reportes" },
     });
     supplierId = supplier.id;
     const warehouse = await prisma.warehouse.create({
-      data: { code: `${tag}-WH`, name: "Almacén de reportes" },
+      data: { organizationId: ORG, code: `${tag}-WH`, name: "Almacén de reportes" },
     });
     warehouseId = warehouse.id;
     const product = await prisma.product.create({
-      data: { sku: `${tag}-SKU`, name: "Producto de reportes", price: "25.00" },
+      data: { organizationId: ORG, sku: `${tag}-SKU`, name: "Producto de reportes", price: "25.00" },
     });
     productId = product.id;
 
-    const purchase = await purchases.create(
+    const purchase = await purchases.create(ORG, 
       {
         number: `${tag}-CMP`,
         supplierId,
@@ -73,9 +75,9 @@ describeIfDb("ReportsService (integración con PostgreSQL)", () => {
       actorId,
     );
     purchaseId = purchase.id;
-    await purchases.receive(purchaseId, actorId);
+    await purchases.receive(ORG, purchaseId, actorId);
 
-    const sale = await sales.create(
+    const sale = await sales.create(ORG, 
       {
         number: `${tag}-VTA`,
         warehouseId,
@@ -84,7 +86,7 @@ describeIfDb("ReportsService (integración con PostgreSQL)", () => {
       actorId,
     );
     saleId = sale.id;
-    await sales.confirm(saleId, actorId);
+    await sales.confirm(ORG, saleId, actorId);
   });
 
   afterAll(async () => {
@@ -109,7 +111,7 @@ describeIfDb("ReportsService (integración con PostgreSQL)", () => {
   it("resume ventas, compras y stock del periodo", async () => {
     const from = new Date(Date.now() - 60 * 60 * 1000);
     const to = new Date(Date.now() + 60 * 60 * 1000);
-    const overview = await reports.overview({ from, to });
+    const overview = await reports.overview(ORG, { from, to });
 
     expect(overview.period).toEqual({ from, to });
     expect(overview.sales.count).toBeGreaterThanOrEqual(1);

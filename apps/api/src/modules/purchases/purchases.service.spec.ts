@@ -9,6 +9,8 @@ import type { WarehousesService } from "../warehouses";
 import { createPurchaseSchema, updatePurchaseSchema } from "./dto/purchase-input.dto";
 import { PurchasesService } from "./purchases.service";
 
+const ORG = "org-1";
+
 describe("PurchasesService", () => {
   const draft = {
     id: "pu1",
@@ -42,7 +44,8 @@ describe("PurchasesService", () => {
       purchase: {
         findMany: jest.fn().mockResolvedValue([draft]),
         count: jest.fn().mockResolvedValue(1),
-        findUnique: jest.fn().mockResolvedValue(draft),
+        findFirst: jest.fn().mockResolvedValue(draft),
+        findFirstOrThrow: jest.fn().mockResolvedValue(draft),
         findUniqueOrThrow: jest.fn().mockResolvedValue(draft),
         create: jest.fn().mockResolvedValue(draft),
         update: jest.fn().mockResolvedValue(draft),
@@ -78,25 +81,28 @@ describe("PurchasesService", () => {
     return { service, prisma, audit, suppliers, warehouses, products, inventory };
   }
 
-  it("crea la compra validando referencias y audita", async () => {
+  it("crea la compra validando referencias de la organización y audita", async () => {
     const { service, prisma, suppliers, warehouses, products, audit } = build();
-    await service.create(input, "admin");
-    expect(suppliers.getById).toHaveBeenCalledWith("s1");
-    expect(warehouses.ensureExists).toHaveBeenCalledWith("w1");
-    expect(products.getById).toHaveBeenCalledWith("p1");
+    await service.create(ORG, input, "admin");
+    expect(suppliers.getById).toHaveBeenCalledWith(ORG, "s1");
+    expect(warehouses.ensureExists).toHaveBeenCalledWith(ORG, "w1");
+    expect(products.getById).toHaveBeenCalledWith(ORG, "p1");
     expect(prisma.purchase.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
+          organizationId: ORG,
           number: "CMP-0001",
           createdById: "admin",
           lines: {
-            create: [{ productId: "p1", quantity: 10, unitCost: new Prisma.Decimal(9.5) }],
+            create: [
+              { productId: "p1", quantity: 10, unitCost: new Prisma.Decimal(9.5) },
+            ],
           },
         }) as unknown,
       }),
     );
     expect(audit.record).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "purchase.created" }),
+      expect.objectContaining({ action: "purchase.created", organizationId: ORG }),
     );
   });
 
@@ -108,13 +114,13 @@ describe("PurchasesService", () => {
         clientVersion: "test",
       }),
     );
-    await expect(service.create(input, "admin")).rejects.toBeInstanceOf(ConflictException);
+    await expect(service.create(ORG, input, "admin")).rejects.toBeInstanceOf(ConflictException);
   });
 
   it("rechaza editar una compra que no está en borrador", async () => {
     const { service, prisma } = build();
-    prisma.purchase.findUnique.mockResolvedValue({ ...draft, status: "RECEIVED" });
-    await expect(service.update("pu1", { notes: "x" }, "admin")).rejects.toBeInstanceOf(
+    prisma.purchase.findFirst.mockResolvedValue({ ...draft, status: "RECEIVED" });
+    await expect(service.update(ORG, "pu1", { notes: "x" }, "admin")).rejects.toBeInstanceOf(
       ConflictException,
     );
   });
@@ -122,12 +128,14 @@ describe("PurchasesService", () => {
   it("reemplaza las líneas al actualizar un borrador", async () => {
     const { service, prisma, audit } = build();
     await service.update(
+      ORG,
       "pu1",
       { lines: [{ productId: "p2", quantity: 2, unitCost: 3 }] },
       "admin",
     );
     expect(prisma.purchase.update).toHaveBeenCalledWith(
       expect.objectContaining({
+        where: { organizationId_id: { organizationId: ORG, id: "pu1" } },
         data: expect.objectContaining({
           lines: {
             deleteMany: {},
@@ -137,15 +145,16 @@ describe("PurchasesService", () => {
       }),
     );
     expect(audit.record).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "purchase.updated" }),
+      expect.objectContaining({ action: "purchase.updated", organizationId: ORG }),
     );
   });
 
   it("recibe la compra con una entrada de inventario por línea", async () => {
     const { service, prisma, inventory, audit } = build();
-    prisma.purchase.findUniqueOrThrow.mockResolvedValue({ ...draft, status: "RECEIVED" });
-    await service.receive("pu1", "admin");
+    prisma.purchase.findFirstOrThrow.mockResolvedValue({ ...draft, status: "RECEIVED" });
+    await service.receive(ORG, "pu1", "admin");
     expect(inventory.createMovementBatch).toHaveBeenCalledWith(
+      ORG,
       [
         {
           productId: "p1",
@@ -162,12 +171,12 @@ describe("PurchasesService", () => {
     );
     expect(prisma.purchase.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: "pu1", status: "DRAFT" },
+        where: { id: "pu1", organizationId: ORG, status: "DRAFT" },
         data: expect.objectContaining({ status: "RECEIVED" }) as unknown,
       }),
     );
     expect(audit.record).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "purchase.received" }),
+      expect.objectContaining({ action: "purchase.received", organizationId: ORG }),
       expect.objectContaining({ purchase: expect.any(Object) as unknown }),
     );
   });
@@ -175,24 +184,24 @@ describe("PurchasesService", () => {
   it("no vuelve a generar inventario si la compra ya está recibida", async () => {
     const { service, prisma, inventory } = build();
     prisma.purchase.updateMany.mockResolvedValue({ count: 0 });
-    prisma.purchase.findUniqueOrThrow.mockResolvedValue({ ...draft, status: "RECEIVED" });
-    await service.receive("pu1", "admin");
+    prisma.purchase.findFirstOrThrow.mockResolvedValue({ ...draft, status: "RECEIVED" });
+    await service.receive(ORG, "pu1", "admin");
     expect(inventory.createMovementBatch).not.toHaveBeenCalled();
   });
 
   it("no recibe ni cancela compras en estados inválidos", async () => {
     const { service, prisma } = build();
     prisma.purchase.updateMany.mockResolvedValue({ count: 0 });
-    prisma.purchase.findUniqueOrThrow.mockResolvedValue({ ...draft, status: "CANCELLED" });
-    await expect(service.receive("pu1", "admin")).rejects.toBeInstanceOf(ConflictException);
-    prisma.purchase.findUniqueOrThrow.mockResolvedValue({ ...draft, status: "RECEIVED" });
-    await expect(service.cancel("pu1", "admin")).rejects.toBeInstanceOf(ConflictException);
+    prisma.purchase.findFirstOrThrow.mockResolvedValue({ ...draft, status: "CANCELLED" });
+    await expect(service.receive(ORG, "pu1", "admin")).rejects.toBeInstanceOf(ConflictException);
+    prisma.purchase.findFirstOrThrow.mockResolvedValue({ ...draft, status: "RECEIVED" });
+    await expect(service.cancel(ORG, "pu1", "admin")).rejects.toBeInstanceOf(ConflictException);
   });
 
-  it("responde 404 si la compra no existe", async () => {
+  it("responde 404 si la compra no existe en la organización", async () => {
     const { service, prisma } = build();
-    prisma.purchase.findUnique.mockResolvedValue(null);
-    await expect(service.getById("nope")).rejects.toBeInstanceOf(NotFoundException);
+    prisma.purchase.findFirst.mockResolvedValue(null);
+    await expect(service.getById(ORG, "nope")).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it("valida líneas, cantidades y productos repetidos", () => {

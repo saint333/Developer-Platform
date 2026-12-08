@@ -22,7 +22,7 @@ const categorySelect = {
 
 export type CategoryRow = Prisma.CategoryGetPayload<{ select: typeof categorySelect }>;
 
-/** Casos de uso de categorías. Las reglas viven aquí, no en el controller. */
+/** Casos de uso de categorías. Las reglas viven aquí, no en el controller. Todo se filtra por organización. */
 @Injectable()
 export class CategoriesService {
   constructor(
@@ -30,8 +30,12 @@ export class CategoriesService {
     private readonly audit: AuditService,
   ) {}
 
-  async list(query: ListCategoriesQuery): Promise<{ items: CategoryRow[]; total: number }> {
+  async list(
+    organizationId: string,
+    query: ListCategoriesQuery,
+  ): Promise<{ items: CategoryRow[]; total: number }> {
     const where: Prisma.CategoryWhereInput = {
+      organizationId,
       ...(query.search
         ? {
             OR: [
@@ -55,8 +59,11 @@ export class CategoriesService {
     return { items, total };
   }
 
-  async getById(id: string): Promise<CategoryRow> {
-    const category = await this.prisma.category.findUnique({ where: { id }, select: categorySelect });
+  async getById(organizationId: string, id: string): Promise<CategoryRow> {
+    const category = await this.prisma.category.findFirst({
+      where: { id, organizationId },
+      select: categorySelect,
+    });
     if (!category) {
       throw new NotFoundException("Categoría no encontrada");
     }
@@ -64,9 +71,9 @@ export class CategoriesService {
   }
 
   /** Comprobación pública para que otros módulos validen una categoría sin leer su tabla. */
-  async ensureExists(id: string): Promise<void> {
-    const category = await this.prisma.category.findUnique({
-      where: { id },
+  async ensureExists(organizationId: string, id: string): Promise<void> {
+    const category = await this.prisma.category.findFirst({
+      where: { id, organizationId },
       select: { id: true },
     });
     if (!category) {
@@ -74,7 +81,11 @@ export class CategoriesService {
     }
   }
 
-  async create(input: CreateCategoryInput, actorId: string): Promise<CategoryRow> {
+  async create(
+    organizationId: string,
+    input: CreateCategoryInput,
+    actorId: string,
+  ): Promise<CategoryRow> {
     const slug = input.slug ?? slugify(input.name);
     if (!slug) {
       throw new ConflictException("No se pudo generar un slug a partir del nombre");
@@ -82,6 +93,7 @@ export class CategoriesService {
     try {
       const category = await this.prisma.category.create({
         data: {
+          organizationId,
           name: input.name,
           slug,
           description: input.description ?? null,
@@ -90,6 +102,7 @@ export class CategoriesService {
       });
       await this.audit.record({
         actorId,
+        organizationId,
         action: "category.created",
         entityType: "category",
         entityId: category.id,
@@ -100,11 +113,16 @@ export class CategoriesService {
     }
   }
 
-  async update(id: string, input: UpdateCategoryInput, actorId: string): Promise<CategoryRow> {
-    await this.getById(id);
+  async update(
+    organizationId: string,
+    id: string,
+    input: UpdateCategoryInput,
+    actorId: string,
+  ): Promise<CategoryRow> {
+    await this.getById(organizationId, id);
     try {
       const category = await this.prisma.category.update({
-        where: { id },
+        where: { id, organizationId },
         data: {
           name: input.name,
           slug: input.slug,
@@ -114,6 +132,7 @@ export class CategoriesService {
       });
       await this.audit.record({
         actorId,
+        organizationId,
         action: "category.updated",
         entityType: "category",
         entityId: id,
@@ -126,18 +145,20 @@ export class CategoriesService {
   }
 
   async updateStatus(
+    organizationId: string,
     id: string,
     input: UpdateCategoryStatusInput,
     actorId: string,
   ): Promise<CategoryRow> {
-    await this.getById(id);
+    await this.getById(organizationId, id);
     const category = await this.prisma.category.update({
-      where: { id },
+      where: { id, organizationId },
       data: { isActive: input.isActive },
       select: categorySelect,
     });
     await this.audit.record({
       actorId,
+      organizationId,
       action: input.isActive ? "category.activated" : "category.deactivated",
       entityType: "category",
       entityId: id,

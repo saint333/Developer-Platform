@@ -49,9 +49,10 @@ export class SuppliersController {
   @ApiForbiddenResponse({ description: "Falta el permiso suppliers.read" })
   @ApiUnauthorizedResponse({ description: "Token ausente o no válido" })
   async list(
+    @CurrentUser() actor: AuthenticatedUser,
     @Query(new ZodValidationPipe(listSuppliersQuerySchema)) query: ListSuppliersQuery,
   ): Promise<PaginatedSuppliersDto> {
-    const result = await this.suppliers.list(query);
+    const result = await this.suppliers.list(actor.organizationId, query);
     return Object.assign(new PaginatedSuppliersDto(), {
       items: result.items.map(toDto),
       total: result.total,
@@ -64,8 +65,11 @@ export class SuppliersController {
   @RequirePermissions("suppliers.read")
   @ApiOkResponse({ type: SupplierResponseDto })
   @ApiNotFoundResponse({ description: "Proveedor no encontrado" })
-  async get(@Param("id") id: string): Promise<SupplierResponseDto> {
-    return toDto(await this.suppliers.getById(id));
+  async get(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param("id") id: string,
+  ): Promise<SupplierResponseDto> {
+    return toDto(await this.suppliers.getById(actor.organizationId, id));
   }
 
   @Post()
@@ -77,7 +81,7 @@ export class SuppliersController {
     @CurrentUser() actor: AuthenticatedUser,
     @Body(new ZodValidationPipe(createSupplierSchema)) body: CreateSupplierInput,
   ): Promise<SupplierResponseDto> {
-    return toDto(await this.suppliers.create(body, actor.id));
+    return toDto(await this.suppliers.create(actor.organizationId, body, actor.id));
   }
 
   @Patch(":id")
@@ -90,7 +94,7 @@ export class SuppliersController {
     @CurrentUser() actor: AuthenticatedUser,
     @Body(new ZodValidationPipe(updateSupplierSchema)) body: UpdateSupplierInput,
   ): Promise<SupplierResponseDto> {
-    return toDto(await this.suppliers.update(id, body, actor.id));
+    return toDto(await this.suppliers.update(actor.organizationId, id, body, actor.id));
   }
 
   @Patch(":id/status")
@@ -103,7 +107,7 @@ export class SuppliersController {
     @CurrentUser() actor: AuthenticatedUser,
     @Body(new ZodValidationPipe(updateSupplierStatusSchema)) body: UpdateSupplierStatusInput,
   ): Promise<SupplierResponseDto> {
-    return toDto(await this.suppliers.updateStatus(id, body, actor.id));
+    return toDto(await this.suppliers.updateStatus(actor.organizationId, id, body, actor.id));
   }
 }
 

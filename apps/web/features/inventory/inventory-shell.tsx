@@ -10,6 +10,7 @@ import { useState, type ReactNode } from "react";
 
 import { ApiError } from "../api/client";
 import { AuthProvider, useAuth } from "../auth/auth-provider";
+import { OrganizationSelector } from "../auth/organization-selector";
 import { RequireAuth } from "../auth/require-auth";
 
 export function InventoryShell({ children }: { children: ReactNode }) {
@@ -70,7 +71,12 @@ function InventoryFrame({ children }: { children: ReactNode }) {
       navItems={navItems}
       brand={{ name: "Developer Platform", href: "/inventory/warehouses", icon: Boxes }}
       title="Inventario"
-      actions={<ThemeToggle />}
+      actions={
+        <>
+          <OrganizationSelector />
+          <ThemeToggle />
+        </>
+      }
       userMenu={
         status === "authenticated" ? (
           <Button variant="ghost" size="sm" onClick={() => void signOut()}>

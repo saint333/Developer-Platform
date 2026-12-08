@@ -48,9 +48,10 @@ export class PurchasesController {
   @ApiForbiddenResponse({ description: "Falta el permiso purchases.read" })
   @ApiUnauthorizedResponse({ description: "Token ausente o no válido" })
   async list(
+    @CurrentUser() actor: AuthenticatedUser,
     @Query(new ZodValidationPipe(listPurchasesQuerySchema)) query: ListPurchasesQuery,
   ): Promise<PaginatedPurchasesDto> {
-    const result = await this.purchases.list(query);
+    const result = await this.purchases.list(actor.organizationId, query);
     return Object.assign(new PaginatedPurchasesDto(), {
       items: result.items.map(toDto),
       total: result.total,
@@ -63,8 +64,11 @@ export class PurchasesController {
   @RequirePermissions("purchases.read")
   @ApiOkResponse({ type: PurchaseResponseDto })
   @ApiNotFoundResponse({ description: "Compra no encontrada" })
-  async get(@Param("id") id: string): Promise<PurchaseResponseDto> {
-    return toDto(await this.purchases.getById(id));
+  async get(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param("id") id: string,
+  ): Promise<PurchaseResponseDto> {
+    return toDto(await this.purchases.getById(actor.organizationId, id));
   }
 
   @Post()
@@ -76,7 +80,7 @@ export class PurchasesController {
     @CurrentUser() actor: AuthenticatedUser,
     @Body(new ZodValidationPipe(createPurchaseSchema)) body: CreatePurchaseInput,
   ): Promise<PurchaseResponseDto> {
-    return toDto(await this.purchases.create(body, actor.id));
+    return toDto(await this.purchases.create(actor.organizationId, body, actor.id));
   }
 
   @Patch(":id")
@@ -89,7 +93,7 @@ export class PurchasesController {
     @CurrentUser() actor: AuthenticatedUser,
     @Body(new ZodValidationPipe(updatePurchaseSchema)) body: UpdatePurchaseInput,
   ): Promise<PurchaseResponseDto> {
-    return toDto(await this.purchases.update(id, body, actor.id));
+    return toDto(await this.purchases.update(actor.organizationId, id, body, actor.id));
   }
 
   @Post(":id/receive")
@@ -100,7 +104,7 @@ export class PurchasesController {
     @Param("id") id: string,
     @CurrentUser() actor: AuthenticatedUser,
   ): Promise<PurchaseResponseDto> {
-    return toDto(await this.purchases.receive(id, actor.id));
+    return toDto(await this.purchases.receive(actor.organizationId, id, actor.id));
   }
 
   @Post(":id/cancel")
@@ -111,7 +115,7 @@ export class PurchasesController {
     @Param("id") id: string,
     @CurrentUser() actor: AuthenticatedUser,
   ): Promise<PurchaseResponseDto> {
-    return toDto(await this.purchases.cancel(id, actor.id));
+    return toDto(await this.purchases.cancel(actor.organizationId, id, actor.id));
   }
 }
 

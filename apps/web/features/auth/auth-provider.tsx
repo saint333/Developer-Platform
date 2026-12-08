@@ -21,7 +21,13 @@ type AuthContextValue = {
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   request: ApiRequest;
+  organizationId: string | null;
+  selectOrganization: (organizationId: string) => void;
 };
+
+const ORGANIZATION_STORAGE_KEY = "active-organization-id";
+
+type OrganizationList = { items: { id: string }[] };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
@@ -31,7 +37,34 @@ const AuthContext = createContext<AuthContextValue | null>(null);
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>("loading");
+  const [organizationId, setOrganizationId] = useState<string | null>(null);
   const tokenRef = useRef<string | null>(null);
+
+  /**
+   * Fija la organización activa antes de dar la sesión por autenticada (ADR 027): así ninguna consulta
+   * de datos sale sin `X-Organization-Id`. Se conserva la elegida si sigue siendo válida; si no, la primera.
+   */
+  const resolveOrganization = useCallback(async (token: string): Promise<string | null> => {
+    try {
+      const list = await apiRequest<OrganizationList>("/organizations/me", {}, token);
+      const stored = window.sessionStorage.getItem(ORGANIZATION_STORAGE_KEY);
+      const ids = list.items.map((item) => item.id);
+      const next = stored && ids.includes(stored) ? stored : (ids[0] ?? null);
+      if (next) {
+        window.sessionStorage.setItem(ORGANIZATION_STORAGE_KEY, next);
+      } else {
+        window.sessionStorage.removeItem(ORGANIZATION_STORAGE_KEY);
+      }
+      return next;
+    } catch {
+      return window.sessionStorage.getItem(ORGANIZATION_STORAGE_KEY);
+    }
+  }, []);
+
+  const selectOrganization = useCallback((next: string) => {
+    window.sessionStorage.setItem(ORGANIZATION_STORAGE_KEY, next);
+    setOrganizationId(next);
+  }, []);
   const refreshPromiseRef = useRef<Promise<string | null> | null>(null);
 
   const ensureToken = useCallback(async (): Promise<string | null> => {
@@ -48,21 +81,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    void ensureToken().then((token) => {
+    void ensureToken().then(async (token) => {
+      if (!token) {
+        if (active) {
+          setStatus("anonymous");
+        }
+        return;
+      }
+      const organization = await resolveOrganization(token);
       if (active) {
-        setStatus(token ? "authenticated" : "anonymous");
+        setOrganizationId(organization);
+        setStatus("authenticated");
       }
     });
     return () => {
       active = false;
     };
-  }, [ensureToken]);
+  }, [ensureToken, resolveOrganization]);
 
-  const signIn = useCallback(async (email: string, password: string) => {
-    const tokens = await login(email, password);
-    tokenRef.current = tokens.accessToken;
-    setStatus("authenticated");
-  }, []);
+  const signIn = useCallback(
+    async (email: string, password: string) => {
+      const tokens = await login(email, password);
+      tokenRef.current = tokens.accessToken;
+      setOrganizationId(await resolveOrganization(tokens.accessToken));
+      setStatus("authenticated");
+    },
+    [resolveOrganization],
+  );
 
   const signOut = useCallback(async () => {
     const csrfToken = readCookie(CSRF_COOKIE);
@@ -72,19 +117,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     } finally {
       tokenRef.current = null;
+      setOrganizationId(null);
       setStatus("anonymous");
     }
   }, []);
 
   const request = useCallback(
-    async <T,>(path: string, init?: RequestInit): Promise<T> => {
+    async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
       let token = await ensureToken();
       if (!token) {
         setStatus("anonymous");
         throw new ApiError("Inicia sesión para continuar", 401);
       }
+      // En modo multi la organización activa viaja en cabecera; el backend la valida siempre (ADR 026).
+      const headers = new Headers(init.headers);
+      if (organizationId) {
+        headers.set("X-Organization-Id", organizationId);
+      }
+      const scoped: RequestInit = { ...init, headers };
       try {
-        return await apiRequest<T>(path, init, token);
+        return await apiRequest<T>(path, scoped, token);
       } catch (error) {
         if (!(error instanceof ApiError) || error.status !== 401) {
           throw error;
@@ -95,15 +147,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setStatus("anonymous");
           throw error;
         }
-        return apiRequest<T>(path, init, token);
+        return apiRequest<T>(path, scoped, token);
       }
     },
-    [ensureToken],
+    [ensureToken, organizationId],
   );
 
   const value = useMemo<AuthContextValue>(
-    () => ({ status, signIn, signOut, request }),
-    [status, signIn, signOut, request],
+    () => ({ status, signIn, signOut, request, organizationId, selectOrganization }),
+    [status, signIn, signOut, request, organizationId, selectOrganization],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -7,6 +7,7 @@ import type { PrismaService } from "../../infrastructure/prisma/prisma.module";
 import type { CategoriesService } from "../categories/categories.service";
 import { ProductsService } from "../products/products.service";
 import { WarehousesService } from "../warehouses/warehouses.service";
+import { DEFAULT_ORGANIZATION_ID } from "../organizations/organization-context.service";
 import { InventoryService } from "./inventory.service";
 
 /**
@@ -23,6 +24,7 @@ describeIfDb("InventoryService (integración con PostgreSQL)", () => {
   let warehouseId: string;
   const actorId = "00000000-0000-4000-8000-00000000a001";
   const tag = `it-${String(Date.now())}`;
+  const ORG = DEFAULT_ORGANIZATION_ID;
 
   beforeAll(async () => {
     prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: testUrl ?? "" }) });
@@ -38,11 +40,11 @@ describeIfDb("InventoryService (integración con PostgreSQL)", () => {
     );
 
     const product = await prisma.product.create({
-      data: { sku: `SKU-${tag}`, name: "Producto de integración", price: 10 },
+      data: { organizationId: ORG, sku: `SKU-${tag}`, name: "Producto de integración", price: 10 },
     });
     productId = product.id;
     const warehouse = await prisma.warehouse.create({
-      data: { code: `WH-${tag}`.toUpperCase(), name: "Almacén de integración" },
+      data: { organizationId: ORG, code: `WH-${tag}`.toUpperCase(), name: "Almacén de integración" },
     });
     warehouseId = warehouse.id;
   });
@@ -55,13 +57,13 @@ describeIfDb("InventoryService (integración con PostgreSQL)", () => {
   });
 
   it("rechaza una salida que dejaría el saldo en negativo", async () => {
-    await service.createMovement(
+    await service.createMovement(ORG, 
       { productId, warehouseId, type: "IN", quantity: 3, reason: null, idempotencyKey: `${tag}-in-1` },
       actorId,
     );
 
     await expect(
-      service.createMovement(
+      service.createMovement(ORG, 
         { productId, warehouseId, type: "OUT", quantity: 5, reason: null, idempotencyKey: `${tag}-out-1` },
         actorId,
       ),
@@ -69,13 +71,13 @@ describeIfDb("InventoryService (integración con PostgreSQL)", () => {
   });
 
   it("rechaza un ajuste negativo que dejaría el saldo en negativo", async () => {
-    await service.createMovement(
+    await service.createMovement(ORG, 
       { productId, warehouseId, type: "IN", quantity: 4, reason: null, idempotencyKey: `${tag}-adj-in` },
       actorId,
     );
 
     await expect(
-      service.createMovement(
+      service.createMovement(ORG, 
         { productId, warehouseId, type: "ADJUSTMENT", quantity: -100, reason: "prueba", idempotencyKey: `${tag}-adj-neg` },
         actorId,
       ),
@@ -84,16 +86,16 @@ describeIfDb("InventoryService (integración con PostgreSQL)", () => {
 
   it("dos salidas concurrentes que superan el saldo: solo una se acepta y el saldo nunca es negativo", async () => {
     const concurrentWarehouse = await prisma.warehouse.create({
-      data: { code: `WHC-${tag}`.toUpperCase(), name: "Almacén concurrencia" },
+      data: { organizationId: ORG, code: `WHC-${tag}`.toUpperCase(), name: "Almacén concurrencia" },
     });
     try {
-      await service.createMovement(
+      await service.createMovement(ORG, 
         { productId, warehouseId: concurrentWarehouse.id, type: "IN", quantity: 5, reason: null, idempotencyKey: `${tag}-conc-in` },
         actorId,
       );
 
       const outs = ["a", "b"].map((suffix) =>
-        service.createMovement(
+        service.createMovement(ORG, 
           { productId, warehouseId: concurrentWarehouse.id, type: "OUT", quantity: 4, reason: null, idempotencyKey: `${tag}-conc-out-${suffix}` },
           actorId,
         ),
@@ -125,14 +127,14 @@ describeIfDb("InventoryService (integración con PostgreSQL)", () => {
 
   it("un ajuste positivo suma al saldo", async () => {
     const isolated = await prisma.warehouse.create({
-      data: { code: `WHA-${tag}`.toUpperCase(), name: "Almacén ajuste positivo" },
+      data: { organizationId: ORG, code: `WHA-${tag}`.toUpperCase(), name: "Almacén ajuste positivo" },
     });
     try {
-      await service.createMovement(
+      await service.createMovement(ORG, 
         { productId, warehouseId: isolated.id, type: "ADJUSTMENT", quantity: 7, reason: "alta", idempotencyKey: `${tag}-adj-pos` },
         actorId,
       );
-      const stock = await service.getStock({ productId, warehouseId: isolated.id });
+      const stock = await service.getStock(ORG, { productId, warehouseId: isolated.id });
       expect(stock).toEqual([{ productId, warehouseId: isolated.id, quantity: 7 }]);
     } finally {
       await prisma.inventoryMovement.deleteMany({ where: { warehouseId: isolated.id } });
@@ -142,16 +144,16 @@ describeIfDb("InventoryService (integración con PostgreSQL)", () => {
 
   it("dos ajustes negativos concurrentes que juntos superan el saldo: uno se acepta, el saldo nunca es negativo", async () => {
     const isolated = await prisma.warehouse.create({
-      data: { code: `WHN-${tag}`.toUpperCase(), name: "Almacén ajuste negativo" },
+      data: { organizationId: ORG, code: `WHN-${tag}`.toUpperCase(), name: "Almacén ajuste negativo" },
     });
     try {
-      await service.createMovement(
+      await service.createMovement(ORG, 
         { productId, warehouseId: isolated.id, type: "IN", quantity: 5, reason: null, idempotencyKey: `${tag}-neg-in` },
         actorId,
       );
       const results = await Promise.allSettled(
         ["a", "b"].map((suffix) =>
-          service.createMovement(
+          service.createMovement(ORG, 
             { productId, warehouseId: isolated.id, type: "ADJUSTMENT", quantity: -4, reason: "merma", idempotencyKey: `${tag}-neg-${suffix}` },
             actorId,
           ),
@@ -163,7 +165,7 @@ describeIfDb("InventoryService (integración con PostgreSQL)", () => {
       expect(rejected).toHaveLength(1);
       expect(rejected[0]?.reason).toBeInstanceOf(ConflictException);
 
-      const [stock] = await service.getStock({ productId, warehouseId: isolated.id });
+      const [stock] = await service.getStock(ORG, { productId, warehouseId: isolated.id });
       expect(stock?.quantity).toBe(1);
     } finally {
       await prisma.inventoryMovement.deleteMany({ where: { warehouseId: isolated.id } });
@@ -173,7 +175,7 @@ describeIfDb("InventoryService (integración con PostgreSQL)", () => {
 
   it("el saldo final coincide con la suma firmada de los movimientos", async () => {
     const isolated = await prisma.warehouse.create({
-      data: { code: `WHS-${tag}`.toUpperCase(), name: "Almacén suma" },
+      data: { organizationId: ORG, code: `WHS-${tag}`.toUpperCase(), name: "Almacén suma" },
     });
     try {
       const steps = [
@@ -183,7 +185,7 @@ describeIfDb("InventoryService (integración con PostgreSQL)", () => {
         { type: "ADJUSTMENT" as const, quantity: 5 },
       ];
       for (const [index, step] of steps.entries()) {
-        await service.createMovement(
+        await service.createMovement(ORG, 
           { productId, warehouseId: isolated.id, ...step, reason: null, idempotencyKey: `${tag}-sum-${String(index)}` },
           actorId,
         );
@@ -193,7 +195,7 @@ describeIfDb("InventoryService (integración con PostgreSQL)", () => {
         if (row.type === "OUT") return total - row.quantity;
         return total + row.quantity;
       }, 0);
-      const [stock] = await service.getStock({ productId, warehouseId: isolated.id });
+      const [stock] = await service.getStock(ORG, { productId, warehouseId: isolated.id });
       expect(expected).toBe(10);
       expect(stock?.quantity).toBe(expected);
     } finally {
@@ -211,8 +213,8 @@ describeIfDb("InventoryService (integración con PostgreSQL)", () => {
       reason: null,
       idempotencyKey: `${tag}-retry`,
     };
-    const first = await service.createMovement(input, actorId);
-    const second = await service.createMovement(input, actorId);
+    const first = await service.createMovement(ORG, input, actorId);
+    const second = await service.createMovement(ORG, input, actorId);
 
     expect(second.id).toBe(first.id);
     const count = await prisma.inventoryMovement.count({

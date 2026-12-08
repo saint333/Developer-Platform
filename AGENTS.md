@@ -175,6 +175,7 @@ modules/<nombre>/
 - Publicación de paquetes estables en registry privado compatible con npm.
 - **Commits [DEFINITIVO]:** Conventional Commits, `tipo(ámbito): descripción en imperativo`. Tipos: `feat`, `fix`, `refactor`, `test`, `docs`, `build`, `ci`, `chore`. Ámbitos: `api`, `web`, `config`, `docs`, `infra`, `root`. Ejemplo: `feat(api): validar variables de entorno al arrancar`.
 - **Ramas [DEFINITIVO]:** `main` es la rama protegida. Ramas cortas con prefijo del tipo: `feat/...`, `fix/...`, `docs/...`.
+- **Atribución [DEFINITIVO]:** los mensajes de commit y las descripciones de PR **no llevan atribución a herramientas de IA**: nada de `Generated with ...`, `Co-Authored-By` de un agente ni trailers equivalentes. El commit termina en su propio mensaje y la PR en su descripción.
 - **[DEFINITIVO]** Registry: GitHub Packages con scope `@saint333` (ADR 016). Los paquetes publicables no llevan `private: true` y declaran `publishConfig`; la publicación va por CI con `GITHUB_TOKEN`.
 - Los proyectos generados consumen versiones explícitas. Ninguna actualización automática.
 - No publicar paquetes innecesarios.

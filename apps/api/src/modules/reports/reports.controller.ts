@@ -9,7 +9,9 @@ import {
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { PermissionsGuard } from "../../common/guards/permissions.guard";
 import { RequirePermissions } from "../../common/decorators/require-permissions.decorator";
+import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
+import type { AuthenticatedUser } from "../auth/infrastructure/jwt.strategy";
 import { reportQuerySchema, type ReportQuery } from "./dto/report-query.dto";
 import { ReportOverviewDto } from "./dto/report-response.dto";
 import { ReportsService } from "./reports.service";
@@ -27,9 +29,10 @@ export class ReportsController {
   @ApiForbiddenResponse({ description: "Falta el permiso reports.read" })
   @ApiUnauthorizedResponse({ description: "Token ausente o no válido" })
   async overview(
+    @CurrentUser() actor: AuthenticatedUser,
     @Query(new ZodValidationPipe(reportQuerySchema)) query: ReportQuery,
   ): Promise<ReportOverviewDto> {
-    const overview = await this.reports.overview(query);
+    const overview = await this.reports.overview(actor.organizationId, query);
     return Object.assign(new ReportOverviewDto(), {
       period: {
         from: overview.period.from.toISOString(),

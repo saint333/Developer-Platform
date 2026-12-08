@@ -3,18 +3,23 @@ import { Prisma } from "../../infrastructure/prisma/generated/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.module";
 import { AuditService } from "../audit";
 import { PermissionsService } from "../permissions";
-import { UsersService } from "../users";
 import type { CreateRoleInput, SetPermissionsInput, UpdateRoleInput } from "./dto/role.dto";
 
-const roleInclude = {
-  permissions: {
-    select: { permission: { select: { code: true } } },
-    orderBy: { permission: { code: "asc" } },
-  },
-  _count: { select: { users: true } },
-} satisfies Prisma.RoleInclude;
+/**
+ * El catálogo de roles y permisos es global; las asignaciones (`UserRole`) son por organización
+ * (ADR 026). El recuento de usuarios cuenta solo las asignaciones de la organización del contexto.
+ */
+function roleInclude(organizationId: string) {
+  return {
+    permissions: {
+      select: { permission: { select: { code: true } } },
+      orderBy: { permission: { code: "asc" as const } },
+    },
+    _count: { select: { users: { where: { organizationId } } } },
+  } satisfies Prisma.RoleInclude;
+}
 
-export type RoleRow = Prisma.RoleGetPayload<{ include: typeof roleInclude }>;
+export type RoleRow = Prisma.RoleGetPayload<{ include: ReturnType<typeof roleInclude> }>;
 
 /** Roles configurables en datos (AGENTS §11). */
 @Injectable()
@@ -22,23 +27,28 @@ export class RolesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
-    private readonly users: UsersService,
     private readonly permissions: PermissionsService,
   ) {}
 
-  async list(): Promise<RoleRow[]> {
-    return this.prisma.role.findMany({ include: roleInclude, orderBy: { name: "asc" } });
+  async list(organizationId: string): Promise<RoleRow[]> {
+    return this.prisma.role.findMany({
+      include: roleInclude(organizationId),
+      orderBy: { name: "asc" },
+    });
   }
 
-  async getById(id: string): Promise<RoleRow> {
-    const role = await this.prisma.role.findUnique({ where: { id }, include: roleInclude });
+  async getById(organizationId: string, id: string): Promise<RoleRow> {
+    const role = await this.prisma.role.findUnique({
+      where: { id },
+      include: roleInclude(organizationId),
+    });
     if (!role) {
       throw new NotFoundException("Rol no encontrado");
     }
     return role;
   }
 
-  async create(input: CreateRoleInput, actorId: string): Promise<RoleRow> {
+  async create(organizationId: string, input: CreateRoleInput, actorId: string): Promise<RoleRow> {
     const permissionIds = await this.resolvePermissionIds(input.permissionCodes);
     try {
       const role = await this.prisma.role.create({
@@ -47,9 +57,10 @@ export class RolesService {
           description: input.description ?? null,
           permissions: { create: permissionIds.map((permissionId) => ({ permissionId })) },
         },
-        include: roleInclude,
+        include: roleInclude(organizationId),
       });
       await this.audit.record({
+        organizationId,
         actorId,
         action: "role.created",
         entityType: "role",
@@ -62,8 +73,13 @@ export class RolesService {
     }
   }
 
-  async update(id: string, input: UpdateRoleInput, actorId: string): Promise<RoleRow> {
-    await this.getById(id);
+  async update(
+    organizationId: string,
+    id: string,
+    input: UpdateRoleInput,
+    actorId: string,
+  ): Promise<RoleRow> {
+    await this.getById(organizationId, id);
     try {
       const role = await this.prisma.role.update({
         where: { id },
@@ -71,9 +87,10 @@ export class RolesService {
           name: input.name?.toUpperCase(),
           description: input.description,
         },
-        include: roleInclude,
+        include: roleInclude(organizationId),
       });
       await this.audit.record({
+        organizationId,
         actorId,
         action: "role.updated",
         entityType: "role",
@@ -86,8 +103,13 @@ export class RolesService {
     }
   }
 
-  async setPermissions(id: string, input: SetPermissionsInput, actorId: string): Promise<RoleRow> {
-    await this.getById(id);
+  async setPermissions(
+    organizationId: string,
+    id: string,
+    input: SetPermissionsInput,
+    actorId: string,
+  ): Promise<RoleRow> {
+    await this.getById(organizationId, id);
     const permissionIds = await this.resolvePermissionIds(input.permissionCodes);
     await this.prisma.$transaction([
       this.prisma.rolePermission.deleteMany({ where: { roleId: id } }),
@@ -96,29 +118,42 @@ export class RolesService {
       }),
     ]);
     await this.audit.record({
+      organizationId,
       actorId,
       action: "role.permissions_set",
       entityType: "role",
       entityId: id,
       metadata: { permissions: input.permissionCodes },
     });
-    return this.getById(id);
+    return this.getById(organizationId, id);
   }
 
-  async assignToUser(roleId: string, userId: string, actorId: string): Promise<void> {
-    const [role] = await Promise.all([
+  async assignToUser(
+    organizationId: string,
+    roleId: string,
+    userId: string,
+    actorId: string,
+  ): Promise<void> {
+    const [role, membership] = await Promise.all([
       this.prisma.role.findUnique({ where: { id: roleId }, select: { id: true } }),
-      this.users.getById(userId),
+      this.prisma.organizationMember.findFirst({
+        where: { organizationId, userId, status: "ACTIVE" },
+        select: { id: true },
+      }),
     ]);
     if (!role) {
       throw new NotFoundException("Rol no encontrado");
     }
+    if (!membership) {
+      throw new NotFoundException("Usuario no encontrado");
+    }
     await this.prisma.userRole.upsert({
-      where: { userId_roleId: { userId, roleId } },
+      where: { userId_roleId_organizationId: { userId, roleId, organizationId } },
       update: {},
-      create: { userId, roleId },
+      create: { organizationId, userId, roleId },
     });
     await this.audit.record({
+      organizationId,
       actorId,
       action: "role.assigned",
       entityType: "user",
@@ -127,12 +162,20 @@ export class RolesService {
     });
   }
 
-  async removeFromUser(roleId: string, userId: string, actorId: string): Promise<void> {
-    const result = await this.prisma.userRole.deleteMany({ where: { userId, roleId } });
+  async removeFromUser(
+    organizationId: string,
+    roleId: string,
+    userId: string,
+    actorId: string,
+  ): Promise<void> {
+    const result = await this.prisma.userRole.deleteMany({
+      where: { organizationId, userId, roleId },
+    });
     if (result.count === 0) {
       throw new NotFoundException("El usuario no tiene ese rol");
     }
     await this.audit.record({
+      organizationId,
       actorId,
       action: "role.unassigned",
       entityType: "user",

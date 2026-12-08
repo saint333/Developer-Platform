@@ -17,10 +17,7 @@ describe("AuthController POST /auth/login (límite de intentos)", () => {
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [
-        ThrottlerModule.forRoot([
-          { name: "default", ttl: 60_000, limit: 1000 },
-          { name: "login", ttl: 15 * 60 * 1000, limit: LIMIT },
-        ]),
+        ThrottlerModule.forRoot([{ name: "default", ttl: 60_000, limit: 1000 }]),
       ],
       controllers: [AuthController],
       providers: [

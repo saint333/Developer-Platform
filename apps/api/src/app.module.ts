@@ -2,7 +2,6 @@ import { Module } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { LoggerModule } from "nestjs-pino";
-import { loadEnv } from "./config/env";
 import { AuthModule } from "./modules/auth";
 import { HealthModule } from "./modules/health/health.module";
 import { UsersModule } from "./modules/users";
@@ -35,10 +34,9 @@ import { SecurityModule } from "./common/security/security.module";
         },
       },
     }),
-    ThrottlerModule.forRoot([
-      { name: "default", ttl: 60_000, limit: 120 },
-      { name: "login", ttl: 15 * 60 * 1000, limit: loadEnv().LOGIN_THROTTLE_LIMIT },
-    ]),
+    // Solo se registra el límite general: el estricto de login se aplica en esa ruta con @Throttle.
+    // Un throttler con nombre adicional se aplicaría a TODAS las rutas (lo haría el guard global).
+    ThrottlerModule.forRoot([{ name: "default", ttl: 60_000, limit: 120 }]),
     PrismaModule,
     SecurityModule,
     AuthModule,

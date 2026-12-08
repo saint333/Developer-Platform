@@ -20,7 +20,7 @@ const warehouseSelect = {
 
 export type WarehouseRow = Prisma.WarehouseGetPayload<{ select: typeof warehouseSelect }>;
 
-/** Casos de uso de almacenes. Sin borrado físico: se activan o desactivan. */
+/** Casos de uso de almacenes. Sin borrado físico: se activan o desactivan. Todo se filtra por organización. */
 @Injectable()
 export class WarehousesService {
   constructor(
@@ -28,8 +28,12 @@ export class WarehousesService {
     private readonly audit: AuditService,
   ) {}
 
-  async list(query: ListWarehousesQuery): Promise<{ items: WarehouseRow[]; total: number }> {
+  async list(
+    organizationId: string,
+    query: ListWarehousesQuery,
+  ): Promise<{ items: WarehouseRow[]; total: number }> {
     const where: Prisma.WarehouseWhereInput = {
+      organizationId,
       ...(query.search
         ? {
             OR: [
@@ -53,9 +57,9 @@ export class WarehousesService {
     return { items, total };
   }
 
-  async getById(id: string): Promise<WarehouseRow> {
-    const warehouse = await this.prisma.warehouse.findUnique({
-      where: { id },
+  async getById(organizationId: string, id: string): Promise<WarehouseRow> {
+    const warehouse = await this.prisma.warehouse.findFirst({
+      where: { id, organizationId },
       select: warehouseSelect,
     });
     if (!warehouse) {
@@ -64,18 +68,23 @@ export class WarehousesService {
     return warehouse;
   }
 
-  async ensureExists(id: string): Promise<void> {
-    await this.getById(id);
+  async ensureExists(organizationId: string, id: string): Promise<void> {
+    await this.getById(organizationId, id);
   }
 
-  async create(input: CreateWarehouseInput, actorId: string): Promise<WarehouseRow> {
+  async create(
+    organizationId: string,
+    input: CreateWarehouseInput,
+    actorId: string,
+  ): Promise<WarehouseRow> {
     try {
       const warehouse = await this.prisma.warehouse.create({
-        data: { code: input.code, name: input.name },
+        data: { organizationId, code: input.code, name: input.name },
         select: warehouseSelect,
       });
       await this.audit.record({
         actorId,
+        organizationId,
         action: "warehouse.created",
         entityType: "warehouse",
         entityId: warehouse.id,
@@ -86,15 +95,21 @@ export class WarehousesService {
     }
   }
 
-  async update(id: string, input: UpdateWarehouseInput, actorId: string): Promise<WarehouseRow> {
-    await this.getById(id);
+  async update(
+    organizationId: string,
+    id: string,
+    input: UpdateWarehouseInput,
+    actorId: string,
+  ): Promise<WarehouseRow> {
+    await this.getById(organizationId, id);
     const warehouse = await this.prisma.warehouse.update({
-      where: { id },
+      where: { id, organizationId },
       data: { name: input.name },
       select: warehouseSelect,
     });
     await this.audit.record({
       actorId,
+      organizationId,
       action: "warehouse.updated",
       entityType: "warehouse",
       entityId: id,
@@ -104,18 +119,20 @@ export class WarehousesService {
   }
 
   async updateStatus(
+    organizationId: string,
     id: string,
     input: UpdateWarehouseStatusInput,
     actorId: string,
   ): Promise<WarehouseRow> {
-    await this.getById(id);
+    await this.getById(organizationId, id);
     const warehouse = await this.prisma.warehouse.update({
-      where: { id },
+      where: { id, organizationId },
       data: { isActive: input.isActive },
       select: warehouseSelect,
     });
     await this.audit.record({
       actorId,
+      organizationId,
       action: input.isActive ? "warehouse.activated" : "warehouse.deactivated",
       entityType: "warehouse",
       entityId: id,

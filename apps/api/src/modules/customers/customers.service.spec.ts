@@ -5,6 +5,8 @@ import type { AuditService } from "../audit";
 import { createCustomerSchema, updateCustomerSchema } from "./dto/customer-input.dto";
 import { CustomersService } from "./customers.service";
 
+const ORG = "org-1";
+
 describe("CustomersService", () => {
   const row = {
     id: "cu1",
@@ -24,7 +26,7 @@ describe("CustomersService", () => {
       customer: {
         findMany: jest.fn().mockResolvedValue([row]),
         count: jest.fn().mockResolvedValue(1),
-        findUnique: jest.fn().mockResolvedValue(row),
+        findFirst: jest.fn().mockResolvedValue(row),
         create: jest.fn().mockResolvedValue(row),
         update: jest.fn().mockResolvedValue(row),
       },
@@ -40,10 +42,11 @@ describe("CustomersService", () => {
 
   it("crea el cliente con campos opcionales nulos y audita", async () => {
     const { service, prisma, audit } = build();
-    await service.create({ code: "CLI-001", name: "María López" }, "admin");
+    await service.create(ORG, { code: "CLI-001", name: "María López" }, "admin");
     expect(prisma.customer.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: {
+          organizationId: ORG,
           code: "CLI-001",
           name: "María López",
           taxId: null,
@@ -54,7 +57,7 @@ describe("CustomersService", () => {
       }),
     );
     expect(audit.record).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "customer.created", actorId: "admin" }),
+      expect.objectContaining({ action: "customer.created", actorId: "admin", organizationId: ORG }),
     );
   });
 
@@ -67,19 +70,19 @@ describe("CustomersService", () => {
       }),
     );
     await expect(
-      service.create({ code: "CLI-001", name: "Repetido" }, "admin"),
+      service.create(ORG, { code: "CLI-001", name: "Repetido" }, "admin"),
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
-  it("responde 404 si el cliente no existe", async () => {
+  it("responde 404 si el cliente no existe en la organización", async () => {
     const { service, prisma } = build();
-    prisma.customer.findUnique.mockResolvedValue(null);
-    await expect(service.getById("nope")).rejects.toBeInstanceOf(NotFoundException);
+    prisma.customer.findFirst.mockResolvedValue(null);
+    await expect(service.getById(ORG, "nope")).rejects.toBeInstanceOf(NotFoundException);
   });
 
-  it("busca por nombre, código o documento y filtra por estado", async () => {
+  it("busca por nombre, código o documento y filtra por organización y estado", async () => {
     const { service, prisma } = build();
-    const result = await service.list({
+    const result = await service.list(ORG, {
       page: 1,
       pageSize: 20,
       search: "mar",
@@ -88,14 +91,14 @@ describe("CustomersService", () => {
     expect(result.total).toBe(1);
     expect(prisma.customer.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { OR: expect.any(Array) as unknown, isActive: false },
+        where: { organizationId: ORG, OR: expect.any(Array) as unknown, isActive: false },
       }),
     );
   });
 
   it("permite vaciar campos opcionales al actualizar", async () => {
     const { service, prisma, audit } = build();
-    await service.update("cu1", { email: null, phone: null }, "admin");
+    await service.update(ORG, "cu1", { email: null, phone: null }, "admin");
     expect(prisma.customer.update).toHaveBeenCalledWith(
       expect.objectContaining({
         data: {
@@ -109,13 +112,13 @@ describe("CustomersService", () => {
       }),
     );
     expect(audit.record).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "customer.updated", entityId: "cu1" }),
+      expect.objectContaining({ action: "customer.updated", entityId: "cu1", organizationId: ORG }),
     );
   });
 
   it("audita la desactivación", async () => {
     const { service, audit } = build();
-    await service.updateStatus("cu1", { isActive: false }, "admin");
+    await service.updateStatus(ORG, "cu1", { isActive: false }, "admin");
     expect(audit.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: "customer.deactivated", entityId: "cu1" }),
     );

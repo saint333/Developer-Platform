@@ -29,6 +29,7 @@ export interface UploadInput {
 /** Identidad mínima necesaria para autorizar el acceso a un archivo. */
 export interface FileActor {
   id: string;
+  organizationId: string;
   permissions: string[];
 }
 
@@ -100,7 +101,7 @@ export class FilesService {
     @Inject(FILE_STORAGE) private readonly storage: FileStorage,
   ) {}
 
-  async upload(ownerId: string, input: UploadInput): Promise<StoredFile> {
+  async upload(organizationId: string, ownerId: string, input: UploadInput): Promise<StoredFile> {
     validateUpload(input, loadEnv().FILES_MAX_SIZE_BYTES);
 
     // La clave es un UUID: el nombre original nunca forma parte de la ruta en disco.
@@ -109,6 +110,7 @@ export class FilesService {
 
     const file = await this.prisma.storedFile.create({
       data: {
+        organizationId,
         ownerId,
         originalName: input.originalName,
         mimeType: input.mimeType,
@@ -117,6 +119,7 @@ export class FilesService {
       },
     });
     await this.audit.record({
+      organizationId,
       actorId: ownerId,
       action: "file.uploaded",
       entityType: "file",
@@ -127,7 +130,10 @@ export class FilesService {
   }
 
   async listForUser(actor: FileActor, query: ListFilesQuery): Promise<{ items: StoredFile[]; total: number }> {
-    const where = actor.permissions.includes("files.read") ? {} : { ownerId: actor.id };
+    const where = {
+      organizationId: actor.organizationId,
+      ...(actor.permissions.includes("files.read") ? {} : { ownerId: actor.id }),
+    };
     const [items, total] = await this.prisma.$transaction([
       this.prisma.storedFile.findMany({
         where,
@@ -141,7 +147,7 @@ export class FilesService {
   }
 
   async getForUser(actor: FileActor, id: string): Promise<StoredFile> {
-    const file = await this.findOrThrow(id);
+    const file = await this.findOrThrow(actor.organizationId, id);
     this.assertAccess(actor, file, "files.read");
     return file;
   }
@@ -153,11 +159,12 @@ export class FilesService {
   }
 
   async deleteForUser(actor: FileActor, id: string): Promise<void> {
-    const file = await this.findOrThrow(id);
+    const file = await this.findOrThrow(actor.organizationId, id);
     this.assertAccess(actor, file, "files.delete");
     await this.storage.delete(file.storageKey);
     await this.prisma.storedFile.delete({ where: { id } });
     await this.audit.record({
+      organizationId: actor.organizationId,
       actorId: actor.id,
       action: "file.deleted",
       entityType: "file",
@@ -166,8 +173,9 @@ export class FilesService {
     });
   }
 
-  private async findOrThrow(id: string): Promise<StoredFile> {
-    const file = await this.prisma.storedFile.findUnique({ where: { id } });
+  /** Un archivo de otra organización no existe para esta: se responde 404, no 403. */
+  private async findOrThrow(organizationId: string, id: string): Promise<StoredFile> {
+    const file = await this.prisma.storedFile.findFirst({ where: { id, organizationId } });
     if (!file) {
       throw new NotFoundException("Archivo no encontrado");
     }

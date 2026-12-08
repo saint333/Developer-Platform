@@ -49,9 +49,10 @@ export class WarehousesController {
   @ApiForbiddenResponse({ description: "Falta el permiso warehouses.read" })
   @ApiUnauthorizedResponse({ description: "Token ausente o no válido" })
   async list(
+    @CurrentUser() actor: AuthenticatedUser,
     @Query(new ZodValidationPipe(listWarehousesQuerySchema)) query: ListWarehousesQuery,
   ): Promise<PaginatedWarehousesDto> {
-    const result = await this.warehouses.list(query);
+    const result = await this.warehouses.list(actor.organizationId, query);
     return Object.assign(new PaginatedWarehousesDto(), {
       items: result.items.map(toDto),
       total: result.total,
@@ -64,8 +65,8 @@ export class WarehousesController {
   @RequirePermissions("warehouses.read")
   @ApiOkResponse({ type: WarehouseResponseDto })
   @ApiNotFoundResponse({ description: "Almacén no encontrado" })
-  async get(@Param("id") id: string): Promise<WarehouseResponseDto> {
-    return toDto(await this.warehouses.getById(id));
+  async get(@CurrentUser() actor: AuthenticatedUser, @Param("id") id: string): Promise<WarehouseResponseDto> {
+    return toDto(await this.warehouses.getById(actor.organizationId, id));
   }
 
   @Post()
@@ -77,7 +78,7 @@ export class WarehousesController {
     @CurrentUser() actor: AuthenticatedUser,
     @Body(new ZodValidationPipe(createWarehouseSchema)) body: CreateWarehouseInput,
   ): Promise<WarehouseResponseDto> {
-    return toDto(await this.warehouses.create(body, actor.id));
+    return toDto(await this.warehouses.create(actor.organizationId, body, actor.id));
   }
 
   @Patch(":id")
@@ -90,7 +91,7 @@ export class WarehousesController {
     @CurrentUser() actor: AuthenticatedUser,
     @Body(new ZodValidationPipe(updateWarehouseSchema)) body: UpdateWarehouseInput,
   ): Promise<WarehouseResponseDto> {
-    return toDto(await this.warehouses.update(id, body, actor.id));
+    return toDto(await this.warehouses.update(actor.organizationId, id, body, actor.id));
   }
 
   @Patch(":id/status")
@@ -103,7 +104,7 @@ export class WarehousesController {
     @CurrentUser() actor: AuthenticatedUser,
     @Body(new ZodValidationPipe(updateWarehouseStatusSchema)) body: UpdateWarehouseStatusInput,
   ): Promise<WarehouseResponseDto> {
-    return toDto(await this.warehouses.updateStatus(id, body, actor.id));
+    return toDto(await this.warehouses.updateStatus(actor.organizationId, id, body, actor.id));
   }
 }
 

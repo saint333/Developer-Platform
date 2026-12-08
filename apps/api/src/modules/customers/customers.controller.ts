@@ -49,9 +49,10 @@ export class CustomersController {
   @ApiForbiddenResponse({ description: "Falta el permiso customers.read" })
   @ApiUnauthorizedResponse({ description: "Token ausente o no válido" })
   async list(
+    @CurrentUser() actor: AuthenticatedUser,
     @Query(new ZodValidationPipe(listCustomersQuerySchema)) query: ListCustomersQuery,
   ): Promise<PaginatedCustomersDto> {
-    const result = await this.customers.list(query);
+    const result = await this.customers.list(actor.organizationId, query);
     return Object.assign(new PaginatedCustomersDto(), {
       items: result.items.map(toDto),
       total: result.total,
@@ -64,8 +65,11 @@ export class CustomersController {
   @RequirePermissions("customers.read")
   @ApiOkResponse({ type: CustomerResponseDto })
   @ApiNotFoundResponse({ description: "Cliente no encontrado" })
-  async get(@Param("id") id: string): Promise<CustomerResponseDto> {
-    return toDto(await this.customers.getById(id));
+  async get(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param("id") id: string,
+  ): Promise<CustomerResponseDto> {
+    return toDto(await this.customers.getById(actor.organizationId, id));
   }
 
   @Post()
@@ -77,7 +81,7 @@ export class CustomersController {
     @CurrentUser() actor: AuthenticatedUser,
     @Body(new ZodValidationPipe(createCustomerSchema)) body: CreateCustomerInput,
   ): Promise<CustomerResponseDto> {
-    return toDto(await this.customers.create(body, actor.id));
+    return toDto(await this.customers.create(actor.organizationId, body, actor.id));
   }
 
   @Patch(":id")
@@ -90,7 +94,7 @@ export class CustomersController {
     @CurrentUser() actor: AuthenticatedUser,
     @Body(new ZodValidationPipe(updateCustomerSchema)) body: UpdateCustomerInput,
   ): Promise<CustomerResponseDto> {
-    return toDto(await this.customers.update(id, body, actor.id));
+    return toDto(await this.customers.update(actor.organizationId, id, body, actor.id));
   }
 
   @Patch(":id/status")
@@ -103,7 +107,7 @@ export class CustomersController {
     @CurrentUser() actor: AuthenticatedUser,
     @Body(new ZodValidationPipe(updateCustomerStatusSchema)) body: UpdateCustomerStatusInput,
   ): Promise<CustomerResponseDto> {
-    return toDto(await this.customers.updateStatus(id, body, actor.id));
+    return toDto(await this.customers.updateStatus(actor.organizationId, id, body, actor.id));
   }
 }
 

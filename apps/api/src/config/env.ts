@@ -18,6 +18,8 @@ const envSchema = z.object({
   LOGIN_THROTTLE_LIMIT: z.coerce.number().int().positive().default(5),
   FILES_STORAGE_DIR: z.string().min(1).default("./storage"),
   FILES_MAX_SIZE_BYTES: z.coerce.number().int().positive().default(5 * 1024 * 1024),
+  /** single: una organización predeterminada sin selector. multi: X-Organization-Id validado (ADR 026). */
+  TENANCY_MODE: z.enum(["single", "multi"]).default("multi"),
 });
 
 export type Env = z.infer<typeof envSchema>;
