@@ -26,6 +26,7 @@ describe("UsersService", () => {
         update: jest.fn().mockResolvedValue(row),
       },
       session: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      organizationMember: { findFirst: jest.fn().mockResolvedValue(null) },
       $transaction: jest.fn().mockResolvedValue([[row], 1]),
     };
     const passwords = new PasswordService();
@@ -107,6 +108,15 @@ describe("UsersService", () => {
     expect(audit.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: "user.password_reset", organizationId: ORG }),
     );
+  });
+
+  it("rechaza cambiar un usuario que es miembro activo de otra organización", async () => {
+    const { service, prisma } = build();
+    prisma.organizationMember.findFirst.mockResolvedValueOnce({ id: "m2" });
+    await expect(service.updateStatus(ORG, "u1", { isActive: false }, "admin")).rejects.toThrow(
+      "otra organización",
+    );
+    expect(prisma.user.update).not.toHaveBeenCalled();
   });
 
   it("registra la desactivación con auditoría", async () => {

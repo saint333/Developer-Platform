@@ -5,6 +5,9 @@ import { PrismaService } from "../../infrastructure/prisma/prisma.module";
 /** Id fijo de la organización predeterminada (migración multiempresa, ADR 026). */
 export const DEFAULT_ORGANIZATION_ID = "00000000-0000-4000-8000-000000000001";
 
+/** Formato UUID canónico (8-4-4-4-12). */
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export interface OrganizationAccess {
   organizationId: string;
   permissions: string[];
@@ -63,7 +66,7 @@ export class OrganizationContextService {
 
   private readHeader(value: string | string[] | undefined): string {
     const raw = Array.isArray(value) ? value[0] : value;
-    if (!raw || !/^[0-9a-f-]{36}$/i.test(raw)) {
+    if (!raw || !UUID_PATTERN.test(raw)) {
       throw new BadRequestException("Cabecera X-Organization-Id obligatoria y válida en modo multi");
     }
     return raw;

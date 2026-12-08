@@ -1,19 +1,23 @@
 import { Controller, Get, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOkResponse, ApiTags, ApiUnauthorizedResponse } from "@nestjs/swagger";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
-import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
-import type { AuthenticatedUser } from "../auth/infrastructure/jwt.strategy";
+import { IdentityGuard } from "../../common/guards/identity.guard";
+import type { IdentityUser } from "../auth/infrastructure/identity.strategy";
 import { OrganizationContextService } from "./organization-context.service";
 
-/** Modo de tenancy y organizaciones del usuario; solo lectura, sin datos de otras organizaciones (ADR 026). */
+/**
+ * Modo de tenancy y organizaciones del usuario; solo lectura, sin datos de otras organizaciones (ADR 026).
+ * Estos dos endpoints usan solo identidad: son los que permiten elegir organización, así que no pueden
+ * exigir una organización ya resuelta (ADR 027).
+ */
 @ApiTags("organizations")
 @ApiBearerAuth()
 @Controller("organizations")
-@UseGuards(JwtAuthGuard)
 export class OrganizationsController {
   constructor(private readonly organizations: OrganizationContextService) {}
 
   @Get("context")
+  @UseGuards(IdentityGuard)
   @ApiOkResponse({ description: "Modo de tenancy y si el selector de organización está activo" })
   @ApiUnauthorizedResponse({ description: "Token ausente o no válido" })
   context(): { tenancyMode: "single" | "multi"; selectorEnabled: boolean } {
@@ -22,10 +26,11 @@ export class OrganizationsController {
   }
 
   @Get("me")
+  @UseGuards(IdentityGuard)
   @ApiOkResponse({ description: "Organizaciones activas del usuario autenticado" })
   @ApiUnauthorizedResponse({ description: "Token ausente o no válido" })
   mine(
-    @CurrentUser() actor: AuthenticatedUser,
+    @CurrentUser() actor: IdentityUser,
   ): Promise<{ items: { id: string; name: string; slug: string }[] }> {
     return this.organizations.listMemberships(actor.id).then((items) => ({ items }));
   }

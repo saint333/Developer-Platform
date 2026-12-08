@@ -122,7 +122,7 @@ export class CategoriesService {
     await this.getById(organizationId, id);
     try {
       const category = await this.prisma.category.update({
-        where: { id },
+        where: { id, organizationId },
         data: {
           name: input.name,
           slug: input.slug,
@@ -152,7 +152,7 @@ export class CategoriesService {
   ): Promise<CategoryRow> {
     await this.getById(organizationId, id);
     const category = await this.prisma.category.update({
-      where: { id },
+      where: { id, organizationId },
       data: { isActive: input.isActive },
       select: categorySelect,
     });

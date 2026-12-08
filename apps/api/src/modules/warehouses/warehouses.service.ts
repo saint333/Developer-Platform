@@ -103,7 +103,7 @@ export class WarehousesService {
   ): Promise<WarehouseRow> {
     await this.getById(organizationId, id);
     const warehouse = await this.prisma.warehouse.update({
-      where: { id },
+      where: { id, organizationId },
       data: { name: input.name },
       select: warehouseSelect,
     });
@@ -126,7 +126,7 @@ export class WarehousesService {
   ): Promise<WarehouseRow> {
     await this.getById(organizationId, id);
     const warehouse = await this.prisma.warehouse.update({
-      where: { id },
+      where: { id, organizationId },
       data: { isActive: input.isActive },
       select: warehouseSelect,
     });

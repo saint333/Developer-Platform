@@ -121,7 +121,7 @@ export class ProductsService {
     }
     try {
       const product = await this.prisma.product.update({
-        where: { id },
+        where: { id, organizationId },
         data: {
           sku: input.sku,
           name: input.name,
@@ -159,7 +159,7 @@ export class ProductsService {
   ): Promise<ProductRow> {
     await this.getById(organizationId, id);
     const product = await this.prisma.product.update({
-      where: { id },
+      where: { id, organizationId },
       data: { isActive: input.isActive },
       select: productSelect,
     });

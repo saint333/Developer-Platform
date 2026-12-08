@@ -51,7 +51,7 @@ export class AuthController {
 
   @Post("login")
   @HttpCode(HttpStatus.OK)
-  @Throttle({ login: { limit: loadEnv().LOGIN_THROTTLE_LIMIT, ttl: 15 * 60 * 1000 } })
+  @Throttle({ default: { limit: loadEnv().LOGIN_THROTTLE_LIMIT, ttl: 15 * 60 * 1000 } })
   @ApiBody({ type: LoginDto })
   @ApiOkResponse({ type: TokenResponseDto })
   @ApiUnauthorizedResponse({ description: "Credenciales no válidas" })

@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "../../infrastructure/prisma/generated/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.module";
 import { PasswordService } from "../../common/security/password.service";
@@ -106,6 +106,7 @@ export class UsersService {
     actorId: string,
   ): Promise<UserRow> {
     await this.getById(organizationId, id);
+    await assertNotSharedWithOtherOrganization(this.prisma, organizationId, id, actorId);
     try {
       const passwordHash = input.password ? await this.passwords.hash(input.password) : undefined;
       const user = await this.prisma.user.update({
@@ -149,6 +150,7 @@ export class UsersService {
     actorId: string,
   ): Promise<UserRow> {
     await this.getById(organizationId, id);
+    await assertNotSharedWithOtherOrganization(this.prisma, organizationId, id, actorId);
     const user = await this.prisma.user.update({
       where: { id },
       data: { isActive: input.isActive },
@@ -162,6 +164,28 @@ export class UsersService {
       entityId: id,
     });
     return user;
+  }
+}
+
+/**
+ * La identidad es global: un administrador de una organización no puede cambiar credenciales ni
+ * el estado de un usuario que también es miembro activo de otra (ADR 026). El propio usuario sí puede.
+ */
+async function assertNotSharedWithOtherOrganization(
+  prisma: PrismaService,
+  organizationId: string,
+  id: string,
+  actorId: string,
+): Promise<void> {
+  if (actorId === id) {
+    return;
+  }
+  const other = await prisma.organizationMember.findFirst({
+    where: { userId: id, status: "ACTIVE", organizationId: { not: organizationId } },
+    select: { id: true },
+  });
+  if (other) {
+    throw new ForbiddenException("El usuario pertenece a otra organización y no puede modificarse desde esta");
   }
 }
 

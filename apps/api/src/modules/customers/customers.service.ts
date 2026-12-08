@@ -113,7 +113,7 @@ export class CustomersService {
     await this.getById(organizationId, id);
     try {
       const customer = await this.prisma.customer.update({
-        where: { id },
+        where: { id, organizationId },
         data: {
           code: input.code,
           name: input.name,
@@ -146,7 +146,7 @@ export class CustomersService {
   ): Promise<CustomerRow> {
     await this.getById(organizationId, id);
     const customer = await this.prisma.customer.update({
-      where: { id },
+      where: { id, organizationId },
       data: { isActive: input.isActive },
       select: customerSelect,
     });

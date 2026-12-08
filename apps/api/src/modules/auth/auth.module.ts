@@ -7,6 +7,7 @@ import { OrganizationsModule } from "../organizations/organizations.module";
 import { AuthService } from "./application/auth.service";
 import { SessionService } from "./application/session.service";
 import { AuthController } from "./presentation/auth.controller";
+import { IdentityStrategy } from "./infrastructure/identity.strategy";
 import { JwtStrategy } from "./infrastructure/jwt.strategy";
 
 @Module({
@@ -20,7 +21,7 @@ import { JwtStrategy } from "./infrastructure/jwt.strategy";
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, SessionService, JwtStrategy],
+  providers: [AuthService, SessionService, JwtStrategy, IdentityStrategy],
   exports: [AuthService, SessionService],
 })
 export class AuthModule {}

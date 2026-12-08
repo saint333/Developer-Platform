@@ -12,6 +12,8 @@ import { PurchasesService } from "../purchases/purchases.service";
 import { ReportsService } from "../reports/reports.service";
 import { SalesService } from "../sales/sales.service";
 import { SuppliersService } from "../suppliers/suppliers.service";
+import { PasswordService } from "../../common/security/password.service";
+import { UsersService } from "../users/users.service";
 import { WarehousesService } from "../warehouses/warehouses.service";
 import { DEFAULT_ORGANIZATION_ID, OrganizationContextService } from "./organization-context.service";
 
@@ -321,6 +323,30 @@ describeIfDb("Aislamiento multiempresa (integración con PostgreSQL)", () => {
         }),
       );
       expect(overviewA.sales.count).not.toBe(overviewB.sales.count);
+    });
+  });
+
+  describe("Usuarios compartidos entre organizaciones", () => {
+    it("un administrador de A no puede cambiar el estado ni la contraseña de un usuario de B", async () => {
+      // USER_B es miembro de A y de B: el caso que el parche debe bloquear.
+      await prisma.organizationMember.upsert({
+        where: { organizationId_userId: { organizationId: ORG_A, userId: USER_B } },
+        update: { status: "ACTIVE" },
+        create: { organizationId: ORG_A, userId: USER_B, status: "ACTIVE" },
+      });
+      const users = new UsersService(
+        prisma as unknown as PrismaService,
+        new PasswordService(),
+        new AuditService(prisma as unknown as PrismaService),
+      );
+      await expect(users.updateStatus(ORG_A, USER_B, { isActive: false }, ACTOR_A)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      await expect(
+        users.update(ORG_A, USER_B, { password: "NuevaClave-123456" }, ACTOR_A),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      const unchanged = await prisma.user.findUniqueOrThrow({ where: { id: USER_B } });
+      expect(unchanged.isActive).toBe(true);
     });
   });
 });
