@@ -59,3 +59,10 @@ Un SaaS multi-tenant necesita el aislamiento en la capa de datos y de autorizaci
 - Un cambio de modo (`single` → `multi`) no requiere migración de datos, pero la cabecera pasa a ser obligatoria.
 - RLS queda como defensa adicional pendiente, con un ADR propio.
 - Las organizaciones no tienen pantallas de administración en esta fase; se crean por datos o seed.
+
+## Addendum (2026-12-08)
+
+- **Valor por defecto de `TENANCY_MODE`:** `multi`. Una instalación de una sola empresa funciona igualmente: el usuario es miembro de la organización predeterminada, el frontend la selecciona al iniciar sesión y el selector no aparece porque solo hay una membresía. Para forzar el modo anterior, `TENANCY_MODE=single` en `.env`.
+- **Identidad global y administración:** la identidad (`User`) es global, pero un administrador de una organización no puede cambiar contraseña ni estado de un usuario que sea miembro `ACTIVE` de otra; el propio usuario sí puede actualizar su perfil. Está implementado en `users.service.ts` y cubierto por pruebas de unidad e integración.
+- **Notificaciones:** pertenecen al usuario, no a la organización (`notifications` no tiene `organization_id`). Un mismo usuario ve sus notificaciones en cualquiera de sus organizaciones; no hay fuga de datos de negocio porque el registro es suyo. Se mantiene así deliberadamente.
+- **Arranque del contexto:** el descubrimiento de organizaciones usa una vía de solo identidad. Ver ADR 027.
