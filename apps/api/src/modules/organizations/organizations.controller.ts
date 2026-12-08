@@ -18,7 +18,17 @@ export class OrganizationsController {
 
   @Get("context")
   @UseGuards(IdentityGuard)
-  @ApiOkResponse({ description: "Modo de tenancy y si el selector de organización está activo" })
+  @ApiOkResponse({
+    description: "Modo de tenancy y si el selector de organización está activo",
+    schema: {
+      type: "object",
+      required: ["tenancyMode", "selectorEnabled"],
+      properties: {
+        tenancyMode: { type: "string", enum: ["single", "multi"] },
+        selectorEnabled: { type: "boolean" },
+      },
+    },
+  })
   @ApiUnauthorizedResponse({ description: "Token ausente o no válido" })
   context(): { tenancyMode: "single" | "multi"; selectorEnabled: boolean } {
     const tenancyMode = this.organizations.tenancyMode();
@@ -27,7 +37,27 @@ export class OrganizationsController {
 
   @Get("me")
   @UseGuards(IdentityGuard)
-  @ApiOkResponse({ description: "Organizaciones activas del usuario autenticado" })
+  @ApiOkResponse({
+    description: "Organizaciones activas del usuario autenticado",
+    schema: {
+      type: "object",
+      required: ["items"],
+      properties: {
+        items: {
+          type: "array",
+          items: {
+            type: "object",
+            required: ["id", "name", "slug"],
+            properties: {
+              id: { type: "string", format: "uuid" },
+              name: { type: "string" },
+              slug: { type: "string" },
+            },
+          },
+        },
+      },
+    },
+  })
   @ApiUnauthorizedResponse({ description: "Token ausente o no válido" })
   mine(
     @CurrentUser() actor: IdentityUser,
