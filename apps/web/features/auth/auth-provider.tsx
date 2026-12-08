@@ -27,6 +27,8 @@ type AuthContextValue = {
 
 const ORGANIZATION_STORAGE_KEY = "active-organization-id";
 
+type OrganizationList = { items: { id: string }[] };
+
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 /**
@@ -38,8 +40,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [organizationId, setOrganizationId] = useState<string | null>(null);
   const tokenRef = useRef<string | null>(null);
 
-  useEffect(() => {
-    setOrganizationId(window.sessionStorage.getItem(ORGANIZATION_STORAGE_KEY));
+  /**
+   * Fija la organización activa antes de dar la sesión por autenticada (ADR 027): así ninguna consulta
+   * de datos sale sin `X-Organization-Id`. Se conserva la elegida si sigue siendo válida; si no, la primera.
+   */
+  const resolveOrganization = useCallback(async (token: string): Promise<string | null> => {
+    try {
+      const list = await apiRequest<OrganizationList>("/organizations/me", {}, token);
+      const stored = window.sessionStorage.getItem(ORGANIZATION_STORAGE_KEY);
+      const ids = list.items.map((item) => item.id);
+      const next = stored && ids.includes(stored) ? stored : (ids[0] ?? null);
+      if (next) {
+        window.sessionStorage.setItem(ORGANIZATION_STORAGE_KEY, next);
+      } else {
+        window.sessionStorage.removeItem(ORGANIZATION_STORAGE_KEY);
+      }
+      return next;
+    } catch {
+      return window.sessionStorage.getItem(ORGANIZATION_STORAGE_KEY);
+    }
   }, []);
 
   const selectOrganization = useCallback((next: string) => {
@@ -62,21 +81,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    void ensureToken().then((token) => {
+    void ensureToken().then(async (token) => {
+      if (!token) {
+        if (active) {
+          setStatus("anonymous");
+        }
+        return;
+      }
+      const organization = await resolveOrganization(token);
       if (active) {
-        setStatus(token ? "authenticated" : "anonymous");
+        setOrganizationId(organization);
+        setStatus("authenticated");
       }
     });
     return () => {
       active = false;
     };
-  }, [ensureToken]);
+  }, [ensureToken, resolveOrganization]);
 
-  const signIn = useCallback(async (email: string, password: string) => {
-    const tokens = await login(email, password);
-    tokenRef.current = tokens.accessToken;
-    setStatus("authenticated");
-  }, []);
+  const signIn = useCallback(
+    async (email: string, password: string) => {
+      const tokens = await login(email, password);
+      tokenRef.current = tokens.accessToken;
+      setOrganizationId(await resolveOrganization(tokens.accessToken));
+      setStatus("authenticated");
+    },
+    [resolveOrganization],
+  );
 
   const signOut = useCallback(async () => {
     const csrfToken = readCookie(CSRF_COOKIE);
@@ -86,6 +117,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     } finally {
       tokenRef.current = null;
+      setOrganizationId(null);
       setStatus("anonymous");
     }
   }, []);

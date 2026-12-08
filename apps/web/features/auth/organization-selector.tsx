@@ -7,8 +7,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@saint333/ui";
-import { useQuery } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect } from "react";
 
 import { useAuth } from "./auth-provider";
 
@@ -21,6 +21,21 @@ type OrganizationList = { items: { id: string; name: string; slug: string }[] };
  */
 export function OrganizationSelector() {
   const { status, request, organizationId, selectOrganization } = useAuth();
+  const queryClient = useQueryClient();
+
+  // Las consultas de datos no llevan organizationId en su clave: al cambiar de organización se descartan
+  // para que no se muestren registros de la anterior (las de contexto y lista de organizaciones se conservan).
+  const switchOrganization = useCallback(
+    (next: string) => {
+      if (next !== organizationId) {
+        queryClient.removeQueries({
+          predicate: (query) => query.queryKey[0] !== "organizations",
+        });
+      }
+      selectOrganization(next);
+    },
+    [organizationId, queryClient, selectOrganization],
+  );
 
   const context = useQuery({
     queryKey: ["organizations", "context"],
@@ -39,16 +54,16 @@ export function OrganizationSelector() {
   useEffect(() => {
     const first = items[0];
     if (context.data?.selectorEnabled && first && !items.some((item) => item.id === organizationId)) {
-      selectOrganization(first.id);
+      switchOrganization(first.id);
     }
-  }, [context.data, items, organizationId, selectOrganization]);
+  }, [context.data, items, organizationId, switchOrganization]);
 
-  if (!context.data?.selectorEnabled || items.length === 0) {
+  if (!context.data?.selectorEnabled || items.length === 0 || !organizationId) {
     return null;
   }
 
   return (
-    <Select value={organizationId ?? undefined} onValueChange={selectOrganization}>
+    <Select value={organizationId} onValueChange={switchOrganization}>
       <SelectTrigger aria-label="Organización" className="w-56">
         <SelectValue placeholder="Elige una organización" />
       </SelectTrigger>
