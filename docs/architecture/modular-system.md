@@ -18,9 +18,18 @@ permanentes, en [AGENTS.md](../../AGENTS.md).
 | `health` | Estado del proceso y de la base de datos | Endpoints `/health` y `/health/ready` |
 | `categories` | Categorías del catálogo, slug único y estado | `CategoriesService` |
 | `products` | Productos, SKU, precio, coste, categoría y estado | `ProductsService` |
+| `variants` | Variantes con SKU global y precio heredado (ADR 020) | `VariantsService` |
+| `warehouses` | Almacenes de inventario | `WarehousesService` |
+| `inventory` | Movimientos y saldo derivado (ADR 014) | `InventoryService` |
+| `customers` | Clientes (ADR 021) | `CustomersService` |
+| `suppliers` | Proveedores (ADR 022) | `SuppliersService` |
+| `purchases` | Compras y recepción (ADR 023) | `PurchasesService` |
+| `sales` | Ventas y confirmación (ADR 024) | `SalesService` |
+| `reports` | Resumen compuesto de solo lectura (ADR 025) | `ReportsService` |
+| `organizations` | Organizaciones, membresías y contexto de tenancy (ADR 026 y 027) | `OrganizationContextService` |
 
-`organizations` no existe todavía: la primera versión es de una sola empresa (ADR 006 y
-ADR 011).
+La definición formal de cada módulo (dependencias, artefactos, permisos, tenancy y tests) está en
+su manifiesto y se documenta en [module-contracts.md](module-contracts.md).
 
 ## Dependencias permitidas
 
@@ -33,7 +42,15 @@ notifications ◄── otros módulos (creación de notificaciones)
 audit ◄── otros módulos (registro de acciones)
 health ──► Prisma
 products ──► categories (validación de la categoría vía `ensureExists`)
+variants ──► products
+inventory ──► products, warehouses
+purchases ──► products, suppliers, warehouses, inventory
+sales ──► products, customers, warehouses, inventory
+reports ──► sales, purchases, inventory
+auth ──► organizations (contexto de tenancy y descubrimiento)
 ```
+
+El catálogo de `@saint333/module-catalog` es la fuente verificable de estas aristas.
 
 - La comunicación entre módulos es por servicios públicos exportados en su `index.ts` o por
   eventos cuando existan. `roles` usa `UsersService` y `PermissionsService`, y `products` usa
@@ -67,7 +84,8 @@ products ──► categories (validación de la categoría vía `ensureExists`)
    por `SecurityModule` global.
 4. Declarar permisos en el seed y proteger cada endpoint.
 5. Añadir DTO de entrada/salida, documentación Swagger y tests.
-6. Documentar la dependencia en este archivo y en el ADR de la fase si es estructural.
+6. Declarar el manifiesto en `tooling/module-catalog/src/manifests/` y añadirlo al catálogo (ADR 028).
+7. Documentar la dependencia en este archivo y en el ADR de la fase si es estructural.
 
 ## Multiempresa (ADR 026)
 

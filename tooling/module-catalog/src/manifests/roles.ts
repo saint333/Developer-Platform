@@ -1,0 +1,38 @@
+import { defineModule } from "../contract.js";
+
+export const rolesManifest = defineModule({
+  id: "roles",
+  name: "Roles",
+  description: "Roles configurables en datos, permisos por rol y asignación a usuarios.",
+  version: "0.1.0",
+  category: "core",
+  status: "stable",
+  dependencies: {
+    required: [{ id: "audit" }, { id: "permissions" }, { id: "users" }],
+  },
+  backend: {
+    nestModule: "RolesModule",
+    files: ["apps/api/src/modules/roles"],
+    controllers: ["RolesController"],
+    services: ["RolesService"],
+    dtos: ["CreateRoleDto", "UpdateRoleDto", "SetPermissionsDto"],
+  },
+  database: {
+    models: ["Role", "RolePermission"],
+    relations: ["Role → RolePermission", "Role → UserRole"],
+    migrations: ["20261130004323_init_core"],
+  },
+  security: {
+    permissions: ["roles.read", "roles.manage"],
+    roles: ["SUPER_ADMIN", "ADMIN", "MANAGER", "VIEWER"],
+    protectedResources: ["roles y permisos asignados"],
+    authentication: "required",
+    organizationContext: "required",
+    isolation: "organization",
+    tenancyModes: ["single", "multi"],
+  },
+  quality: {
+    unitTests: ["apps/api/src/modules/roles/roles.service.spec.ts"],
+    docs: ["docs/modules/core.md"],
+  },
+});

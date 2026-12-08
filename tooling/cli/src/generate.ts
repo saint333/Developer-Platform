@@ -1,6 +1,7 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { MODULES, resolveModules } from "./modules.js";
+import { buildPlatformConfig, moduleLabels, type TenancyMode } from "@saint333/module-catalog";
+import { resolveModules } from "./modules.js";
 
 /** Versiones publicadas en GitHub Packages (ADR 005 y ADR 016). Se fijan, nunca rangos. */
 export const PUBLISHED_VERSIONS: Readonly<Record<string, string>> = {
@@ -28,18 +29,14 @@ export interface GenerateOptions {
   readonly projectName: string;
   /** Nombre de la plantilla, solo para el mensaje de error y `platform.config.json`. */
   readonly templateName?: string;
-  /** Módulos de negocio seleccionados; se resuelven sus dependencias. */
+  /** Módulos seleccionados; se resuelven sus dependencias. */
   readonly modules?: readonly string[];
+  /** Modo de tenancy de la aplicación generada (ADR 026, multi por defecto). */
+  readonly tenancyMode?: TenancyMode;
 }
 
 /** Nombre del archivo de configuración del proyecto generado. */
 export const CONFIG_FILE = "platform.config.json";
-
-function moduleLabels(modules: readonly string[]): string {
-  return modules
-    .map((id) => MODULES.find((module) => module.id === id)?.label ?? id)
-    .join(", ");
-}
 
 /**
  * Copia la plantilla en `targetDir`, sustituye `__PROJECT_NAME__` y fija las versiones de los
@@ -51,12 +48,13 @@ export function generateProject({
   projectName,
   templateName = "app",
   modules: selection = ["core"],
+  tenancyMode = "multi",
 }: GenerateOptions): string[] {
   const nameError = validateProjectName(projectName);
   if (nameError) {
     throw new Error(nameError);
   }
-  const modules = resolveModules(selection);
+  const modules = resolveModules(selection, tenancyMode);
   if (!existsSync(templateDir) || !statSync(templateDir).isDirectory()) {
     throw new Error(`Plantilla no encontrada: "${templateName}".`);
   }
@@ -74,14 +72,14 @@ export function generateProject({
       .replaceAll("__VERSIONS_UI__", PUBLISHED_VERSIONS["@saint333/ui"] ?? "")
       .replaceAll("__VERSIONS_LAYOUTS__", PUBLISHED_VERSIONS["@saint333/layouts"] ?? "")
       .replaceAll("__VERSIONS_API_CLIENT__", PUBLISHED_VERSIONS["@saint333/api-client"] ?? "")
-      .replaceAll("__MODULES__", moduleLabels(modules));
+      .replaceAll("__MODULES__", moduleLabels(modules).join(", "));
     if (replaced !== original) {
       writeFileSync(file, replaced, "utf8");
     }
     written.push(relative(targetDir, file));
   }
 
-  const config = { name: projectName, template: templateName, modules };
+  const config = buildPlatformConfig(projectName, templateName, modules, tenancyMode);
   writeFileSync(join(targetDir, CONFIG_FILE), `${JSON.stringify(config, null, 2)}\n`, "utf8");
   written.push(CONFIG_FILE);
   return written;

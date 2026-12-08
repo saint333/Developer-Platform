@@ -23,8 +23,11 @@ Todos los comandos se ejecutan desde la raíz del repositorio, salvo que se indi
 | `pnpm run dev` | Arranca `dev` de las apps y `tsc --watch` de `ui`, `layouts` y `api-client` (persistente) | Verificado: web en `:3000`, API en `:4000` (`GET /health` → 200) |
 | `pnpm run clean` | Limpia artefactos y `node_modules` | Definido; no ejecutado |
 | `pnpm --filter @saint333/create-app run build` | Compila el CLI generador a `tooling/cli/dist` | Verificado (ADR 017) |
-| `pnpm --filter @saint333/create-app run test` | Pruebas del generador (nombre, copia, versiones fijas, módulos, dependencias, plantilla) | Verificado: 18 pruebas en 2 archivos |
-| `node tooling/cli/dist/index.js <nombre> [--template=app] [--modules=a,b] [--no-git] [--no-install]` | Genera un proyecto desde `tooling/templates/<plantilla>` en el directorio actual y escribe `platform.config.json` | Verificado: dos apps con módulos distintos; en una, instalación real de `@saint333/*` desde GitHub Packages, typecheck y build (incluye `.tsx`) |
+| `pnpm --filter @saint333/create-app run test` | Pruebas del generador (nombre, copia, versiones fijas, módulos, dependencias, tenancy, plantilla) | Verificado: 22 pruebas en 2 archivos |
+| `node tooling/cli/dist/index.js <nombre> [--template=app] [--modules=a,b] [--no-git] [--no-install]` | Genera un proyecto desde `tooling/templates/<plantilla>` en el directorio actual y escribe `platform.config.json` con los módulos resueltos | Verificado: dos apps con módulos distintos; en una, instalación real de `@saint333/*` desde GitHub Packages, typecheck y build (incluye `.tsx`) |
+| `node tooling/cli/dist/index.js --list-modules` | Lista presets y módulos reales con categoría, versión y dependencias | Verificado (ADR 028) |
+| `node tooling/cli/dist/index.js --plan --modules=a,b [--tenancy=single|multi]` | Resuelve la composición sin generar: añadidos, advertencias y orden, validando el modo de tenancy (`multi` por defecto) | Verificado |
+| `node tooling/cli/dist/index.js --validate-config <ruta>` | Valida un `platform.config.json` contra el catálogo | Verificado |
 
 ## Registry (GitHub Packages)
 
@@ -105,6 +108,19 @@ CI (`.github/workflows/ci.yml`) usa el PostgreSQL de servicio del propio job.
 Storybook usa un único `.storybook/` en la raíz y lee las historias de `packages/ui` y `packages/layouts`.
 La historia `Foundations/Tokens` → `Light and Dark side by side` muestra ambos temas a la vez fijando `data-theme` por panel.
 Las historias importan `@saint333/ui/styles.css`, que carga Tailwind y los tokens.
+
+## Catálogo de módulos
+
+`@saint333/module-catalog` (`tooling/module-catalog`) contiene el contrato, los manifiestos y el
+resolver (ADR 028). El CLI lo consume; no hay catálogo duplicado. `platform.config.json` guarda
+`tenancyMode` (`single` o `multi`); las configuraciones anteriores sin ese campo usan `multi`,
+conforme al valor vigente de ADR 026.
+
+| Comando | Qué hace | Estado |
+|---|---|---|
+| `pnpm --filter @saint333/module-catalog run build` | Compila el paquete a `dist` | Verificado |
+| `pnpm --filter @saint333/module-catalog run test` | Contrato, validación, resolver, configuración, modos de tenancy e integridad de artefactos | Verificado: 5 archivos, 41 pruebas |
+| `pnpm --filter @saint333/module-catalog run typecheck` | Typecheck del paquete | Verificado |
 
 ## Contrato y cliente API
 

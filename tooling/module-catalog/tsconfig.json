@@ -1,0 +1,8 @@
+{
+  "extends": "@saint333/config-typescript/base.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["node_modules", "dist"]
+}
