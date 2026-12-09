@@ -10,6 +10,10 @@ describe("parseModuleList", () => {
     expect(() => parseModuleList("Users")).toThrow(/Módulo inválido/);
     expect(() => parseModuleList("product_variants")).toThrow(/Módulo inválido/);
   });
+
+  it("enumera los identificadores válidos en el error", () => {
+    expect(() => parseModuleList("Core")).toThrow(/Válidos: core, audit.*reports/);
+  });
 });
 
 describe("catálogo del CLI", () => {
