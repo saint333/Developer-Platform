@@ -87,10 +87,14 @@ Resultado: **verde de extremo a extremo**.
 | Generación | Composición completa (19 módulos seleccionados) |
 | Instalación | Dependencias `@saint333/*` desde los `.tgz` 0.1.2 |
 | Migraciones y seed | Aplicadas sobre base exclusiva `generated_app` |
+| Pruebas unitarias | **19 suites, 118 pruebas en verde** |
 | Pruebas de integración | **9 suites, 46 pruebas en verde** |
 | Typecheck y build | Correctos |
 | API | Arrancada en `:4100`; todos los módulos cargados, incluidos `reports`, `sales`, `purchases`, `inventory` y `variants` |
 | Smoke HTTP | `/health`, login y organizaciones correctos |
+
+El lockfile generado apunta a `saint333-ui-0.1.2.tgz` y `saint333-layouts-0.1.2.tgz`, y
+`apps/web/node_modules` contiene ambas versiones 0.1.2. La instalación no consultó GitHub Packages.
 
 Entorno aislado: contenedor `postgres:17` temporal `s333-tier3-pg` en el puerto 5435, usuario `ci` y
 bases `generated_app` y `generated_it`. No se usó PostgreSQL de desarrollo ni credenciales
@@ -110,8 +114,20 @@ Los workflows están escritos y revisados:
   `RUN_INTEGRATION=1`.
 - `publish` solo corre en `main` y usa `changesets/action`.
 
-**Limitación:** no se ha ejecutado ningún workflow en GitHub desde este entorno. La primera
-ejecución real será la de la PR de esta rama. No se declara CI verde hasta verla.
+### Primera ejecución real (PR #8)
+
+La primera ejecución encontró un defecto en `scripts/verify-generated-app.sh`:
+
+- generaba overrides con el nombre `@saint333/saint333-ui` en lugar de `@saint333/ui`;
+- escribía `pnpm.overrides` en `package.json`, que pnpm 11 ignora.
+
+Por eso `verify` y `e2e` pasaron, pero los dos `generated-app` fallaron con `401` al intentar
+resolver `@saint333/*` desde GitHub Packages sin credenciales. El script ahora construye los nombres
+correctos y escribe `overrides` en el `pnpm-workspace.yaml` del proyecto generado. Tier 2 y Tier 3 se
+repitieron en local con los `.tgz` locales y el lockfile confirma que se usaron esos artefactos.
+
+**Limitación:** falta la nueva ejecución de `generated-app` en GitHub tras la corrección. No se
+declara CI verde hasta verla.
 
 ## 6. E2E de aplicaciones generadas
 
