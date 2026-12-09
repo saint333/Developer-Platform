@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import {
   CATALOG,
+  COMPOSITION_GROUPS,
   MODULE_IDS,
   PRESETS,
   validatePlatformConfig,
@@ -48,6 +49,7 @@ function installDependencies(cwd: string): void {
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
+const repoRoot = resolve(here, "../../..");
 const TEMPLATE_NAME_PATTERN = /^[a-z][a-z0-9-]*$/;
 
 function printModules(): void {
@@ -65,12 +67,17 @@ function printModules(): void {
 }
 
 function printPlan(plan: CompositionPlan): void {
+  const requested = plan.requested.join(", ") || "(ninguna)";
+  const selection = plan.selection.join(", ") || "(ninguna)";
   const lines: string[] = [
-    `Selección solicitada: ${plan.requested.join(", ") || "(ninguna)"}`,
+    `Selección solicitada: ${requested}`,
     `Módulos en la composición (${String(plan.resolved.length)}): ${plan.resolved.join(", ")}`,
   ];
+  if (selection !== requested) {
+    lines.push(`Selección tras expandir presets: ${selection}`);
+  }
   if (plan.added.length > 0) {
-    lines.push("", "Añadidos automáticamente por dependencias:");
+    lines.push("", "Añadidos automáticamente (dependencias y grupos):");
     for (const added of plan.added) {
       lines.push(`  ${added.id} — requerido por: ${added.requiredBy.join(", ")}`);
     }
@@ -132,9 +139,28 @@ function validateConfigFile(path: string): number {
     process.stderr.write(`JSON inválido en ${path}: ${error instanceof Error ? error.message : "error desconocido"}\n`);
     return 1;
   }
-  const result = validatePlatformConfig(json, CATALOG, PRESETS);
+  const result = validatePlatformConfig(json, CATALOG, PRESETS, COMPOSITION_GROUPS);
   if (!result.ok) {
     process.stderr.write(`Configuración inválida (${path}):\n${result.issues.map((issue) => `  ${issue}`).join("\n")}\n`);
+    return 1;
+  }
+  const config = json as { name?: unknown; template?: unknown };
+  const configIssues: string[] = [];
+  if (typeof config.name !== "string") {
+    configIssues.push("Falta `name` (string).");
+  } else {
+    const nameError = validateProjectName(config.name);
+    if (nameError) {
+      configIssues.push(`\`name\`: ${nameError}`);
+    }
+  }
+  if (typeof config.template !== "string" || !TEMPLATE_NAME_PATTERN.test(config.template)) {
+    configIssues.push("`template` debe ser un identificador en minúsculas (por ejemplo, app).");
+  } else if (!existsSync(resolve(repoRoot, "tooling/templates", config.template))) {
+    configIssues.push(`La plantilla \`${config.template}\` no existe en tooling/templates.`);
+  }
+  if (configIssues.length > 0) {
+    process.stderr.write(`Configuración inválida (${path}):\n${configIssues.map((issue) => `  ${issue}`).join("\n")}\n`);
     return 1;
   }
   process.stdout.write(`Configuración válida (${path}).\n`);
@@ -214,56 +240,76 @@ function main(argv: string[]): number {
   }
 
   const targetDir = resolve(process.cwd(), values.out, projectName);
-  try {
-    const options: GenerateOptions = {
-      targetDir,
-      projectName,
-      templateName,
-      modules: parseModuleList(values.modules),
-      tenancyMode,
-      // La plantilla se localiza desde la raíz del repositorio que contiene el CLI.
-      repoRoot: resolve(here, "../../.."),
-    };
-    if (values.preview) {
+  const options: GenerateOptions = {
+    targetDir,
+    projectName,
+    templateName,
+    modules: parseModuleList(values.modules),
+    tenancyMode,
+    // La plantilla se localiza desde la raíz del repositorio que contiene el CLI.
+    repoRoot,
+  };
+
+  if (values.preview) {
+    try {
       printPreview(planGeneration(options));
       process.stdout.write(`\nVista previa sin escribir. Directorio destino: ${targetDir}\n`);
       return 0;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Error desconocido.";
+      process.stderr.write(`Vista previa cancelada. No se escribió nada.\n${message}\n`);
+      return 1;
     }
+  }
 
-    const result = generateProject(options);
-    process.stdout.write(
-      `Proyecto ${result.projectName} generado en ${result.projectDir} (${String(result.files.length)} archivos).\n` +
-        `Módulos: ${result.plan.resolved.join(", ")}\n` +
-        `Modelos Prisma: ${String(result.models.length)} · tablas: ${String(result.tables.length)} · migraciones: ${String(result.migrations.length)}\n` +
-        `Modo de tenancy: ${result.tenancyMode} · configuración: ${CONFIG_FILE}\n`,
-    );
-    if (result.warnings.length > 0) {
-      process.stdout.write(`Advertencias:\n${result.warnings.map((warning) => `  ${warning}`).join("\n")}\n`);
-    }
-    if (!values["no-git"]) {
-      try {
-        initGit(result.projectDir);
-        process.stdout.write("Repositorio Git inicializado.\n");
-      } catch {
-        process.stderr.write("No se pudo inicializar Git; el proyecto generado es válido igualmente.\n");
-      }
-    }
-    if (!values["no-install"]) {
-      process.stdout.write("Instalando dependencias con pnpm...\n");
-      installDependencies(result.projectDir);
-    }
-    const dbPort = "5433";
-    process.stdout.write(
-      `\nSiguientes pasos:\n  cd ${join(values.out, projectName)}\n` +
-        `  cp .env.example .env   # ajusta POSTGRES_PORT si ${dbPort} está ocupado\n` +
-        "  docker compose up -d\n  pnpm db:deploy\n  pnpm db:seed\n  pnpm dev\n",
-    );
-    return 0;
+  let result: ReturnType<typeof generateProject>;
+  try {
+    result = generateProject(options);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Error desconocido.";
     process.stderr.write(`Generación cancelada. No se escribió ningún proyecto.\n${message}\n`);
     return 1;
   }
+
+  process.stdout.write(
+    `Proyecto ${result.projectName} generado en ${result.projectDir} (${String(result.files.length)} archivos).\n` +
+      `Módulos: ${result.plan.resolved.join(", ")}\n` +
+      `Modelos Prisma: ${String(result.models.length)} · tablas: ${String(result.tables.length)} · migraciones: ${String(result.migrations.length)}\n` +
+      `Modo de tenancy: ${result.tenancyMode} · configuración: ${CONFIG_FILE}\n`,
+  );
+  if (result.warnings.length > 0) {
+    process.stdout.write(`Advertencias:\n${result.warnings.map((warning) => `  ${warning}`).join("\n")}\n`);
+  }
+  if (!values["no-git"]) {
+    try {
+      initGit(result.projectDir);
+      process.stdout.write("Repositorio Git inicializado.\n");
+    } catch {
+      process.stderr.write("No se pudo inicializar Git; el proyecto generado es válido igualmente.\n");
+    }
+  }
+
+  const nextSteps =
+    `\nSiguientes pasos:\n  cd ${join(values.out, projectName)}\n` +
+    "  cp .env.example .env   # ajusta POSTGRES_PORT si 5433 está ocupado\n" +
+    "  docker compose up -d\n  pnpm db:deploy\n  pnpm db:seed\n  pnpm dev\n";
+
+  if (!values["no-install"]) {
+    process.stdout.write("Instalando dependencias con pnpm...\n");
+    try {
+      installDependencies(result.projectDir);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Error desconocido.";
+      process.stderr.write(
+        `El proyecto se escribió en ${result.projectDir}, pero la instalación de dependencias falló.\n` +
+          `${message}\nReintenta: cd ${result.projectDir} && pnpm install\n`,
+      );
+      return 2;
+    }
+  }
+
+  process.stdout.write(nextSteps);
+  return 0;
 }
 
 process.exitCode = main(process.argv.slice(2));

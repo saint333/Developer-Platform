@@ -63,6 +63,18 @@ jobs:
 
       - run: pnpm run build
 
+      # Los paquetes publicados se importan como ESM desde Node; el check valida workspace y .tgz.
+      - run: pnpm run check:esm
+
+      - name: Una composición inválida no escribe archivos
+        run: |
+          OUT="$RUNNER_TEMP/composicion-invalida"
+          if node tooling/cli/dist/index.js invalida --modules=core,clinical --out="$OUT" --no-git --no-install; then
+            echo "La composición inválida no falló" >&2
+            exit 1
+          fi
+          test ! -e "$OUT/invalida"
+
       - run: pnpm run build:storybook
 
       - run: pnpm run openapi:check
@@ -70,6 +82,55 @@ jobs:
           NODE_ENV: test
           DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
           JWT_SECRET: ci-secret-with-at-least-32-characters
+
+  generated-app:
+    needs: verify
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        composition:
+          - name: productos
+            modules: core,products
+          - name: inventario
+            modules: core,inventory
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: generated_app
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/generated_app?schema=public
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.24.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm --filter @saint333/api run db:generate
+
+      - run: pnpm run build
+
+      # Predeterminado: pnpm@11.24.0
+      - name: Verificar la aplicación generada (Tier 2)
+        run: bash scripts/verify-generated-app.sh "${{ matrix.composition.name }}" "${{ matrix.composition.modules }}"
 
   e2e:
     runs-on: ubuntu-latest

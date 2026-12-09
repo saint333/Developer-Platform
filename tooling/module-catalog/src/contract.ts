@@ -199,6 +199,18 @@ export interface ModulePreset {
   modules: readonly string[];
 }
 
+/**
+ * Grupo de composición: módulos que deben entrar juntos porque sus modelos se referencian
+ * mutuamente. `authentication` lo expande cuando algún módulo de la composición exige
+ * autenticación (ADR 031).
+ */
+export interface CompositionGroup {
+  id: string;
+  label: string;
+  modules: readonly string[];
+  trigger: "authentication";
+}
+
 /** Ayuda de tipado para escribir manifiestos sin repetir tipos. */
 export function defineModule(manifest: ModuleManifestInput): ModuleManifestInput {
   return manifest;

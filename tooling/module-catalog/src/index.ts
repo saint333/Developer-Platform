@@ -3,6 +3,7 @@ export {
   moduleDependencySchema,
   moduleManifestSchema,
   type ModuleDependency,
+  type CompositionGroup,
   type ModuleManifest,
   type ModuleManifestInput,
   type ModulePreset,
@@ -26,6 +27,7 @@ export {
   type IssueCode,
   type ValidationIssue,
 } from "./validate.js";
+export { verifyManifests, type VerifyOptions } from "./verify.js";
 export {
   expandPresets,
   resolveComposition,
@@ -42,7 +44,9 @@ export {
 } from "./config.js";
 export {
   CATALOG,
+  COMPOSITION_GROUPS,
   CORE_MODULE_IDS,
+  IDENTITY_MODULE_IDS,
   getModule,
   getPreset,
   MODULE_IDS,

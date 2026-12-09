@@ -217,6 +217,16 @@ Los módulos aplazados se implementan de uno en uno (ADR 019). Estado de los inc
   semilla.
 - Documentación en `docs/modules/catalog.md` y ADR 012.
 
+### Estado de FASE 5 (cierre, ADR 030–032)
+
+- Paquetes publicados importables como ESM: normalización de `dist`, `check:esm` y verificación
+  de `.tgz`; patch pendiente de publicar (`ui@0.1.2`, `layouts@0.1.2`).
+- Composiciones sin `core` ya se generan: grupo `identity` en el catálogo y `verifyManifests`
+  antes de componer. Matriz Tier 1 de seis composiciones y seis entradas inválidas.
+- CI: `check:esm`, negativo de composición inválida y job `generated-app` (Tier 2) con `core,products`
+  y `core,inventory`; `compositions.yml` semanal (Tier 3).
+- Guías de CLI, aplicaciones generadas, composiciones y errores; comandos y estado actualizados.
+
 ### Estado de FASE 5 (verificada)
 
 - Auditoría del Design System: catálogo completo (tokens, primitivas, compuestos, layouts y
@@ -333,6 +343,9 @@ Los diagramas de módulos de negocio (inventario, compras, ventas) se crearán e
 | [027](docs/decisions/027-arranque-contexto-organizacion.md) | Arranque del contexto de organización | Aceptado |
 | [028](docs/decisions/028-contrato-manifiestos-modulos.md) | Contrato y manifiestos de módulos | Aceptado |
 | [029](docs/decisions/029-generador-aplicaciones.md) | Generador de aplicaciones por composición de módulos | Aceptado |
+| [030](docs/decisions/030-esm-paquetes-publicados.md) | ESM normalizado en los paquetes publicados | Aceptado |
+| [031](docs/decisions/031-cierre-identidad-composiciones.md) | Grupo de identidad y cierre de modelos | Aceptado |
+| [032](docs/decisions/032-distribucion-cli.md) | Distribución del CLI desde el repositorio | Aceptado |
 
 ## 10. Pendientes (no decididos)
 

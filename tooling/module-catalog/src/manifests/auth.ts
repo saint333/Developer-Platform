@@ -47,7 +47,7 @@ export const authManifest = defineModule({
       "apps/web/features/auth/organization-selector.tsx",
       "apps/web/features/auth/require-auth.tsx",
     ],
-    components: ["AuthProvider", "LoginForm", "RequireAuth"],
+    components: ["AuthProvider", "LoginForm", "RequireAuth", "OrganizationSelector"],
     services: ["apps/web/features/auth/api.ts"],
   },
   database: {

@@ -1,4 +1,4 @@
-import type { ModuleManifest, ModulePreset, TenancyMode } from "./contract.js";
+import type { CompositionGroup, ModuleManifest, ModulePreset, TenancyMode } from "./contract.js";
 import { validateManifests } from "./validate.js";
 import { isValidRange, satisfiesRange } from "./version.js";
 
@@ -9,7 +9,9 @@ export interface AddedModule {
 }
 
 export interface CompositionPlan {
-  /** Selección pedida, sin duplicados y en el orden recibido. */
+  /** Selección original (presets incluidos), sin duplicados y en el orden recibido. */
+  selection: readonly string[];
+  /** Selección pedida con los presets ya expandidos, sin duplicados. */
   requested: readonly string[];
   /** Módulos del catálogo que forman la composición, en el orden del catálogo. */
   resolved: readonly string[];
@@ -98,14 +100,17 @@ export function resolveComposition(
   manifests: readonly ModuleManifest[],
   selection: readonly string[],
   tenancyMode: TenancyMode = "multi",
+  groups: readonly CompositionGroup[] = [],
 ): CompositionPlan {
-  const requested = [...new Set(selection)];
+  const original = [...new Set(selection)];
+  const requested = original;
   const errors: string[] = [];
   const warnings: string[] = [];
 
   const catalogIssues = validateManifests(manifests);
   if (catalogIssues.length > 0) {
     return {
+      selection: original,
       requested,
       resolved: [],
       added: [],
@@ -129,6 +134,28 @@ export function resolveComposition(
     }
     closure.add(id);
     queue.push(id);
+  }
+
+  // Los grupos se expanden antes de recorrer dependencias: los modelos de identidad se
+  // referencian entre sí, así que no basta con la clausura direccional de cada módulo.
+  for (const group of groups) {
+    const trigger = manifests.find(
+      (manifest) =>
+        closure.has(manifest.id) && manifest.security.authentication === "required",
+    );
+    if (!trigger) continue;
+    for (const memberId of group.modules) {
+      if (!byId.has(memberId)) {
+        errors.push(`El grupo "${group.id}" incluye "${memberId}", que no existe en el catálogo.`);
+        continue;
+      }
+      if (closure.has(memberId)) continue;
+      closure.add(memberId);
+      queue.push(memberId);
+      const owners = addedBy.get(memberId) ?? new Set<string>();
+      owners.add(trigger.id);
+      addedBy.set(memberId, owners);
+    }
   }
 
   while (queue.length > 0) {
@@ -205,15 +232,15 @@ export function resolveComposition(
   }
 
   if (errors.length > 0) {
-    return { requested, resolved: [], added, order: [], warnings, errors };
+    return { selection: original, requested, resolved: [], added, order: [], warnings, errors };
   }
 
   const order = topologicalOrder(manifests, closure);
   if (order.length !== closure.size) {
     const missing = [...closure].filter((id) => !order.includes(id));
     errors.push(`Ciclo de dependencias entre: ${missing.join(", ")}.`);
-    return { requested, resolved: [], added, order: [], warnings, errors };
+    return { selection: original, requested, resolved: [], added, order: [], warnings, errors };
   }
 
-  return { requested, resolved, added, order, warnings, errors };
+  return { selection: original, requested, resolved, added, order, warnings, errors };
 }

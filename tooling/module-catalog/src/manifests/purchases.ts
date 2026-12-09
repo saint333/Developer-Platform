@@ -36,7 +36,6 @@ export const purchasesManifest = defineModule({
       "UpdatePurchaseDto",
       "PurchaseLineDto",
       "PaginatedPurchasesDto",
-      "PurchasesSummaryDto",
     ],
   },
   frontend: {

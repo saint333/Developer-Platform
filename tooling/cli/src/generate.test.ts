@@ -31,6 +31,13 @@ describe("validateProjectName", () => {
     expect(validateProjectName("mi app")).not.toBeNull();
     expect(validateProjectName("../fuera")).not.toBeNull();
   });
+
+  it("rechaza nombres reservados por el sistema operativo", () => {
+    expect(validateProjectName("con")).toContain("reservado");
+    expect(validateProjectName("COM1")).not.toBeNull();
+    expect(validateProjectName("lpt9")).toContain("reservado");
+    expect(validateProjectName("console")).toBeNull();
+  });
 });
 
 describe("planGeneration", () => {

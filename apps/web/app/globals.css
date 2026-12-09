@@ -1,0 +1,7 @@
+@import "@saint333/layouts/styles.css";
+
+/*
+ * Tailwind no escanea `node_modules`: los paquetes publicados declaran sus propias fuentes y aquí
+ * se añade el código de esta aplicación para que sus clases se generen.
+ */
+@source "../";

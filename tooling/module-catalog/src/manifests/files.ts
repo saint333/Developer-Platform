@@ -29,7 +29,7 @@ export const filesManifest = defineModule({
   },
   database: {
     models: ["StoredFile"],
-    relations: ["StoredFile → User", "StoredFile → Organization"],
+    relations: ["StoredFile → Organization"],
     migrations: ["20261130004323_init_core", "20261204120000_add_multi_tenancy"],
   },
   security: {

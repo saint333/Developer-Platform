@@ -9,7 +9,10 @@ export type IssueCode =
   | "cycle"
   | "incompatible"
   | "version"
-  | "tenancy";
+  | "tenancy"
+  | "model"
+  | "relation"
+  | "artifact";
 
 export interface ValidationIssue {
   code: IssueCode;

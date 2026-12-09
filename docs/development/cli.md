@@ -1,0 +1,65 @@
+# CLI `create-saint333-app`
+
+Genera un proyecto independiente a partir de una selección de módulos del catálogo. La fuente
+única de módulos es `@saint333/module-catalog` (ADR 028); el CLI no declara módulos propios.
+
+## Requisitos
+
+- Node 24 y pnpm 11.24.0.
+- Repositorio de la plataforma con dependencias instaladas y construido:
+  `pnpm install && pnpm --filter @saint333/create-app build`.
+- Git y pnpm disponibles en el `PATH` si se usan la inicialización y la instalación automáticas.
+- El CLI se ejecuta desde el repositorio (ADR 032); no se publica como paquete.
+
+## Comandos
+
+```bash
+node tooling/cli/dist/index.js --list-modules
+node tooling/cli/dist/index.js --plan --modules=inventory,sales
+node tooling/cli/dist/index.js --plan --modules=users # expande el grupo de identidad
+node tooling/cli/dist/index.js mi-tienda --modules=core,products --out=..
+node tooling/cli/dist/index.js mi-tienda --preview --modules=core,products
+node tooling/cli/dist/index.js --validate-config ./platform.config.json
+```
+
+| Opción | Efecto |
+|---|---|
+| `--modules=a,b` | Selección; acepta presets (`core`) y módulos reales. Por defecto `core`. |
+| `--tenancy=single\|multi` | Modo de tenencia; `multi` por defecto. |
+| `--template=app` | Plantilla de `tooling/templates`. |
+| `--out=<dir>` | Directorio padre del proyecto; por defecto el actual. |
+| `--preview` | Muestra archivos, modelos, tablas y migraciones sin escribir nada. |
+| `--plan` | Resuelve y muestra selección, añadidos, advertencias y orden, sin generar. |
+| `--validate-config <ruta>` | Valida `platform.config.json`: formato, módulos, dependencias, plantilla y nombre. |
+| `--no-git`, `--no-install` | Omiten la inicialización de Git y la instalación de dependencias. |
+
+`--list-modules` imprime presets y módulos con categoría, versión y dependencias obligatorias.
+
+## Composiciones y grupo de identidad
+
+Las dependencias de los manifiestos son de código. Además, el esquema Prisma exige un cierre de
+modelos: si la composición usa autenticación, se añaden automáticamente los módulos de identidad que
+falten (`organizations`, `permissions`, `users`, `roles`, `auth`), con el motivo en `--plan`. Es la
+decisión de ADR 031; no hay inyecciones ad hoc en el CLI.
+
+Toda selección válida del catálogo debe poder generarse. Una selección con un módulo desconocido,
+con formato inválido o sin ningún módulo con migraciones se rechaza antes de escribir.
+
+## Mensajes y códigos de salida
+
+| Código | Significado |
+|---|---|
+| `0` | Comando completado. En generación, el proyecto se escribió y la instalación (si se pidió) terminó. |
+| `1` | Error de uso, de composición o de generación. **No se escribió ningún proyecto.** |
+| `2` | El proyecto **sí se escribió**, pero `pnpm install` falló. El mensaje indica el directorio y cómo reintentar. |
+
+- Los errores de composición enumeran el módulo, la dependencia o el archivo implicados.
+- Un nombre reservado por el sistema operativo (`con`, `nul`, `com1`, `lpt1`…) se rechaza.
+- Un destino existente con contenido nunca se sobrescribe; uno vacío se publica de forma atómica.
+- `--validate-config` comprueba que la plantilla exista en `tooling/templates`.
+
+## Documentación relacionada
+
+- [Aplicaciones generadas](./generated-apps.md)
+- [Composiciones y verificación](./compositions.md)
+- [Comandos](./commands.md)

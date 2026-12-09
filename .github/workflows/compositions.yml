@@ -1,0 +1,83 @@
+name: Composiciones
+
+# Tier 3 programado: comprueba las composiciones de referencia con una instalación limpia. Reutiliza
+# el mismo script que el job `generated-app` de CI (Tier 2) para no mantener dos verificaciones.
+on:
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+
+jobs:
+  compositions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: core-single
+            modules: core
+            tenancy: single
+            integration: "0"
+          - name: productos
+            modules: core,products
+            tenancy: multi
+            integration: "0"
+          - name: inventario
+            modules: core,inventory
+            tenancy: multi
+            integration: "0"
+          - name: completa
+            modules: audit,organizations,permissions,users,roles,auth,notifications,files,health,categories,products,variants,warehouses,inventory,customers,suppliers,purchases,sales,reports
+            tenancy: multi
+            integration: "1"
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: generated_app
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/generated_app?schema=public
+      TEST_DATABASE_URL: postgresql://ci:ci@localhost:5432/generated_it?schema=public
+      TENANCY_MODE: ${{ matrix.tenancy }}
+      RUN_INTEGRATION: ${{ matrix.integration }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.24.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm --filter @saint333/api run db:generate
+
+      - run: pnpm run build
+
+      - name: Verificar composición ${{ matrix.name }}
+        run: bash scripts/verify-generated-app.sh "${{ matrix.name }}" "${{ matrix.modules }}"
+
+      - name: Subir evidencias
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: composicion-${{ matrix.name }}
+          path: |
+            ${{ runner.temp }}/saint333-generated-${{ matrix.name }}/login.json
+            ${{ runner.temp }}/saint333-generated-${{ matrix.name }}/context.json
+            ${{ runner.temp }}/saint333-generated-${{ matrix.name }}/me.json
+          if-no-files-found: warn

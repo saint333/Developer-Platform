@@ -19,9 +19,7 @@ export const organizationsManifest = defineModule({
     controllers: ["OrganizationsController"],
     services: ["OrganizationContextService"],
   },
-  frontend: {
-    components: ["OrganizationSelector"],
-  },
+  frontend: {},
   database: {
     models: ["Organization", "OrganizationMember"],
     relations: ["Organization → OrganizationMember", "OrganizationMember → User"],
