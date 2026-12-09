@@ -1,5 +1,13 @@
 # @saint333/web
 
+## 0.0.4
+
+### Patch Changes
+
+- Updated dependencies [e0e64a9]
+  - @saint333/ui@0.1.2
+  - @saint333/layouts@0.1.2
+
 ## 0.0.3
 
 ### Patch Changes
