@@ -3,6 +3,9 @@
 Informe final del generador. Fecha: 2026-12-08. Sin commits ni push: los cambios están en el árbol
 de trabajo pendientes de revisión.
 
+Auditoría final independiente, con las aplicaciones generadas ejecutadas en navegador y los dos
+defectos corregidos: `docs/audits/2026-12-auditoria-final-fase-4.md`.
+
 ## 1. Estado inicial
 
 - El CLI copiaba `tooling/templates/app` (una librería mínima con `src/index.ts`) y escribía
