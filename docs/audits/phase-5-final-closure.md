@@ -15,9 +15,9 @@ El código de Fase 5 está implementado y verificado localmente, incluido el Tie
 auditoría anterior no había podido ejecutar. Los artefactos candidatos `@saint333/ui@0.1.2` y
 `@saint333/layouts@0.1.2` se generaron, instalaron y consumieron correctamente.
 
-La fase **no queda publicada**: los paquetes 0.1.2 no están en GitHub Packages y los workflows no se
-han ejecutado todavía en GitHub desde este entorno. La PR de esta rama es la primera validación real
-en Linux. Hasta que se publique 0.1.2 se mantiene `server.deps.inline` en las aplicaciones.
+La fase **no queda publicada**: los paquetes 0.1.2 no están en GitHub Packages. La CI de la PR #8 ya
+se ejecutó en GitHub/Linux y está en verde. Hasta que se publique 0.1.2 se mantiene
+`server.deps.inline` en las aplicaciones.
 
 ## 1. Paquetes candidatos 0.1.2
 
@@ -126,8 +126,9 @@ resolver `@saint333/*` desde GitHub Packages sin credenciales. El script ahora c
 correctos y escribe `overrides` en el `pnpm-workspace.yaml` del proyecto generado. Tier 2 y Tier 3 se
 repitieron en local con los `.tgz` locales y el lockfile confirma que se usaron esos artefactos.
 
-**Limitación:** falta la nueva ejecución de `generated-app` en GitHub tras la corrección. No se
-declara CI verde hasta verla.
+La segunda ejecución (run [48216303060](https://github.com/saint333/Developer-Platform/actions/runs/48216303060))
+quedó en verde: `verify` (2m27s), `e2e` (2m16s), `generated-app (productos)` (1m55s) y
+`generated-app (inventario)` (2m17s). `publish` se omitió por no ser `main`.
 
 ## 6. E2E de aplicaciones generadas
 
@@ -140,8 +141,7 @@ como verificado.
 
 1. **Publicación:** `ui@0.1.2` y `layouts@0.1.2` no están publicados. El changeset está preparado y
    `web` (privado) también se versiona por `updateInternalDependencies`, sin publicarse.
-2. **CI:** la PR es la primera ejecución en GitHub. Hay que confirmar los jobs `verify`,
-   `generated-app` y `e2e` antes de fusionar.
+2. **CI:** la PR #8 ya tiene `verify`, `e2e` y los dos `generated-app` en verde en Linux.
 3. **E2E generado:** pendiente de implementar sobre las composiciones de referencia.
 4. **Transición de Vitest:** `server.deps.inline` se retira después de publicar 0.1.2, junto con la
    actualización de `PUBLISHED_VERSIONS`.
@@ -173,7 +173,7 @@ como verificado.
 | Declaraciones TypeScript `NodeNext` | Aprobado |
 | Tier 2 | Aprobado |
 | Tier 3 completo con integración y multi-tenancy | Aprobado localmente |
-| CI en GitHub/Linux | Pendiente de la primera ejecución de la PR |
+| CI en GitHub/Linux | Aprobado: PR #8 con todos los jobs en verde |
 | Publicación 0.1.2 | Pendiente de autorización y ejecución del workflow |
 | E2E de aplicaciones generadas | Pendiente |
 | Documentación de cierre | Aprobada |
