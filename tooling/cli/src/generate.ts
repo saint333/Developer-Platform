@@ -2,12 +2,14 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  COMPOSITION_GROUPS,
   PLATFORM_CONFIGURATION_FILES,
   PLATFORM_SHARED_FILES,
   PLATFORM_TEMPLATE_FILES,
   buildPlatformConfig,
   getModule,
   moduleLabels,
+  verifyManifests,
   type CompositionPlan,
   type ModuleManifest,
   type TenancyMode,
@@ -61,13 +63,29 @@ const SEED_IDENTITY_MODELS = [
   "UserRole",
 ] as const;
 
-/** Valida el nombre de proyecto: minúsculas, números y guiones; sin espacios ni rutas. */
+/** Nombres reservados por Windows: crear un directorio con ellos falla o engaña al sistema. */
+const RESERVED_PROJECT_NAMES = new Set([
+  "con",
+  "prn",
+  "aux",
+  "nul",
+  ...Array.from({ length: 9 }, (_, index) => `com${String(index + 1)}`),
+  ...Array.from({ length: 9 }, (_, index) => `lpt${String(index + 1)}`),
+]);
+
+/**
+ * Valida el nombre de proyecto: minúsculas, números y guiones; sin espacios, rutas ni nombres
+ * reservados del sistema operativo.
+ */
 export function validateProjectName(name: string): string | null {
   if (name.length === 0 || name.length > 214) {
     return "El nombre debe tener entre 1 y 214 caracteres.";
   }
   if (!PROJECT_NAME_PATTERN.test(name)) {
     return "El nombre solo puede contener minúsculas, números y guiones, y empezar por una letra o número.";
+  }
+  if (RESERVED_PROJECT_NAMES.has(name)) {
+    return `El nombre "${name}" está reservado por el sistema operativo. Elige otro.`;
   }
   return null;
 }
@@ -216,6 +234,14 @@ function buildProject(options: GenerateOptions): BuiltProject {
 
   // 3. Prisma: esquema y migraciones reales filtrados por la composición.
   const schemaSource = readRepo(repoRoot, "apps/api/prisma/schema.prisma");
+  const manifestIssues = verifyManifests(manifests, {
+    schema: schemaSource,
+    readFile: (path) => readRepo(repoRoot, path),
+    groups: COMPOSITION_GROUPS,
+  });
+  if (manifestIssues.length > 0) {
+    throw new GenerationError(manifestIssues.map((issue) => issue.message));
+  }
   const parsedSchema = parsePrismaSchema(schemaSource);
   const selectedModels = [...new Set(manifests.flatMap((manifest) => manifest.database.models))];
   const composedSchema = composePrismaSchema(parsedSchema, selectedModels);
@@ -224,7 +250,9 @@ function buildProject(options: GenerateOptions): BuiltProject {
     ...new Set(manifests.flatMap((manifest) => manifest.database.migrations)),
   ].sort();
   if (migrationNames.length === 0) {
-    throw new GenerationError(["La composición no declara ninguna migración."]);
+    throw new GenerationError([
+      "La composición no incluye ningún módulo con migraciones. Añade `core` o un módulo de negocio (por ejemplo, `products`).",
+    ]);
   }
   const migrationSources = migrationNames.map((name) => ({
     name,

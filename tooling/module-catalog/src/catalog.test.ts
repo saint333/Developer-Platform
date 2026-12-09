@@ -1,9 +1,18 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { CATALOG, CORE_MODULE_IDS, MODULE_IDS, PRESETS, getModule } from "./catalog.js";
+import {
+  CATALOG,
+  COMPOSITION_GROUPS,
+  CORE_MODULE_IDS,
+  IDENTITY_MODULE_IDS,
+  MODULE_IDS,
+  PRESETS,
+  getModule,
+} from "./catalog.js";
 import { expandPresets, resolveComposition } from "./resolve.js";
+import { verifyManifests } from "./verify.js";
 
 const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -124,5 +133,25 @@ describe("catálogo real", () => {
     expect(
       getModule("inventory")?.dependencies.required.map((dependency) => dependency.id),
     ).toEqual(["audit", "products", "warehouses"]);
+  });
+
+  it("el grupo identity completa las selecciones parciales de identidad", () => {
+    expect(IDENTITY_MODULE_IDS).toEqual(
+      expect.arrayContaining(["auth", "users", "roles", "permissions", "organizations"]),
+    );
+    const plan = resolveComposition(CATALOG, ["users"], "multi", COMPOSITION_GROUPS);
+    expect(plan.errors).toEqual([]);
+    expect(plan.resolved).toEqual(expect.arrayContaining([...IDENTITY_MODULE_IDS]));
+    expect(plan.added.find((entry) => entry.id === "roles")?.requiredBy).toContain("users");
+  });
+
+  it("los nombres, modelos y relaciones declarados existen en el repositorio", () => {
+    const schema = readFileSync(join(repoRoot, "apps/api/prisma/schema.prisma"), "utf8");
+    const issues = verifyManifests(CATALOG, {
+      schema,
+      readFile: (path) => readFileSync(join(repoRoot, path), "utf8"),
+      groups: COMPOSITION_GROUPS,
+    });
+    expect(issues).toEqual([]);
   });
 });

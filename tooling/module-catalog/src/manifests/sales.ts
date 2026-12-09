@@ -31,7 +31,7 @@ export const salesManifest = defineModule({
     ],
     controllers: ["SalesController"],
     services: ["SalesService"],
-    dtos: ["CreateSaleDto", "UpdateSaleDto", "SaleLineDto", "PaginatedSalesDto", "SalesSummaryDto"],
+    dtos: ["CreateSaleDto", "UpdateSaleDto", "SaleLineDto", "PaginatedSalesDto"],
   },
   frontend: {
     files: [

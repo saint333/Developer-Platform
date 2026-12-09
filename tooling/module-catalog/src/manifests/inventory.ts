@@ -25,7 +25,7 @@ export const inventoryManifest = defineModule({
     ],
     controllers: ["InventoryController"],
     services: ["InventoryService"],
-    dtos: ["CreateMovementDto", "PaginatedMovementsDto", "StockSummaryDto"],
+    dtos: ["CreateMovementDto", "PaginatedMovementsDto"],
   },
   frontend: {
     files: [

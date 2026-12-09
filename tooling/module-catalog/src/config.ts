@@ -1,5 +1,10 @@
 import { z } from "zod";
-import type { ModuleManifest, ModulePreset, TenancyMode } from "./contract.js";
+import type {
+  CompositionGroup,
+  ModuleManifest,
+  ModulePreset,
+  TenancyMode,
+} from "./contract.js";
 import { expandPresets, resolveComposition, type CompositionPlan } from "./resolve.js";
 
 /** Formato de `platform.config.json` que escribe el CLI (ADR 017). */
@@ -38,6 +43,7 @@ export function validatePlatformConfig(
   input: unknown,
   catalog: readonly ModuleManifest[],
   presets: readonly ModulePreset[],
+  groups: readonly CompositionGroup[] = [],
 ): ConfigValidation {
   const parsed = platformConfigSchema.safeParse(input);
   if (!parsed.success) {
@@ -52,6 +58,6 @@ export function validatePlatformConfig(
   }
 
   const { modules } = expandPresets(parsed.data.modules, presets);
-  const plan = resolveComposition(catalog, modules, parsed.data.tenancyMode);
+  const plan = resolveComposition(catalog, modules, parsed.data.tenancyMode, groups);
   return { ok: plan.errors.length === 0, issues: plan.errors, plan };
 }
