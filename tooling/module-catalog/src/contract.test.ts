@@ -27,7 +27,9 @@ describe("moduleManifestSchema", () => {
   });
 
   it("rechaza identificadores con separadores o mayúsculas", () => {
-    expect(() => moduleManifestSchema.parse({ ...validManifest, id: "product_variants" })).toThrow();
+    expect(() =>
+      moduleManifestSchema.parse({ ...validManifest, id: "product_variants" }),
+    ).toThrow();
     expect(() => moduleManifestSchema.parse({ ...validManifest, id: "Products" })).toThrow();
   });
 

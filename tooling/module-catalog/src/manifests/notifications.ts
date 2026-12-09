@@ -3,7 +3,8 @@ import { defineModule } from "../contract.js";
 export const notificationsManifest = defineModule({
   id: "notifications",
   name: "Notificaciones",
-  description: "Notificaciones internas por usuario; su ámbito es el usuario, no la organización (ADR 026, addendum).",
+  description:
+    "Notificaciones internas por usuario; su ámbito es el usuario, no la organización (ADR 026, addendum).",
   version: "0.1.0",
   category: "cross-cutting",
   status: "stable",

@@ -6,9 +6,7 @@ import { assertValidManifests } from "./validate.js";
  * Catálogo central de módulos. Se valida al importarse: un manifiesto incoherente rompe el
  * build antes de que el CLI genere nada.
  */
-export const CATALOG: readonly ModuleManifest[] = Object.freeze(
-  assertValidManifests(MANIFESTS),
-);
+export const CATALOG: readonly ModuleManifest[] = Object.freeze(assertValidManifests(MANIFESTS));
 
 const BY_ID = new Map(CATALOG.map((manifest) => [manifest.id, manifest]));
 

@@ -3,7 +3,8 @@ import { defineModule } from "../contract.js";
 export const customersManifest = defineModule({
   id: "customers",
   name: "Clientes",
-  description: "Clientes con código único, documento fiscal indexado y búsqueda por nombre, código o documento (ADR 021).",
+  description:
+    "Clientes con código único, documento fiscal indexado y búsqueda por nombre, código o documento (ADR 021).",
   version: "0.1.0",
   category: "business",
   status: "stable",
@@ -15,7 +16,12 @@ export const customersManifest = defineModule({
     files: ["apps/api/src/modules/customers"],
     controllers: ["CustomersController"],
     services: ["CustomersService"],
-    dtos: ["CreateCustomerDto", "UpdateCustomerDto", "UpdateCustomerStatusDto", "PaginatedCustomersDto"],
+    dtos: [
+      "CreateCustomerDto",
+      "UpdateCustomerDto",
+      "UpdateCustomerStatusDto",
+      "PaginatedCustomersDto",
+    ],
   },
   frontend: {
     routes: [{ path: "/customers", page: "apps/web/app/(commerce)/customers/page.tsx" }],

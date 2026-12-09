@@ -3,7 +3,8 @@ import { defineModule } from "../contract.js";
 export const usersManifest = defineModule({
   id: "users",
   name: "Usuarios",
-  description: "Perfil propio y administración de usuarios, con identidad global y escritura acotada a la organización.",
+  description:
+    "Perfil propio y administración de usuarios, con identidad global y escritura acotada a la organización.",
   version: "0.1.0",
   category: "core",
   status: "stable",

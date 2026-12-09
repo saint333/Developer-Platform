@@ -12,13 +12,9 @@ const identifier = z
   .string()
   .regex(/^[a-z][a-z0-9]*$/, "El identificador debe usar minúsculas sin separadores.");
 
-const semver = z
-  .string()
-  .regex(/^\d+\.\d+\.\d+$/, "La versión debe ser MAJOR.MINOR.PATCH.");
+const semver = z.string().regex(/^\d+\.\d+\.\d+$/, "La versión debe ser MAJOR.MINOR.PATCH.");
 
-const routePath = z
-  .string()
-  .startsWith("/", "La ruta debe empezar por \"/\".");
+const routePath = z.string().startsWith("/", 'La ruta debe empezar por "/".');
 
 const artifactPath = z.string().min(1);
 
@@ -50,9 +46,7 @@ export const backendContractSchema = z
 
 export const frontendContractSchema = z
   .object({
-    routes: z
-      .array(z.object({ path: routePath, page: artifactPath }).strict())
-      .default([]),
+    routes: z.array(z.object({ path: routePath, page: artifactPath }).strict()).default([]),
     components: z.array(z.string()).default([]),
     hooks: z.array(z.string()).default([]),
     services: z.array(z.string()).default([]),
@@ -115,7 +109,9 @@ export const configurationContractSchema = z
       .array(
         z
           .object({
-            name: z.string().regex(/^[A-Z][A-Z0-9_]*$/, "El nombre debe ser una constante de entorno."),
+            name: z
+              .string()
+              .regex(/^[A-Z][A-Z0-9_]*$/, "El nombre debe ser una constante de entorno."),
             required: z.boolean(),
             description: z.string().min(1),
           })

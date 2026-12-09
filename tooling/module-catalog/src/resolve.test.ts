@@ -37,7 +37,14 @@ describe("resolveComposition", () => {
   it("añade dependencias obligatorias y transitivas explicando quién las exige", () => {
     const plan = resolveComposition(CATALOG, ["reports"]);
     expect(plan.errors).toEqual([]);
-    expect(plan.resolved).toEqual(["audit", "categories", "products", "warehouses", "inventory", "reports"]);
+    expect(plan.resolved).toEqual([
+      "audit",
+      "categories",
+      "products",
+      "warehouses",
+      "inventory",
+      "reports",
+    ]);
     const products = plan.added.find((added) => added.id === "products");
     expect(products?.requiredBy).toEqual(["inventory"]);
     const audit = plan.added.find((added) => added.id === "audit");
@@ -86,7 +93,10 @@ describe("resolveComposition", () => {
   it("detecta incompatibilidades solo cuando ambos están en la composición", () => {
     const catalog = assertValidManifests([
       manifest({ id: "a" }),
-      manifest({ id: "b", dependencies: { incompatibleWith: [{ id: "a", reason: "duplican la tabla" }] } }),
+      manifest({
+        id: "b",
+        dependencies: { incompatibleWith: [{ id: "a", reason: "duplican la tabla" }] },
+      }),
     ]);
     expect(resolveComposition(catalog, ["a"]).errors).toEqual([]);
     expect(resolveComposition(catalog, ["a", "b"]).errors.join(" ")).toMatch(/incompatible/);
@@ -96,7 +106,10 @@ describe("resolveComposition", () => {
     // Se normalizan sin la validación cruzada para que el resolver sea quien detecte el fallo.
     const catalog = [
       manifest({ id: "audit", version: "0.1.0" }),
-      manifest({ id: "products", dependencies: { required: [{ id: "audit", version: "^0.2.0" }] } }),
+      manifest({
+        id: "products",
+        dependencies: { required: [{ id: "audit", version: "^0.2.0" }] },
+      }),
     ].map((entry) => moduleManifestSchema.parse(entry));
     const plan = resolveComposition(catalog, ["products"]);
     expect(plan.errors.join(" ")).toMatch(/requiere "audit" \^0\.2\.0/);
@@ -121,14 +134,17 @@ describe("resolveComposition", () => {
   });
 
   it("rechaza un catálogo con ciclos antes de componer", () => {
-    const catalog = assertValidManifests([
-      manifest({ id: "a" }),
-      manifest({ id: "b" }),
-    ]);
+    const catalog = assertValidManifests([manifest({ id: "a" }), manifest({ id: "b" })]);
     const cyclic = catalog.map((entry) =>
       entry.id === "a"
-        ? { ...entry, dependencies: { ...entry.dependencies, required: [{ id: "b", version: "*" }] } }
-        : { ...entry, dependencies: { ...entry.dependencies, required: [{ id: "a", version: "*" }] } },
+        ? {
+            ...entry,
+            dependencies: { ...entry.dependencies, required: [{ id: "b", version: "*" }] },
+          }
+        : {
+            ...entry,
+            dependencies: { ...entry.dependencies, required: [{ id: "a", version: "*" }] },
+          },
     );
     const plan = resolveComposition(cyclic, ["a"]);
     expect(plan.errors.join(" ")).toMatch(/Ciclo/);

@@ -3,7 +3,8 @@ import { defineModule } from "../contract.js";
 export const inventoryManifest = defineModule({
   id: "inventory",
   name: "Inventario",
-  description: "Movimientos IN/OUT/ADJUSTMENT con saldo derivado, rechazo de saldo negativo e idempotencia (ADR 014).",
+  description:
+    "Movimientos IN/OUT/ADJUSTMENT con saldo derivado, rechazo de saldo negativo e idempotencia (ADR 014).",
   version: "0.1.0",
   category: "business",
   status: "stable",

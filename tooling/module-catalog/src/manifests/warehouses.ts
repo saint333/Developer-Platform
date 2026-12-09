@@ -15,7 +15,12 @@ export const warehousesManifest = defineModule({
     files: ["apps/api/src/modules/warehouses"],
     controllers: ["WarehousesController"],
     services: ["WarehousesService"],
-    dtos: ["CreateWarehouseDto", "UpdateWarehouseDto", "UpdateWarehouseStatusDto", "PaginatedWarehousesDto"],
+    dtos: [
+      "CreateWarehouseDto",
+      "UpdateWarehouseDto",
+      "UpdateWarehouseStatusDto",
+      "PaginatedWarehousesDto",
+    ],
   },
   frontend: {
     routes: [{ path: "/inventory/warehouses", page: "apps/web/app/inventory/warehouses/page.tsx" }],

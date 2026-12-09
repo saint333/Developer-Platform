@@ -58,7 +58,9 @@ function topologicalOrder(
   const dependents = new Map<string, string[]>();
 
   for (const id of closure) {
-    const required = (byId.get(id)?.dependencies.required ?? []).filter((dep) => closure.has(dep.id));
+    const required = (byId.get(id)?.dependencies.required ?? []).filter((dep) =>
+      closure.has(dep.id),
+    );
     pending.set(id, required.length);
     for (const dependency of required) {
       dependents.set(dependency.id, [...(dependents.get(dependency.id) ?? []), id]);
@@ -163,7 +165,9 @@ export function resolveComposition(
 
     for (const optional of manifest.dependencies.optional) {
       if (requested.includes(optional.id)) {
-        warnings.push(`"${id}" declara "${optional.id}" como dependencia opcional y está incluido.`);
+        warnings.push(
+          `"${id}" declara "${optional.id}" como dependencia opcional y está incluido.`,
+        );
       }
     }
   }

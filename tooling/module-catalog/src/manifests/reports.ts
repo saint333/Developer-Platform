@@ -3,7 +3,8 @@ import { defineModule } from "../contract.js";
 export const reportsManifest = defineModule({
   id: "reports",
   name: "Reportes",
-  description: "Resumen de solo lectura que compone ventas confirmadas, compras recibidas y saldo de inventario (ADR 025).",
+  description:
+    "Resumen de solo lectura que compone ventas confirmadas, compras recibidas y saldo de inventario (ADR 025).",
   version: "0.1.0",
   category: "business",
   status: "stable",

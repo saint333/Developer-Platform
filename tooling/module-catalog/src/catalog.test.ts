@@ -43,7 +43,9 @@ describe("catálogo real", () => {
   });
 
   it("solo enlaza navegación a rutas declaradas en el catálogo", () => {
-    const routes = new Set(CATALOG.flatMap((manifest) => manifest.frontend.routes.map((route) => route.path)));
+    const routes = new Set(
+      CATALOG.flatMap((manifest) => manifest.frontend.routes.map((route) => route.path)),
+    );
     const navigation = CATALOG.flatMap((manifest) => manifest.frontend.navigation);
     expect(navigation.filter((item) => !routes.has(item.href))).toEqual([]);
   });
@@ -87,10 +89,8 @@ describe("catálogo real", () => {
   });
 
   it("expone los presets y módulos necesarios para el CLI", () => {
-    expect(getModule("inventory")?.dependencies.required.map((dependency) => dependency.id)).toEqual([
-      "audit",
-      "products",
-      "warehouses",
-    ]);
+    expect(
+      getModule("inventory")?.dependencies.required.map((dependency) => dependency.id),
+    ).toEqual(["audit", "products", "warehouses"]);
   });
 });

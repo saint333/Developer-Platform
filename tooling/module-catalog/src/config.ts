@@ -44,7 +44,8 @@ export function validatePlatformConfig(
     return {
       ok: false,
       issues: parsed.error.issues.map(
-        (issue) => `Configuración inválida en ${issue.path.join(".") || "(raíz)"}: ${issue.message}`,
+        (issue) =>
+          `Configuración inválida en ${issue.path.join(".") || "(raíz)"}: ${issue.message}`,
       ),
       plan: null,
     };

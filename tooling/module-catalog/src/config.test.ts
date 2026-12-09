@@ -77,6 +77,8 @@ describe("platform.config.json", () => {
       modules: ["audit", "auth"],
       tenancyMode: "multi",
     });
-    expect(buildPlatformConfig("tienda", "app", ["audit", "auth"], "single").tenancyMode).toBe("single");
+    expect(buildPlatformConfig("tienda", "app", ["audit", "auth"], "single").tenancyMode).toBe(
+      "single",
+    );
   });
 });

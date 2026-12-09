@@ -3,7 +3,8 @@ import { defineModule } from "../contract.js";
 export const authManifest = defineModule({
   id: "auth",
   name: "Autenticación",
-  description: "Inicio y cierre de sesión, refresh rotativo, sesiones y cambio de contraseña (ADR 007).",
+  description:
+    "Inicio y cierre de sesión, refresh rotativo, sesiones y cambio de contraseña (ADR 007).",
   version: "0.1.0",
   category: "core",
   status: "stable",
@@ -38,11 +39,31 @@ export const authManifest = defineModule({
   },
   configuration: {
     envVars: [
-      { name: "JWT_SECRET", required: true, description: "Clave de firma de los tokens (mínimo 32 caracteres)." },
-      { name: "JWT_ACCESS_TTL_SECONDS", required: false, description: "Vida del access token; 900 por defecto." },
-      { name: "REFRESH_TTL_DAYS", required: false, description: "Vida del refresh token; 14 días por defecto." },
-      { name: "COOKIE_SECURE", required: false, description: "Exige cookies Secure; obligatorio en producción." },
-      { name: "LOGIN_THROTTLE_LIMIT", required: false, description: "Intentos de login permitidos por ventana." },
+      {
+        name: "JWT_SECRET",
+        required: true,
+        description: "Clave de firma de los tokens (mínimo 32 caracteres).",
+      },
+      {
+        name: "JWT_ACCESS_TTL_SECONDS",
+        required: false,
+        description: "Vida del access token; 900 por defecto.",
+      },
+      {
+        name: "REFRESH_TTL_DAYS",
+        required: false,
+        description: "Vida del refresh token; 14 días por defecto.",
+      },
+      {
+        name: "COOKIE_SECURE",
+        required: false,
+        description: "Exige cookies Secure; obligatorio en producción.",
+      },
+      {
+        name: "LOGIN_THROTTLE_LIMIT",
+        required: false,
+        description: "Intentos de login permitidos por ventana.",
+      },
     ],
   },
   quality: {

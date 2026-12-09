@@ -15,7 +15,12 @@ export const productsManifest = defineModule({
     files: ["apps/api/src/modules/products"],
     controllers: ["ProductsController"],
     services: ["ProductsService"],
-    dtos: ["CreateProductDto", "UpdateProductDto", "UpdateProductStatusDto", "PaginatedProductsDto"],
+    dtos: [
+      "CreateProductDto",
+      "UpdateProductDto",
+      "UpdateProductStatusDto",
+      "PaginatedProductsDto",
+    ],
   },
   frontend: {
     routes: [{ path: "/catalog/products", page: "apps/web/app/catalog/products/page.tsx" }],

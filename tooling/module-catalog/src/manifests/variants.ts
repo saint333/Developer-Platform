@@ -3,7 +3,8 @@ import { defineModule } from "../contract.js";
 export const variantsManifest = defineModule({
   id: "variants",
   name: "Variantes",
-  description: "Variantes de producto con SKU global y precio opcional que hereda el del producto (ADR 020).",
+  description:
+    "Variantes de producto con SKU global y precio opcional que hereda el del producto (ADR 020).",
   version: "0.1.0",
   category: "business",
   status: "stable",
@@ -15,7 +16,12 @@ export const variantsManifest = defineModule({
     files: ["apps/api/src/modules/variants"],
     controllers: ["VariantsController"],
     services: ["VariantsService"],
-    dtos: ["CreateVariantDto", "UpdateVariantDto", "UpdateVariantStatusDto", "PaginatedVariantsDto"],
+    dtos: [
+      "CreateVariantDto",
+      "UpdateVariantDto",
+      "UpdateVariantStatusDto",
+      "PaginatedVariantsDto",
+    ],
   },
   frontend: {
     routes: [{ path: "/catalog/variants", page: "apps/web/app/catalog/variants/page.tsx" }],

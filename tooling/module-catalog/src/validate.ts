@@ -1,8 +1,4 @@
-import {
-  moduleManifestSchema,
-  type ModuleDependency,
-  type ModuleManifest,
-} from "./contract.js";
+import { moduleManifestSchema, type ModuleDependency, type ModuleManifest } from "./contract.js";
 import { isValidRange, satisfiesRange } from "./version.js";
 
 export type IssueCode =

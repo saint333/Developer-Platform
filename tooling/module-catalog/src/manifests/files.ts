@@ -3,7 +3,8 @@ import { defineModule } from "../contract.js";
 export const filesManifest = defineModule({
   id: "files",
   name: "Archivos",
-  description: "Subida, metadatos, descarga y borrado con validación de formato/tamaño y almacenamiento abstraído.",
+  description:
+    "Subida, metadatos, descarga y borrado con validación de formato/tamaño y almacenamiento abstraído.",
   version: "0.1.0",
   category: "cross-cutting",
   status: "stable",
@@ -33,8 +34,16 @@ export const filesManifest = defineModule({
   },
   configuration: {
     envVars: [
-      { name: "FILES_STORAGE_DIR", required: false, description: "Directorio de almacenamiento local; ./storage por defecto." },
-      { name: "FILES_MAX_SIZE_BYTES", required: false, description: "Tamaño máximo por archivo; 5 MiB por defecto." },
+      {
+        name: "FILES_STORAGE_DIR",
+        required: false,
+        description: "Directorio de almacenamiento local; ./storage por defecto.",
+      },
+      {
+        name: "FILES_MAX_SIZE_BYTES",
+        required: false,
+        description: "Tamaño máximo por archivo; 5 MiB por defecto.",
+      },
     ],
   },
   quality: {

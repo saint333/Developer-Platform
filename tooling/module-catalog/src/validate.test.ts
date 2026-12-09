@@ -37,7 +37,9 @@ describe("validateManifests", () => {
   });
 
   it("detecta identificadores duplicados", () => {
-    expect(codes([manifest({ id: "products" }), manifest({ id: "products" })])).toContain("duplicate");
+    expect(codes([manifest({ id: "products" }), manifest({ id: "products" })])).toContain(
+      "duplicate",
+    );
   });
 
   it("detecta dependencias inexistentes y dependencias propias", () => {
@@ -61,13 +63,19 @@ describe("validateManifests", () => {
   it("acepta una incompatibilidad entre módulos existentes y rechaza una referencia inexistente", () => {
     expect(
       codes([
-        manifest({ id: "a", dependencies: { incompatibleWith: [{ id: "b", reason: "duplican la misma tabla" }] } }),
+        manifest({
+          id: "a",
+          dependencies: { incompatibleWith: [{ id: "b", reason: "duplican la misma tabla" }] },
+        }),
         manifest({ id: "b" }),
       ]),
     ).toEqual([]);
     expect(
       codes([
-        manifest({ id: "a", dependencies: { incompatibleWith: [{ id: "c", reason: "no existe" }] } }),
+        manifest({
+          id: "a",
+          dependencies: { incompatibleWith: [{ id: "c", reason: "no existe" }] },
+        }),
       ]),
     ).toContain("unknown-module");
   });
@@ -75,7 +83,10 @@ describe("validateManifests", () => {
   it("rechaza versiones que no cumplen el rango requerido", () => {
     const issues = validateManifests([
       manifest({ id: "audit", version: "0.1.0", category: "cross-cutting" }),
-      manifest({ id: "products", dependencies: { required: [{ id: "audit", version: "^0.2.0" }] } }),
+      manifest({
+        id: "products",
+        dependencies: { required: [{ id: "audit", version: "^0.2.0" }] },
+      }),
     ]);
     expect(issues.some((issue) => issue.code === "version")).toBe(true);
   });
@@ -83,7 +94,10 @@ describe("validateManifests", () => {
   it("rechaza rangos de versión con sintaxis inválida", () => {
     const issues = validateManifests([
       manifest({ id: "audit", category: "cross-cutting" }),
-      manifest({ id: "products", dependencies: { required: [{ id: "audit", version: "última" }] } }),
+      manifest({
+        id: "products",
+        dependencies: { required: [{ id: "audit", version: "última" }] },
+      }),
     ]);
     expect(issues.some((issue) => issue.code === "version")).toBe(true);
   });
@@ -144,8 +158,8 @@ describe("validateManifests", () => {
   });
 
   it("expone todos los problemas en un ModuleContractError", () => {
-    expect(() => assertValidManifests([manifest({ id: "products" }), manifest({ id: "products" })])).toThrow(
-      ModuleContractError,
-    );
+    expect(() =>
+      assertValidManifests([manifest({ id: "products" }), manifest({ id: "products" })]),
+    ).toThrow(ModuleContractError);
   });
 });

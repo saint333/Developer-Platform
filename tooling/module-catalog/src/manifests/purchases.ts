@@ -3,7 +3,8 @@ import { defineModule } from "../contract.js";
 export const purchasesManifest = defineModule({
   id: "purchases",
   name: "Compras",
-  description: "Compras en borrador con recepción atómica e idempotente que genera entradas de inventario (ADR 023).",
+  description:
+    "Compras en borrador con recepción atómica e idempotente que genera entradas de inventario (ADR 023).",
   version: "0.1.0",
   category: "business",
   status: "stable",
@@ -21,7 +22,13 @@ export const purchasesManifest = defineModule({
     files: ["apps/api/src/modules/purchases"],
     controllers: ["PurchasesController"],
     services: ["PurchasesService"],
-    dtos: ["CreatePurchaseDto", "UpdatePurchaseDto", "PurchaseLineDto", "PaginatedPurchasesDto", "PurchasesSummaryDto"],
+    dtos: [
+      "CreatePurchaseDto",
+      "UpdatePurchaseDto",
+      "PurchaseLineDto",
+      "PaginatedPurchasesDto",
+      "PurchasesSummaryDto",
+    ],
   },
   frontend: {
     routes: [{ path: "/purchases", page: "apps/web/app/(commerce)/purchases/page.tsx" }],

@@ -15,7 +15,12 @@ export const categoriesManifest = defineModule({
     files: ["apps/api/src/modules/categories"],
     controllers: ["CategoriesController"],
     services: ["CategoriesService"],
-    dtos: ["CreateCategoryDto", "UpdateCategoryDto", "UpdateCategoryStatusDto", "PaginatedCategoriesDto"],
+    dtos: [
+      "CreateCategoryDto",
+      "UpdateCategoryDto",
+      "UpdateCategoryStatusDto",
+      "PaginatedCategoriesDto",
+    ],
   },
   frontend: {
     routes: [{ path: "/catalog/categories", page: "apps/web/app/catalog/categories/page.tsx" }],

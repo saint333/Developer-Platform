@@ -15,7 +15,12 @@ export const suppliersManifest = defineModule({
     files: ["apps/api/src/modules/suppliers"],
     controllers: ["SuppliersController"],
     services: ["SuppliersService"],
-    dtos: ["CreateSupplierDto", "UpdateSupplierDto", "UpdateSupplierStatusDto", "PaginatedSuppliersDto"],
+    dtos: [
+      "CreateSupplierDto",
+      "UpdateSupplierDto",
+      "UpdateSupplierStatusDto",
+      "PaginatedSuppliersDto",
+    ],
   },
   frontend: {
     routes: [{ path: "/suppliers", page: "apps/web/app/(commerce)/suppliers/page.tsx" }],

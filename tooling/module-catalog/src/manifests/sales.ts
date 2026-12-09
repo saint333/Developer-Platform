@@ -3,7 +3,8 @@ import { defineModule } from "../contract.js";
 export const salesManifest = defineModule({
   id: "sales",
   name: "Ventas",
-  description: "Ventas con cliente opcional y confirmación atómica que descuenta stock rechazando saldo negativo (ADR 024).",
+  description:
+    "Ventas con cliente opcional y confirmación atómica que descuenta stock rechazando saldo negativo (ADR 024).",
   version: "0.1.0",
   category: "business",
   status: "stable",
