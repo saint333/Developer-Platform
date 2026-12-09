@@ -1,5 +1,13 @@
 # @saint333/layouts
 
+## 0.1.2
+
+### Patch Changes
+
+- e0e64a9: Corregir los especificadores relativos del build (`dist`) para que los paquetes se puedan importar en Node ESM, y verificar la resolución también sobre el `.tgz` publicado.
+- Updated dependencies [e0e64a9]
+  - @saint333/ui@0.1.2
+
 ## 0.1.1
 
 ### Patch Changes
