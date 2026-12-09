@@ -53,16 +53,19 @@ function nameFrom(path) {
 
 const tarballs = new Map();
 for (const file of readdirSync(artifacts)) {
-  const match = /^(saint333-[a-z-]+)-(\d.*)\.tgz$/.exec(file);
+  const match = /^saint333-([a-z-]+)-(\d.*)\.tgz$/.exec(file);
   if (match) tarballs.set(match[1], resolve(artifacts, file));
 }
 const overrides = {};
-for (const [slug, path] of tarballs) overrides[`@saint333/${slug}`] = `file:${path}`;
+for (const [slug, path] of tarballs) overrides[`@saint333/${slug}`] = `file:${path.replaceAll("\\", "/")}`;
 
-const packageJsonPath = join(project, "package.json");
-const packageJson = JSON.parse(readFileSync(packageJsonPath, "utf8"));
-packageJson.pnpm = { ...(packageJson.pnpm ?? {}), overrides };
-writeFileSync(packageJsonPath, `${JSON.stringify(packageJson, null, 2)}\n`);
+// pnpm 11 ya no lee `pnpm.overrides` de package.json; las overrides viven en el workspace.
+const workspacePath = join(project, "pnpm-workspace.yaml");
+const workspace = readFileSync(workspacePath, "utf8").trimEnd();
+const overrideLines = Object.entries(overrides)
+  .map(([name, path]) => `  '${name}': '${path}'`)
+  .join("\n");
+writeFileSync(workspacePath, `${workspace}\n\noverrides:\n${overrideLines}\n`);
 console.log(`Overrides locales: ${Object.keys(overrides).join(", ")}`);
 NODE
 
