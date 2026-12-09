@@ -70,6 +70,7 @@ export class FileSet {
     const parent = dirname(target);
     mkdirSync(parent, { recursive: true });
     const staging = mkdtempSync(join(parent, `.${basename(target)}.tmp-`));
+    let published = false;
     try {
       for (const entry of this.entries.values()) {
         const destination = resolve(staging, entry.path);
@@ -83,8 +84,15 @@ export class FileSet {
         rmdirSync(target);
       }
       renameSync(staging, target);
+      published = true;
     } catch (error) {
       rmSync(staging, { recursive: true, force: true });
+      if (!published) {
+        // Si el rename falló después de retirar el directorio vacío, se deja el mensaje con la ruta.
+        throw new GenerationError([
+          `No se pudo publicar el proyecto en ${target}: ${error instanceof Error ? error.message : "error desconocido"}. No queda ningún proyecto parcial.`,
+        ]);
+      }
       throw error;
     }
     return this.list().map((file) => file.path);
