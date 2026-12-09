@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseModuleList, resolveModules } from "./modules.js";
+import { MODULE_IDS, PRESET_IDS, parseModuleList, planModules, resolveModules } from "./modules.js";
 
 describe("parseModuleList", () => {
   it("separa, recorta y elimina duplicados", () => {
@@ -12,29 +12,59 @@ describe("parseModuleList", () => {
   });
 });
 
+describe("catálogo del CLI", () => {
+  it("solo ofrece módulos y presets que existen", () => {
+    expect(MODULE_IDS).toContain("inventory");
+    expect(MODULE_IDS).not.toContain("core");
+    expect(PRESET_IDS).toContain("core");
+    expect(MODULE_IDS).not.toEqual(expect.arrayContaining(["units", "movements", "transfers"]));
+  });
+});
+
 describe("resolveModules", () => {
-  it("devuelve la selección en el orden del catálogo", () => {
-    expect(resolveModules(["inventory", "products", "warehouses", "core"])).toEqual([
-      "core",
-      "products",
-      "warehouses",
-      "inventory",
-    ]);
+  it("expande el preset core y coloca cada módulo después de sus dependencias", () => {
+    const resolved = resolveModules(["core", "inventory"]);
+    expect(resolved).toEqual(expect.arrayContaining(["auth", "users", "files", "products", "inventory"]));
+    expect(resolved.indexOf("products")).toBeLessThan(resolved.indexOf("inventory"));
+    expect(resolved.indexOf("categories")).toBeLessThan(resolved.indexOf("products"));
   });
 
   it("rechaza módulos desconocidos", () => {
     expect(() => resolveModules(["core", "facturacion"])).toThrow(/Módulo desconocido: "facturacion"/);
   });
 
-  it("rechaza una selección sin las dependencias directas", () => {
-    expect(() => resolveModules(["inventory"])).toThrow(/Faltan dependencias .*products, warehouses/);
+  it("añade las dependencias que faltan en vez de fallar", () => {
+    const plan = planModules(["inventory"]);
+    expect(plan.errors).toEqual([]);
+    expect(plan.added.map((added) => added.id)).toEqual(
+      expect.arrayContaining(["audit", "categories", "products", "warehouses"]),
+    );
+    expect(plan.order).toContain("inventory");
   });
 
-  it("detecta dependencias transitivas ausentes", () => {
-    expect(() => resolveModules(["core", "movements"])).toThrow(/products, warehouses, inventory/);
+  it("es determinista con la misma selección", () => {
+    expect(resolveModules(["sales", "purchases"])).toEqual(resolveModules(["purchases", "sales"]));
   });
 
-  it("acepta una selección con dependencias completas", () => {
-    expect(() => resolveModules(["core", "products", "warehouses", "inventory", "sales", "customers"])).not.toThrow();
+  it("acepta una selección completa con dependencias presentes", () => {
+    expect(() =>
+      resolveModules(["core", "products", "warehouses", "inventory", "sales", "customers"]),
+    ).not.toThrow();
+  });
+});
+
+describe("planModules", () => {
+  it("explica el orden y las dependencias añadidas", () => {
+    const plan = planModules(["sales"]);
+    expect(plan.errors).toEqual([]);
+    expect(plan.requested).toEqual(["sales"]);
+    expect(plan.order.at(-1)).toBe("sales");
+    expect(plan.added.find((added) => added.id === "customers")?.requiredBy).toEqual(["sales"]);
+  });
+
+  it("devuelve errores en el plan cuando el preset no existe", () => {
+    const plan = planModules(["core", "noexiste"]);
+    expect(plan.errors.join(" ")).toMatch(/Módulo desconocido/);
+    expect(plan.order).toEqual([]);
   });
 });

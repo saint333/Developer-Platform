@@ -121,18 +121,45 @@ describe("generateProject", () => {
       name: string;
       template: string;
       modules: string[];
+      tenancyMode: string;
     };
     expect(config.name).toBe("con-modulos");
+    expect(config.tenancyMode).toBe("multi");
     expect(config.template).toBe("app");
-    expect(config.modules).toEqual(["core", "products", "warehouses", "inventory", "customers", "sales"]);
+    // El preset core se expande a módulos reales y el orden respeta las dependencias.
+    expect(config.modules).not.toContain("core");
+    expect(config.modules).toEqual(expect.arrayContaining(["auth", "inventory", "sales"]));
+    expect(config.modules.indexOf("categories")).toBeLessThan(config.modules.indexOf("products"));
+    expect(config.modules.indexOf("products")).toBeLessThan(config.modules.indexOf("inventory"));
+    expect(config.modules.indexOf("inventory")).toBeLessThan(config.modules.indexOf("sales"));
+    expect(config.modules.indexOf("customers")).toBeLessThan(config.modules.indexOf("sales"));
   });
 
-  it("rechaza una selección de módulos con dependencias ausentes sin crear nada", () => {
-    const targetDir = join(root, "sin-deps");
-    expect(() => generateProject({ templateDir, targetDir, projectName: "sin-deps", modules: ["inventory"] })).toThrow(
-      /Faltan dependencias/,
+  it("añade las dependencias ausentes en la configuración generada", () => {
+    const targetDir = join(root, "con-deps");
+    generateProject({ templateDir, targetDir, projectName: "con-deps", modules: ["inventory"] });
+
+    const config = JSON.parse(readFileSync(join(targetDir, CONFIG_FILE), "utf8")) as {
+      modules: string[];
+    };
+    expect(config.modules).toEqual(
+      expect.arrayContaining(["audit", "categories", "products", "warehouses", "inventory"]),
     );
-    expect(existsSync(targetDir)).toBe(false);
+  });
+
+  it("escribe el modo single solicitado en platform.config.json", () => {
+    const targetDir = join(root, "single-app");
+    generateProject({
+      templateDir,
+      targetDir,
+      projectName: "single-app",
+      modules: ["health"],
+      tenancyMode: "single",
+    });
+    const config = JSON.parse(readFileSync(join(targetDir, CONFIG_FILE), "utf8")) as {
+      tenancyMode: string;
+    };
+    expect(config.tenancyMode).toBe("single");
   });
 
   it("rechaza una plantilla inexistente sin crear nada", () => {

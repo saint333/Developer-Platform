@@ -18,6 +18,9 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run"
   },
+  "dependencies": {
+    "@saint333/module-catalog": "workspace:*"
+  },
   "devDependencies": {
     "@saint333/config-eslint": "workspace:*",
     "@saint333/config-typescript": "workspace:*",

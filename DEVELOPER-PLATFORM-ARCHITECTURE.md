@@ -67,6 +67,7 @@ La estructura objetivo es la de `plan_maestro.md` §4, sin cambios por ahora. Se
 | `packages/api-client` | Cliente generado desde OpenAPI | Implementado en FASE 5 |
 | `packages/shared` | Utilidades realmente compartidas | Cuando exista un uso real |
 | `tooling/cli`, `tooling/templates` | Generador de proyectos y plantillas | FASE 6 (ADR 017); `tooling/generators` no se ha creado por falta de uso |
+| `tooling/module-catalog` | Contrato, manifiestos y resolución de módulos (privado) | Fase de contratos (ADR 028) |
 
 Nota: `config-eslint`, `config-typescript` y `config-tailwind` se dividen por responsabilidad, tal como indica el plan maestro.
 
@@ -268,6 +269,14 @@ Criterios del plan maestro y su verificación en [ADR 017](docs/decisions/017-pr
   inventario, compras) generadas con conjuntos de módulos distintos; la primera se instaló,
   compiló y pasó typecheck.
 
+### Contratos de módulos (ADR 028)
+
+Los módulos se describen en manifiestos tipados dentro de `tooling/module-catalog`. El CLI consume
+essa fuente única para listar, validar, resolver dependencias y validar `platform.config.json`; cada
+manifiesto declara modos `single`/`multi`, y la composición verifica el modo elegido. No mantiene
+un catálogo propio. El detalle está en
+[docs/architecture/module-contracts.md](docs/architecture/module-contracts.md).
+
 ## 8. Diagramas adicionales
 
 Los diagramas de módulos de negocio (inventario, compras, ventas) se crearán en la FASE 4, cuando existan los módulos.
@@ -301,6 +310,9 @@ Los diagramas de módulos de negocio (inventario, compras, ventas) se crearán e
 | [023](docs/decisions/023-purchases.md) | Módulo de compras | Aceptada |
 | [024](docs/decisions/024-sales.md) | Módulo de ventas | Aceptada |
 | [025](docs/decisions/025-reports.md) | Módulo de reportes | Aceptada |
+| [026](docs/decisions/026-multiempresa.md) | Multiempresa con aislamiento por organización | Aceptado |
+| [027](docs/decisions/027-arranque-contexto-organizacion.md) | Arranque del contexto de organización | Aceptado |
+| [028](docs/decisions/028-contrato-manifiestos-modulos.md) | Contrato y manifiestos de módulos | Aceptado |
 
 ## 10. Pendientes (no decididos)
 

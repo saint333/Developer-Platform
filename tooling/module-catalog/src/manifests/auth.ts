@@ -1,0 +1,79 @@
+import { defineModule } from "../contract.js";
+
+export const authManifest = defineModule({
+  id: "auth",
+  name: "Autenticación",
+  description:
+    "Inicio y cierre de sesión, refresh rotativo, sesiones y cambio de contraseña (ADR 007).",
+  version: "0.1.0",
+  category: "core",
+  status: "stable",
+  dependencies: {
+    required: [{ id: "audit" }, { id: "organizations" }],
+  },
+  backend: {
+    nestModule: "AuthModule",
+    files: ["apps/api/src/modules/auth"],
+    controllers: ["AuthController"],
+    services: ["AuthService", "SessionService"],
+    providers: ["JwtStrategy", "IdentityStrategy"],
+    guards: ["CsrfGuard"],
+    dtos: ["LoginDto", "ChangePasswordDto"],
+  },
+  frontend: {
+    components: ["AuthProvider", "LoginForm", "RequireAuth"],
+    services: ["apps/web/features/auth/api.ts"],
+  },
+  database: {
+    models: ["Session"],
+    relations: ["Session → User"],
+    migrations: ["20261130004323_init_core"],
+  },
+  security: {
+    policies: ["access token corto en cookie HttpOnly", "refresh rotativo revocable"],
+    protectedResources: ["sesiones", "credenciales"],
+    authentication: "required",
+    organizationContext: "optional",
+    isolation: "user",
+    tenancyModes: ["single", "multi"],
+  },
+  configuration: {
+    envVars: [
+      {
+        name: "JWT_SECRET",
+        required: true,
+        description: "Clave de firma de los tokens (mínimo 32 caracteres).",
+      },
+      {
+        name: "JWT_ACCESS_TTL_SECONDS",
+        required: false,
+        description: "Vida del access token; 900 por defecto.",
+      },
+      {
+        name: "REFRESH_TTL_DAYS",
+        required: false,
+        description: "Vida del refresh token; 14 días por defecto.",
+      },
+      {
+        name: "COOKIE_SECURE",
+        required: false,
+        description: "Exige cookies Secure; obligatorio en producción.",
+      },
+      {
+        name: "LOGIN_THROTTLE_LIMIT",
+        required: false,
+        description: "Intentos de login permitidos por ventana.",
+      },
+    ],
+  },
+  quality: {
+    unitTests: [
+      "apps/api/src/modules/auth/application/auth.service.spec.ts",
+      "apps/api/src/modules/auth/application/session.service.spec.ts",
+      "apps/api/src/modules/auth/infrastructure/csrf.guard.spec.ts",
+      "apps/api/src/modules/auth/presentation/auth.controller.spec.ts",
+    ],
+    integrationTests: ["apps/api/src/modules/auth/application/session.service.integration.spec.ts"],
+    docs: ["docs/modules/core.md", "docs/decisions/007-authentication.md"],
+  },
+});
