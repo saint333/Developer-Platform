@@ -92,10 +92,11 @@ anteriores sin `tenancyMode` se leen como `multi`.
 
 ## Resolución
 
-`resolveComposition(catalog, selection)` devuelve un plan:
+`resolveComposition(catalog, selection, tenancyMode, groups)` devuelve un plan:
 
 ```json
 {
+  "selection": ["inventory", "sales"],
   "requested": ["inventory", "sales"],
   "resolved": ["audit", "categories", "products", "warehouses", "inventory", "customers", "sales"],
   "added": [
@@ -115,12 +116,15 @@ Algoritmo:
 
 1. Valida el catálogo completo (si es incoherente, el plan solo trae esos errores).
 2. Comprueba que cada identificador pedido existe; si no, error con la lista de disponibles.
-3. Cierra el conjunto con las dependencias obligatorias y transitivas, anotando quién exige cada
+3. Si algún módulo exige autenticación, expande el grupo `identity` antes de las dependencias, en el
+   orden del catálogo y anotando el módulo que lo provoca (ADR 031). Los grupos no son
+   dependencias: representan el cierre de modelos del esquema.
+4. Cierra el conjunto con las dependencias obligatorias y transitivas, anotando quién exige cada
    módulo añadido.
-4. Verifica rangos de versión en cada arista y pares incompatibles dentro del conjunto.
-5. Ordena con Kahn usando el orden del catálogo como desempate: cada módulo queda después de sus
+5. Verifica rangos de versión en cada arista y pares incompatibles dentro del conjunto.
+6. Ordena con Kahn usando el orden del catálogo como desempate: cada módulo queda después de sus
    dependencias y el resultado es el mismo ante la misma entrada.
-6. Avisa de dependencias opcionales presentes (informativas) y devuelve los errores encontrados.
+7. Avisa de dependencias opcionales presentes (informativas) y devuelve los errores encontrados.
 
 Los errores se acumulan; el CLI los muestra todos a la vez en lugar de detenerse en el primero.
 
@@ -161,6 +165,8 @@ create-saint333-app mi-tienda --modules=core,products,inventory
   escribir.
 - La generación usa el mismo catálogo, compone backend, web, Prisma y migraciones, y escribe
   `{ name, template, modules, tenancyMode }` con los módulos resueltos (ADR 029).
+- `verifyManifests` comprueba antes de componer que los modelos, FKs obligatorias, relaciones
+  `A → B` y nombres de controllers, servicios, DTOs y componentes declarados existen (ADR 031).
 
 `conditionalIntegrationTests` declara pruebas que recorren varios módulos: se copian solo si todos
 sus `requiresModules` están en la composición.
@@ -192,8 +198,8 @@ El plan añade lo que falte (`products` arrastra `categories`; `sales` arrastra 
 
 - Los manifiestos declaran artefactos; el generador de ADR 029 los compone en un proyecto
   independiente.
-- La integridad cubre existencia de rutas, tests, migraciones y documentos; no comprueba que un
-  servicio declarado siga existiendo con ese nombre.
+- `verifyManifests` comprueba nombres de clases y componentes en los archivos declarados, modelos,
+  FKs obligatorias y relaciones; no valida la firma ni el comportamiento de cada símbolo.
 - No hay incompatibilidades reales declaradas todavía; el mecanismo está probado con catálogos
   sintéticos.
 - El rango de versiones es un subconjunto de SemVer (`*`, `^`, `~`, `>=`, `<=`, `>`, `<`).

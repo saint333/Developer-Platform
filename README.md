@@ -2,7 +2,7 @@
 
 Plataforma propia para construir aplicaciones empresariales reutilizables (inventario, compras y ventas, administración, dashboards) a partir de una base técnica común y módulos de negocio independientes.
 
-> **Estado: FASE 4 completada (ADR 019) y FASE 5 verificada.** Entregados productos, categorías, variantes (ADR 020), clientes (ADR 021), proveedores (ADR 022), compras (ADR 023), ventas (ADR 024) y reportes (ADR 025), almacenes e inventario con backend NestJS, permisos RBAC, validación Zod, auditoría, pruebas y frontend Next.js en `/catalog` (con variantes), `/inventory`, `/customers`, `/suppliers`, `/purchases`, `/sales` y `/reports`. Los seis módulos aplazados tienen backend y frontend. El inventario usa movimientos con saldo derivado, rechazo de saldo negativo e idempotencia (ADR 014). Se mantienen la base de FASE 3 y el Design System de FASE 2. FASE 5 incorpora contrato OpenAPI, `packages/api-client` tipado, Changesets, CI ampliada, E2E con Playwright y publicación en GitHub Packages con scope `@saint333` (ADR 016). Los paquetes se publican compilados (`dist` + declaraciones) y su consumo está validado desde un proyecto externo (ADR 013). **FASE 6 cerrada:** CLI generador `@saint333/create-app` en `tooling/cli` con selección de plantilla y de módulos, validación de dependencias, configuración inicial en `platform.config.json`, instalación, Git y documentación (ADR 017). Verificado generando dos aplicaciones con perfiles de módulos distintos; en una de ellas se instalaron `@saint333/*` desde GitHub Packages y pasaron typecheck y build, incluidos archivos `.tsx`. **FASE 7 completada (ADR 018):** se generaron la aplicación de tienda de ropa y la de almacén de fábrica con los módulos del plan maestro, se instalaron desde GitHub Packages y pasaron typecheck y build.
+> **Estado: FASE 4 completada (ADR 019) y FASE 5 en cierre (ADR 030–032).** Entregados productos, categorías, variantes (ADR 020), clientes (ADR 021), proveedores (ADR 022), compras (ADR 023), ventas (ADR 024) y reportes (ADR 025), almacenes e inventario con backend NestJS, permisos RBAC, validación Zod, auditoría, pruebas y frontend Next.js en `/catalog` (con variantes), `/inventory`, `/customers`, `/suppliers`, `/purchases`, `/sales` y `/reports`. Los seis módulos aplazados tienen backend y frontend. El inventario usa movimientos con saldo derivado, rechazo de saldo negativo e idempotencia (ADR 014). Se mantienen la base de FASE 3 y el Design System de FASE 2. FASE 5 incorpora contrato OpenAPI, `packages/api-client` tipado, Changesets, CI ampliada, E2E con Playwright y publicación en GitHub Packages con scope `@saint333` (ADR 016). Los paquetes se publican compilados (`dist` + declaraciones) y su consumo está validado desde un proyecto externo (ADR 013). **FASE 6 cerrada:** CLI generador `@saint333/create-app` en `tooling/cli` con selección de plantilla y de módulos, validación de dependencias, configuración inicial en `platform.config.json`, instalación, Git y documentación (ADR 017). Verificado generando dos aplicaciones con perfiles de módulos distintos; en una de ellas se instalaron `@saint333/*` desde GitHub Packages y pasaron typecheck y build, incluidos archivos `.tsx`. **FASE 7 completada (ADR 018):** se generaron la aplicación de tienda de ropa y la de almacén de fábrica con los módulos del plan maestro, se instalaron desde GitHub Packages y pasaron typecheck y build.
 
 ## Documentación
 
@@ -12,6 +12,9 @@ Plataforma propia para construir aplicaciones empresariales reutilizables (inven
 | [DEVELOPER-PLATFORM-ARCHITECTURE.md](DEVELOPER-PLATFORM-ARCHITECTURE.md) | Arquitectura, límites de paquetes, roadmap y pendientes |
 | [docs/development/setup.md](docs/development/setup.md) | Instalación local paso a paso |
 | [docs/development/commands.md](docs/development/commands.md) | Comandos reales y su estado de verificación |
+| [docs/development/cli.md](docs/development/cli.md) | CLI generador: comandos, composiciones y códigos de salida |
+| [docs/development/generated-apps.md](docs/development/generated-apps.md) | Ciclo de vida de una aplicación generada |
+| [docs/development/compositions.md](docs/development/compositions.md) | Composiciones de referencia y niveles de verificación |
 | [docs/development/troubleshooting.md](docs/development/troubleshooting.md) | Problemas frecuentes y cómo resolverlos |
 | [docs/architecture/modular-system.md](docs/architecture/modular-system.md) | Módulos del backend y dependencias permitidas |
 | [docs/modules/core.md](docs/modules/core.md) | Endpoints y permisos de los módulos núcleo |
@@ -40,6 +43,9 @@ Plataforma propia para construir aplicaciones empresariales reutilizables (inven
 | [docs/decisions/023-purchases.md](docs/decisions/023-purchases.md) | Módulo de compras |
 | [docs/decisions/024-sales.md](docs/decisions/024-sales.md) | Módulo de ventas |
 | [docs/decisions/025-reports.md](docs/decisions/025-reports.md) | Módulo de reportes |
+| [docs/decisions/030-esm-paquetes-publicados.md](docs/decisions/030-esm-paquetes-publicados.md) | ESM normalizado en los paquetes publicados |
+| [docs/decisions/031-cierre-identidad-composiciones.md](docs/decisions/031-cierre-identidad-composiciones.md) | Grupo de identidad y cierre de modelos |
+| [docs/decisions/032-distribucion-cli.md](docs/decisions/032-distribucion-cli.md) | Distribución del CLI desde el repositorio |
 
 ## Stack
 
@@ -80,18 +86,22 @@ pnpm run openapi:check     # Verifica que contrato y cliente estén sincronizado
 
 ## Generador de proyectos
 
-`@saint333/create-app` (`tooling/cli`) crea un proyecto independiente desde una plantilla, elige
-módulos, valida sus dependencias y registra la selección en `platform.config.json`.
+`@saint333/create-app` (`tooling/cli`) compone un proyecto independiente (backend NestJS, web Next.js,
+Prisma y migraciones reales, seed, navegación y configuración) a partir de la selección de módulos.
+Se ejecuta desde el repositorio (ADR 032).
 
 ```bash
 pnpm --filter @saint333/create-app run build
-node tooling/cli/dist/index.js mi-app --modules=core,users,permissions,products,inventory --no-install
+node tooling/cli/dist/index.js --plan --modules=core,products
+node tooling/cli/dist/index.js mi-app --modules=core,products --out=..
 ```
 
-Opciones: `--template=app` (única plantilla hoy), `--modules=a,b` (por defecto `core`),
-`--no-git` y `--no-install`. El CLI imprime los módulos disponibles y las dependencias que faltan.
-La selección es configuración, no copia de código: los módulos de negocio aún no son paquetes
-reutilizables. Detalle en [ADR 017](docs/decisions/017-project-generator.md).
+Opciones: `--template=app`, `--modules=a,b` (por defecto `core`), `--tenancy=single|multi`,
+`--preview`, `--plan`, `--validate-config`, `--no-git` y `--no-install`. El grupo de identidad añade
+los módulos de autenticación que falten (ADR 031). Código `1`: no se escribió nada; código `2`: el
+proyecto se escribió pero falló la instalación. Guías:
+[CLI](docs/development/cli.md), [aplicaciones generadas](docs/development/generated-apps.md) y
+[composiciones](docs/development/compositions.md).
 
 ## Paquetes publicados
 
