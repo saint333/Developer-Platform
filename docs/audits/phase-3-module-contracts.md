@@ -202,6 +202,9 @@ ruta, migración, test y documento declarado.
   worker de PostCSS/Turbopack en Windows y no toca ningún archivo de esta fase. Los demás paquetes
   compilan (5 de 7 tareas correctas; `@saint333/web` queda en rojo y la séptima tarea no llega a
   ejecutarse). No se ocultó ni se rodeó el fallo. En CI/Linux no se ha podido comprobar desde aquí.
+  **Actualización (2026-12-08):** resuelto. La causa era una entrada corrupta de la caché
+  persistente de Turbopack en `apps/web/.next`, no el código; tras borrarla, `pnpm run build` pasa
+  7/7 tareas. Ver `docs/audits/phase-4-application-generator.md`.
 - Los manifiestos **describen** artefactos; no generan código. La generación completa corresponde a
   la Fase 4.
 - La prueba de integridad comprueba existencia de rutas, migraciones, tests y documentos, no que

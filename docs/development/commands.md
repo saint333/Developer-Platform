@@ -153,4 +153,7 @@ Prisma. `pnpm run openapi:check` es el gate que ejecuta CI.
 ## Notas
 
 - El puerto 5432 puede estar ocupado por otros servicios locales. Por eso `.env.example` usa 5433.
+- Si `next build` falla con `TurbopackInternalError: Failed to write app endpoint` y un proceso hijo
+  `0xc0000142` al procesar CSS de `packages/layouts`, borra `apps/web/.next` y repite: es una entrada
+  corrupta de la caché persistente de Turbopack, no un error de código.
 - Los motores de Prisma y esbuild están autorizados en `pnpm-workspace.yaml` (`allowBuilds`).

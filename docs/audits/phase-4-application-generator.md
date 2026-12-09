@@ -95,7 +95,7 @@ dependencias del monorepo.
 | `pnpm run test` | 10/10 tareas correctas |
 | `pnpm --filter @saint333/module-catalog run test` | 5 archivos, 44 pruebas |
 | `pnpm --filter @saint333/create-app run test` | 7 archivos, 63 pruebas |
-| `pnpm run build` | 5/7 tareas; `@saint333/web` falla (ver limitaciones) |
+| `pnpm run build` | 7/7 tareas correctas (ver nota sobre la caché de Turbopack) |
 
 ### Aplicación `tienda` — `core,products`, tenancy `single`
 
@@ -170,11 +170,14 @@ Generada fuera del monorepo (`--no-git --no-install`), instalada con `pnpm insta
 
 ## 8. Limitaciones
 
-- **Build de `apps/web` del monorepo:** sigue fallando en este equipo con
-  `TurbopackInternalError: Failed to write app endpoint /page` y un proceso hijo que termina con
-  `0xc0000142` al procesar los estilos de `packages/layouts`. Es el fallo ya documentado en la
-  auditoría de la Fase 3, reproducible antes de este cambio; las dos aplicaciones generadas sí
-  compilan su web. No se ocultó ni se rodeó.
+- **Build de `apps/web` del monorepo (resuelto):** el fallo
+  `TurbopackInternalError: Failed to write app endpoint /page` con un proceso hijo `0xc0000142` al
+  procesar `packages/layouts/dist/styles.css` no era de código: era una entrada corrupta de la caché
+  persistente de Turbopack en `apps/web/.next`, dejada por un fallo transitorio del proceso hijo de
+  PostCSS en Windows. Se comprobó que el mismo CSS compila dentro de la app y que un CSS simple en
+  la misma ruta del paquete también compila; tras `rm -rf apps/web/.next`, `pnpm run build` pasa
+  7/7 tareas y sigue pasando en ejecuciones posteriores con caché. No se cambió configuración ni se
+  desactivó Turbopack.
 - **Filtrado de migraciones heurístico:** depende de que el SQL histórico nombre tablas, índices y
   tipos de forma reconocible. Una migración con SQL poco convencional debe revisarse al añadirla.
 - **`.env` manual:** el proyecto generado necesita copiar `.env.example` a `.env` para tests y
@@ -198,8 +201,8 @@ Generada fuera del monorepo (`--no-git --no-install`), instalada con `pnpm insta
 
 ## 10. Pendientes
 
-- Corregir el build de `@saint333/web` en el monorepo (entorno Windows/Turbopack) o verificarlo en
-  CI.
+- Verificar el build con Turbopack en CI/Linux; en Windows, si reaparece el panic `0xc0000142`,
+  borrar `apps/web/.next` antes de investigar el código.
 - Decidir si los proyectos generados incluyen E2E y un `.env` de desarrollo generado.
 - Revisar la publicación de `@saint333/ui` para que su `dist` sea ESM resoluble por Node.
 
