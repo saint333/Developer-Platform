@@ -13,7 +13,16 @@ export const customersManifest = defineModule({
   },
   backend: {
     nestModule: "CustomersModule",
-    files: ["apps/api/src/modules/customers"],
+    files: [
+      "apps/api/src/modules/customers/customers.controller.ts",
+      "apps/api/src/modules/customers/customers.integration.spec.ts",
+      "apps/api/src/modules/customers/customers.module.ts",
+      "apps/api/src/modules/customers/customers.service.spec.ts",
+      "apps/api/src/modules/customers/customers.service.ts",
+      "apps/api/src/modules/customers/dto/customer-input.dto.ts",
+      "apps/api/src/modules/customers/dto/customer-response.dto.ts",
+      "apps/api/src/modules/customers/index.ts",
+    ],
     controllers: ["CustomersController"],
     services: ["CustomersService"],
     dtos: [
@@ -24,10 +33,17 @@ export const customersManifest = defineModule({
     ],
   },
   frontend: {
+    files: [
+      "apps/web/features/customers/api.ts",
+      "apps/web/features/customers/customer-form.test.tsx",
+      "apps/web/features/customers/customer-form.tsx",
+      "apps/web/features/customers/customer-manager.tsx",
+      "apps/web/features/customers/types.ts",
+    ],
     routes: [{ path: "/customers", page: "apps/web/app/(commerce)/customers/page.tsx" }],
     components: ["CustomerForm", "CustomerManager"],
     services: ["apps/web/features/customers/api.ts"],
-    navigation: [{ label: "Clientes", href: "/customers", shell: "commerce" }],
+    navigation: [{ label: "Clientes", href: "/customers", shell: "commerce", icon: "Users" }],
   },
   database: {
     models: ["Customer"],

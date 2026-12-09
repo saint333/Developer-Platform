@@ -12,7 +12,15 @@ export const productsManifest = defineModule({
   },
   backend: {
     nestModule: "ProductsModule",
-    files: ["apps/api/src/modules/products"],
+    files: [
+      "apps/api/src/modules/products/dto/product-input.dto.ts",
+      "apps/api/src/modules/products/dto/product-response.dto.ts",
+      "apps/api/src/modules/products/index.ts",
+      "apps/api/src/modules/products/products.controller.ts",
+      "apps/api/src/modules/products/products.module.ts",
+      "apps/api/src/modules/products/products.service.spec.ts",
+      "apps/api/src/modules/products/products.service.ts",
+    ],
     controllers: ["ProductsController"],
     services: ["ProductsService"],
     dtos: [
@@ -23,10 +31,19 @@ export const productsManifest = defineModule({
     ],
   },
   frontend: {
+    files: [
+      "apps/web/features/catalog/product-form.tsx",
+      "apps/web/features/catalog/product-form.test.tsx",
+      "apps/web/features/catalog/product-manager.tsx",
+    ],
+    shared: [
+      "apps/web/features/catalog/api.ts",
+      "apps/web/features/catalog/types.ts",
+    ],
     routes: [{ path: "/catalog/products", page: "apps/web/app/catalog/products/page.tsx" }],
     components: ["ProductForm", "ProductManager"],
     services: ["apps/web/features/catalog/api.ts"],
-    navigation: [{ label: "Productos", href: "/catalog/products", shell: "catalog" }],
+    navigation: [{ label: "Productos", href: "/catalog/products", shell: "catalog", icon: "Boxes" }],
   },
   database: {
     models: ["Product"],

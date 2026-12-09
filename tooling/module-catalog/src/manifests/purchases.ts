@@ -19,7 +19,16 @@ export const purchasesManifest = defineModule({
   },
   backend: {
     nestModule: "PurchasesModule",
-    files: ["apps/api/src/modules/purchases"],
+    files: [
+      "apps/api/src/modules/purchases/dto/purchase-input.dto.ts",
+      "apps/api/src/modules/purchases/dto/purchase-response.dto.ts",
+      "apps/api/src/modules/purchases/index.ts",
+      "apps/api/src/modules/purchases/purchases.controller.ts",
+      "apps/api/src/modules/purchases/purchases.integration.spec.ts",
+      "apps/api/src/modules/purchases/purchases.module.ts",
+      "apps/api/src/modules/purchases/purchases.service.spec.ts",
+      "apps/api/src/modules/purchases/purchases.service.ts",
+    ],
     controllers: ["PurchasesController"],
     services: ["PurchasesService"],
     dtos: [
@@ -31,10 +40,17 @@ export const purchasesManifest = defineModule({
     ],
   },
   frontend: {
+    files: [
+      "apps/web/features/purchases/api.ts",
+      "apps/web/features/purchases/purchase-form.test.tsx",
+      "apps/web/features/purchases/purchase-form.tsx",
+      "apps/web/features/purchases/purchase-manager.tsx",
+      "apps/web/features/purchases/types.ts",
+    ],
     routes: [{ path: "/purchases", page: "apps/web/app/(commerce)/purchases/page.tsx" }],
     components: ["PurchaseForm", "PurchaseManager"],
     services: ["apps/web/features/purchases/api.ts"],
-    navigation: [{ label: "Compras", href: "/purchases", shell: "commerce" }],
+    navigation: [{ label: "Compras", href: "/purchases", shell: "commerce", icon: "ShoppingCart" }],
   },
   database: {
     models: ["Purchase", "PurchaseLine"],

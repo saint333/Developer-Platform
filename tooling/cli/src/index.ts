@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { dirname, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { execFileSync } from "node:child_process";
@@ -11,8 +11,25 @@ import {
   validatePlatformConfig,
   type CompositionPlan,
 } from "@saint333/module-catalog";
-import { generateProject, validateProjectName } from "./generate.js";
+import {
+  CONFIG_FILE,
+  generateProject,
+  planGeneration,
+  validateProjectName,
+  type GenerateOptions,
+  type GenerationPreview,
+} from "./generate.js";
 import { parseModuleList, planModules } from "./modules.js";
+
+/**
+ * CLI de Developer Platform (FASE 4, ADR 029).
+ *
+ * Comandos:
+ *   create-saint333-app <nombre> [--modules=...] [--tenancy=...] [--out=...] [--preview]
+ *   create-saint333-app --list-modules
+ *   create-saint333-app --plan --modules=...
+ *   create-saint333-app --validate-config <ruta>
+ */
 
 /** Inicializa un repositorio Git con un commit inicial. Falla si Git no está disponible. */
 function initGit(cwd: string): void {
@@ -31,7 +48,6 @@ function installDependencies(cwd: string): void {
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
-const templatesRoot = resolve(here, "../../templates");
 const TEMPLATE_NAME_PATTERN = /^[a-z][a-z0-9-]*$/;
 
 function printModules(): void {
@@ -79,6 +95,30 @@ function printPlan(plan: CompositionPlan): void {
   process.stdout.write(`${lines.join("\n")}\n`);
 }
 
+function printPreview(preview: GenerationPreview): void {
+  const lines: string[] = [
+    `Vista previa: ${preview.projectName} (plantilla ${preview.templateName}, tenancy ${preview.tenancyMode})`,
+    `${String(preview.files.length)} archivos, ${String(preview.models.length)} modelos Prisma, ${String(preview.tables.length)} tablas, ${String(preview.migrations.length)} migraciones.`,
+  ];
+  lines.push("", "Modelos:");
+  lines.push(`  ${preview.models.join(", ")}`);
+  lines.push("", "Migraciones:");
+  for (const migration of preview.migrations) {
+    lines.push(`  ${migration.name} (${String(migration.statements)} sentencias, ${String(migration.skipped)} omitidas)`);
+  }
+  if (preview.warnings.length > 0) {
+    lines.push("", "Advertencias:");
+    for (const warning of preview.warnings) {
+      lines.push(`  ${warning}`);
+    }
+  }
+  lines.push("", "Archivos:");
+  for (const file of preview.files) {
+    lines.push(`  ${file.path}  ← ${file.origin}`);
+  }
+  process.stdout.write(`${lines.join("\n")}\n`);
+}
+
 function validateConfigFile(path: string): number {
   const absolute = resolve(process.cwd(), path);
   if (!existsSync(absolute)) {
@@ -104,6 +144,13 @@ function validateConfigFile(path: string): number {
   return 0;
 }
 
+const USAGE = [
+  "Uso: create-saint333-app <nombre-del-proyecto> [--modules=core,products] [--tenancy=single|multi] [--out=<dir>] [--preview] [--no-git] [--no-install]",
+  "     create-saint333-app --list-modules",
+  "     create-saint333-app --plan --modules=inventory,sales",
+  "     create-saint333-app --validate-config <ruta/platform.config.json>",
+].join("\n");
+
 function main(argv: string[]): number {
   const { positionals, values } = parseArgs({
     args: argv,
@@ -115,6 +162,8 @@ function main(argv: string[]): number {
       template: { type: "string", default: "app" },
       modules: { type: "string", default: "core" },
       tenancy: { type: "string", default: "multi" },
+      out: { type: "string", default: "." },
+      preview: { type: "boolean", default: false },
       "list-modules": { type: "boolean", default: false },
       plan: { type: "boolean", default: false },
       "validate-config": { type: "string" },
@@ -131,13 +180,15 @@ function main(argv: string[]): number {
     return validateConfigFile(values["validate-config"]);
   }
 
+  if (values.tenancy !== "single" && values.tenancy !== "multi") {
+    process.stderr.write(`Modo de tenancy inválido: "${values.tenancy}". Usa single o multi.\n`);
+    return 1;
+  }
+  const tenancyMode = values.tenancy === "single" ? "single" : "multi";
+
   if (values.plan) {
-    if (values.tenancy !== "single" && values.tenancy !== "multi") {
-      process.stderr.write(`Modo de tenancy inválido: "${values.tenancy}". Usa single o multi.\n`);
-      return 1;
-    }
     try {
-      const plan = planModules(parseModuleList(values.modules), values.tenancy);
+      const plan = planModules(parseModuleList(values.modules), tenancyMode);
       printPlan(plan);
       return plan.errors.length > 0 ? 1 : 0;
     } catch (error) {
@@ -147,14 +198,7 @@ function main(argv: string[]): number {
   }
 
   if (!projectName) {
-    process.stderr.write(
-      "Uso: create-saint333-app <nombre-del-proyecto> [--template=app] [--modules=core,users] [--tenancy=single|multi] [--no-git] [--no-install]\n" +
-        "     create-saint333-app --list-modules\n" +
-        "     create-saint333-app --plan --modules=inventory,sales\n" +
-        "     create-saint333-app --validate-config <ruta/platform.config.json>\n" +
-        `Módulos disponibles: ${MODULE_IDS.join(", ")}\n` +
-        `Presets: ${PRESETS.map((preset) => preset.id).join(", ")}\n`,
-    );
+    process.stderr.write(`${USAGE}\nMódulos disponibles: ${MODULE_IDS.join(", ")}\nPresets: ${PRESETS.map((preset) => preset.id).join(", ")}\n`);
     return 1;
   }
 
@@ -163,43 +207,61 @@ function main(argv: string[]): number {
     process.stderr.write(`${nameError}\n`);
     return 1;
   }
-
   const templateName = values.template;
-  if (values.tenancy !== "single" && values.tenancy !== "multi") {
-    process.stderr.write(`Modo de tenancy inválido: "${values.tenancy}". Usa single o multi.\n`);
-    return 1;
-  }
   if (!TEMPLATE_NAME_PATTERN.test(templateName)) {
     process.stderr.write(`Plantilla inválida: "${templateName}".\n`);
     return 1;
   }
-  const templateDir = resolve(templatesRoot, templateName);
-  if (!existsSync(templateDir)) {
-    process.stderr.write(`Plantilla no encontrada: "${templateName}". Disponibles: app.\n`);
-    return 1;
-  }
 
+  const targetDir = resolve(process.cwd(), values.out, projectName);
   try {
-    const files = generateProject({
-      templateDir,
-      targetDir: resolve(process.cwd(), projectName),
+    const options: GenerateOptions = {
+      targetDir,
       projectName,
       templateName,
       modules: parseModuleList(values.modules),
-      tenancyMode: values.tenancy === "single" ? "single" : "multi",
-    });
-    process.stdout.write(`Proyecto ${projectName} generado (${String(files.length)} archivos).\n`);
+      tenancyMode,
+      // La plantilla se localiza desde la raíz del repositorio que contiene el CLI.
+      repoRoot: resolve(here, "../../.."),
+    };
+    if (values.preview) {
+      printPreview(planGeneration(options));
+      process.stdout.write(`\nVista previa sin escribir. Directorio destino: ${targetDir}\n`);
+      return 0;
+    }
+
+    const result = generateProject(options);
+    process.stdout.write(
+      `Proyecto ${result.projectName} generado en ${result.projectDir} (${String(result.files.length)} archivos).\n` +
+        `Módulos: ${result.plan.resolved.join(", ")}\n` +
+        `Modelos Prisma: ${String(result.models.length)} · tablas: ${String(result.tables.length)} · migraciones: ${String(result.migrations.length)}\n` +
+        `Modo de tenancy: ${result.tenancyMode} · configuración: ${CONFIG_FILE}\n`,
+    );
+    if (result.warnings.length > 0) {
+      process.stdout.write(`Advertencias:\n${result.warnings.map((warning) => `  ${warning}`).join("\n")}\n`);
+    }
     if (!values["no-git"]) {
-      initGit(resolve(process.cwd(), projectName));
+      try {
+        initGit(result.projectDir);
+        process.stdout.write("Repositorio Git inicializado.\n");
+      } catch {
+        process.stderr.write("No se pudo inicializar Git; el proyecto generado es válido igualmente.\n");
+      }
     }
     if (!values["no-install"]) {
-      installDependencies(resolve(process.cwd(), projectName));
+      process.stdout.write("Instalando dependencias con pnpm...\n");
+      installDependencies(result.projectDir);
     }
-    process.stdout.write(`Siguientes pasos: cd ${projectName}\n`);
+    const dbPort = "5433";
+    process.stdout.write(
+      `\nSiguientes pasos:\n  cd ${join(values.out, projectName)}\n` +
+        `  cp .env.example .env   # ajusta POSTGRES_PORT si ${dbPort} está ocupado\n` +
+        "  docker compose up -d\n  pnpm db:deploy\n  pnpm db:seed\n  pnpm dev\n",
+    );
     return 0;
   } catch (error) {
     const message = error instanceof Error ? error.message : "Error desconocido.";
-    process.stderr.write(`${message}\n`);
+    process.stderr.write(`Generación cancelada. No se escribió ningún proyecto.\n${message}\n`);
     return 1;
   }
 }

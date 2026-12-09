@@ -12,7 +12,15 @@ export const categoriesManifest = defineModule({
   },
   backend: {
     nestModule: "CategoriesModule",
-    files: ["apps/api/src/modules/categories"],
+    files: [
+      "apps/api/src/modules/categories/categories.controller.ts",
+      "apps/api/src/modules/categories/categories.module.ts",
+      "apps/api/src/modules/categories/categories.service.spec.ts",
+      "apps/api/src/modules/categories/categories.service.ts",
+      "apps/api/src/modules/categories/dto/category-input.dto.ts",
+      "apps/api/src/modules/categories/dto/category-response.dto.ts",
+      "apps/api/src/modules/categories/index.ts",
+    ],
     controllers: ["CategoriesController"],
     services: ["CategoriesService"],
     dtos: [
@@ -23,10 +31,18 @@ export const categoriesManifest = defineModule({
     ],
   },
   frontend: {
+    files: [
+      "apps/web/features/catalog/category-form.tsx",
+      "apps/web/features/catalog/category-manager.tsx",
+    ],
+    shared: [
+      "apps/web/features/catalog/api.ts",
+      "apps/web/features/catalog/types.ts",
+    ],
     routes: [{ path: "/catalog/categories", page: "apps/web/app/catalog/categories/page.tsx" }],
     components: ["CategoryForm", "CategoryManager"],
     services: ["apps/web/features/catalog/api.ts"],
-    navigation: [{ label: "Categorías", href: "/catalog/categories", shell: "catalog" }],
+    navigation: [{ label: "Categorías", href: "/catalog/categories", shell: "catalog", icon: "Tags" }],
   },
   database: {
     models: ["Category"],

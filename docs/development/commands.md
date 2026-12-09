@@ -10,7 +10,7 @@ Todos los comandos se ejecutan desde la raíz del repositorio, salvo que se indi
 | `pnpm run build` | Compila todos los paquetes y apps | Verificado |
 | `pnpm run lint` | ESLint en todos los workspaces | Verificado |
 | `pnpm run typecheck` | `tsc --noEmit` en todos los workspaces | Verificado |
-| `pnpm run test` | Ejecuta `test` de cada workspace | Verificado: 118 pruebas Jest unitarias en `apps/api` (19 suites; la integración va en `test:integration`), 47 de `packages/ui` (14 archivos, Vitest + RTL), 2 de `packages/api-client` y 20 de `apps/web` (9 archivos) |
+| `pnpm run test` | Ejecuta `test` de cada workspace | Verificado: 122 pruebas Jest unitarias en `apps/api` (20 suites; la integración va en `test:integration`), 47 de `packages/ui` (14 archivos, Vitest + RTL), 2 de `packages/api-client` y 20 de `apps/web` (9 archivos) |
 | `pnpm run test:e2e` | Playwright contra `apps/web` en `http://localhost:3000` | Verificado: 5 pruebas (`e2e/auth.spec.ts` y `e2e/organization-selector.spec.ts`) con API y PostgreSQL reales; el selector requiere `db:seed:e2e`. Se omiten sin `E2E_ADMIN_PASSWORD` |
 | `pnpm run storybook` | Storybook en `http://localhost:6006` | Definido; no ejecutado en esta sesión |
 | `pnpm run build:storybook` | Build estático en `storybook-static/` | Verificado |
@@ -23,10 +23,27 @@ Todos los comandos se ejecutan desde la raíz del repositorio, salvo que se indi
 | `pnpm run dev` | Arranca `dev` de las apps y `tsc --watch` de `ui`, `layouts` y `api-client` (persistente) | Verificado: web en `:3000`, API en `:4000` (`GET /health` → 200) |
 | `pnpm run clean` | Limpia artefactos y `node_modules` | Definido; no ejecutado |
 | `pnpm --filter @saint333/create-app run build` | Compila el CLI generador a `tooling/cli/dist` | Verificado (ADR 017) |
-| `pnpm --filter @saint333/create-app run test` | Pruebas del generador (nombre, copia, versiones fijas, módulos, dependencias, tenancy, plantilla) | Verificado: 22 pruebas en 2 archivos |
-| `node tooling/cli/dist/index.js <nombre> [--template=app] [--modules=a,b] [--no-git] [--no-install]` | Genera un proyecto desde `tooling/templates/<plantilla>` en el directorio actual y escribe `platform.config.json` con los módulos resueltos | Verificado: dos apps con módulos distintos; en una, instalación real de `@saint333/*` desde GitHub Packages, typecheck y build (incluye `.tsx`) |
+| `pnpm --filter @saint333/create-app run test` | Pruebas del generador (composición Prisma, migraciones, seed, `AppModule`, navegación, rutas seguras, escritura atómica y pruebas condicionales) | Verificado: 63 pruebas en 7 archivos |
+| `node tooling/cli/dist/index.js <nombre> [--template=app] [--modules=a,b] [--tenancy=single\|multi] [--out=<dir>] [--preview] [--no-git] [--no-install]` | Genera un proyecto independiente (backend, web, Prisma, migraciones, seed, navegación y configuración) desde el catálogo y escribe `platform.config.json` con los módulos resueltos | Verificado: `core,products` (144 archivos, 13 modelos, 3 migraciones) y `core` + 9 módulos de negocio (250 archivos, 21 modelos, 8 migraciones); instalación, migraciones en PostgreSQL 17, seed, typecheck, tests y build en verde |
+| `node tooling/cli/dist/index.js <nombre> --preview` | Muestra archivos, modelos, migraciones y advertencias sin escribir nada | Verificado |
 | `node tooling/cli/dist/index.js --list-modules` | Lista presets y módulos reales con categoría, versión y dependencias | Verificado (ADR 028) |
 | `node tooling/cli/dist/index.js --plan --modules=a,b [--tenancy=single|multi]` | Resuelve la composición sin generar: añadidos, advertencias y orden, validando el modo de tenancy (`multi` por defecto) | Verificado |
+
+### Proyecto generado
+
+Dentro del proyecto creado (fuera del monorepo, con sus propias dependencias):
+
+| Comando | Qué hace |
+|---|---|
+| `cp .env.example .env` | Crea el entorno local; ajusta `POSTGRES_PORT` si 5433 está ocupado |
+| `docker compose up -d postgres` | Levanta su PostgreSQL |
+| `pnpm db:deploy` | Aplica las migraciones compuestas |
+| `pnpm db:seed` | Crea permisos, rol `SUPER_ADMIN` y administrador (requiere `SEED_ADMIN_PASSWORD`) |
+| `pnpm dev` | Arranca API y web |
+| `pnpm -r run typecheck`, `pnpm -r run test`, `pnpm -r run build` | Verificaciones del proyecto |
+
+Las pruebas transversales que dependen de varios módulos (`organization-isolation.integration.spec.ts`)
+solo se copian cuando la composición incluye todos sus módulos; si no, la generación lo advierte.
 | `node tooling/cli/dist/index.js --validate-config <ruta>` | Valida un `platform.config.json` contra el catálogo | Verificado |
 
 ## Registry (GitHub Packages)
@@ -119,7 +136,7 @@ conforme al valor vigente de ADR 026.
 | Comando | Qué hace | Estado |
 |---|---|---|
 | `pnpm --filter @saint333/module-catalog run build` | Compila el paquete a `dist` | Verificado |
-| `pnpm --filter @saint333/module-catalog run test` | Contrato, validación, resolver, configuración, modos de tenancy e integridad de artefactos | Verificado: 5 archivos, 41 pruebas |
+| `pnpm --filter @saint333/module-catalog run test` | Contrato, validación, resolver, configuración, modos de tenancy e integridad de artefactos | Verificado: 5 archivos, 44 pruebas |
 | `pnpm --filter @saint333/module-catalog run typecheck` | Typecheck del paquete | Verificado |
 
 ## Contrato y cliente API
@@ -136,4 +153,7 @@ Prisma. `pnpm run openapi:check` es el gate que ejecuta CI.
 ## Notas
 
 - El puerto 5432 puede estar ocupado por otros servicios locales. Por eso `.env.example` usa 5433.
+- Si `next build` falla con `TurbopackInternalError: Failed to write app endpoint` y un proceso hijo
+  `0xc0000142` al procesar CSS de `packages/layouts`, borra `apps/web/.next` y repite: es una entrada
+  corrupta de la caché persistente de Turbopack, no un error de código.
 - Los motores de Prisma y esbuild están autorizados en `pnpm-workspace.yaml` (`allowBuilds`).

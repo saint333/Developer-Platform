@@ -3,21 +3,18 @@
   "license": "UNLICENSED",
   "version": "0.1.0",
   "private": true,
-  "type": "module",
   "scripts": {
-    "build": "tsc -p tsconfig.json --noEmit false --outDir dist",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "dev": "pnpm --parallel --filter \"./apps/*\" dev",
+    "build": "pnpm --filter ./apps/api build && pnpm --filter ./apps/web build",
+    "typecheck": "pnpm --filter ./apps/api typecheck && pnpm --filter ./apps/web typecheck",
+    "test": "pnpm --filter ./apps/api test && pnpm --filter ./apps/web test",
+    "db:deploy": "pnpm --filter ./apps/api db:deploy",
+    "db:seed": "pnpm --filter ./apps/api db:seed",
+    "db:generate": "pnpm --filter ./apps/api db:generate",
+    "clean": "pnpm --filter ./apps/api clean && pnpm --filter ./apps/web clean"
   },
-  "dependencies": {
-    "@saint333/api-client": "__VERSIONS_API_CLIENT__",
-    "@saint333/layouts": "__VERSIONS_LAYOUTS__",
-    "@saint333/ui": "__VERSIONS_UI__",
-    "react": "19.3.1",
-    "react-dom": "19.3.1"
+  "engines": {
+    "node": ">=22"
   },
-  "devDependencies": {
-    "@types/react": "19.3.3",
-    "@types/react-dom": "19.3.0",
-    "typescript": "5.9.3"
-  }
+  "packageManager": "pnpm@11.24.0"
 }

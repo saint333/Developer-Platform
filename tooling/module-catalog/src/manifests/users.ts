@@ -13,7 +13,15 @@ export const usersManifest = defineModule({
   },
   backend: {
     nestModule: "UsersModule",
-    files: ["apps/api/src/modules/users"],
+    files: [
+      "apps/api/src/modules/users/dto/user-input.dto.ts",
+      "apps/api/src/modules/users/dto/user-response.dto.ts",
+      "apps/api/src/modules/users/index.ts",
+      "apps/api/src/modules/users/users.controller.ts",
+      "apps/api/src/modules/users/users.module.ts",
+      "apps/api/src/modules/users/users.service.spec.ts",
+      "apps/api/src/modules/users/users.service.ts",
+    ],
     controllers: ["UsersController"],
     services: ["UsersService"],
     dtos: ["CreateUserDto", "UpdateUserDto", "UpdateUserStatusDto", "UpdateProfileDto"],

@@ -30,7 +30,10 @@ export const backendContractSchema = z
   .object({
     /** Nombre de la clase `@Module` de NestJS. */
     nestModule: z.string().optional(),
-    /** Directorios y archivos del módulo, relativos a la raíz del repositorio. */
+    /**
+     * Archivos exactos que el generador copia (Fase 4). Rutas relativas a la raíz del
+     * repositorio; no se admiten directorios: cada archivo se verifica antes de generar.
+     */
     files: z.array(artifactPath).default([]),
     controllers: z.array(z.string()).default([]),
     services: z.array(z.string()).default([]),
@@ -47,6 +50,13 @@ export const backendContractSchema = z
 export const frontendContractSchema = z
   .object({
     routes: z.array(z.object({ path: routePath, page: artifactPath }).strict()).default([]),
+    /** Archivos exclusivos del módulo (componentes, hooks, formularios y sus pruebas). */
+    files: z.array(artifactPath).default([]),
+    /**
+     * Archivos que el módulo comparte con otros módulos (por ejemplo, una `api.ts` de feature).
+     * Se copian una sola vez cuando al menos un módulo seleccionado los declara.
+     */
+    shared: z.array(artifactPath).default([]),
     components: z.array(z.string()).default([]),
     hooks: z.array(z.string()).default([]),
     services: z.array(z.string()).default([]),
@@ -58,6 +68,8 @@ export const frontendContractSchema = z
             label: z.string().min(1),
             href: routePath,
             shell: z.string().min(1),
+            /** Icono de `lucide-react` para el menú generado. */
+            icon: z.string().min(1).optional(),
           })
           .strict(),
       )
@@ -129,6 +141,12 @@ export const qualityContractSchema = z
   .object({
     unitTests: z.array(artifactPath).default([]),
     integrationTests: z.array(artifactPath).default([]),
+    /** Pruebas que solo se copian cuando todos sus módulos requeridos forman parte de la app. */
+    conditionalIntegrationTests: z
+      .array(
+        z.object({ file: artifactPath, requiresModules: z.array(identifier).min(1) }).strict(),
+      )
+      .default([]),
     e2eTests: z.array(artifactPath).default([]),
     docs: z.array(artifactPath).default([]),
   })

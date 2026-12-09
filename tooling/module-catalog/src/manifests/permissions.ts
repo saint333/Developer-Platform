@@ -12,7 +12,13 @@ export const permissionsManifest = defineModule({
   },
   backend: {
     nestModule: "PermissionsModule",
-    files: ["apps/api/src/modules/permissions"],
+    files: [
+      "apps/api/src/modules/permissions/dto/permission.dto.ts",
+      "apps/api/src/modules/permissions/index.ts",
+      "apps/api/src/modules/permissions/permissions.controller.ts",
+      "apps/api/src/modules/permissions/permissions.module.ts",
+      "apps/api/src/modules/permissions/permissions.service.ts",
+    ],
     controllers: ["PermissionsController"],
     services: ["PermissionsService"],
     dtos: ["CreatePermissionDto"],

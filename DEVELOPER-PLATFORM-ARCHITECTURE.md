@@ -66,7 +66,7 @@ La estructura objetivo es la de `plan_maestro.md` §4, sin cambios por ahora. Se
 | `packages/contracts` | Tipos y contratos API | Pendiente: el cliente generado cubre el contrato actual |
 | `packages/api-client` | Cliente generado desde OpenAPI | Implementado en FASE 5 |
 | `packages/shared` | Utilidades realmente compartidas | Cuando exista un uso real |
-| `tooling/cli`, `tooling/templates` | Generador de proyectos y plantillas | FASE 6 (ADR 017); `tooling/generators` no se ha creado por falta de uso |
+| `tooling/cli`, `tooling/templates` | Generador de aplicaciones y plantilla full-stack | FASE 6 (ADR 017) y generador por composición (ADR 029); `tooling/generators` no se ha creado por falta de uso |
 | `tooling/module-catalog` | Contrato, manifiestos y resolución de módulos (privado) | Fase de contratos (ADR 028) |
 
 Nota: `config-eslint`, `config-typescript` y `config-tailwind` se dividen por responsabilidad, tal como indica el plan maestro.
@@ -277,6 +277,25 @@ manifiesto declara modos `single`/`multi`, y la composición verifica el modo el
 un catálogo propio. El detalle está en
 [docs/architecture/module-contracts.md](docs/architecture/module-contracts.md).
 
+### Generador de aplicaciones (ADR 029)
+
+`create-saint333-app <nombre> --modules=...` compone un proyecto independiente a partir del catálogo:
+
+- **Backend y web:** copia los archivos declarados por cada módulo y registra sus módulos NestJS en
+  `AppModule` en el orden resuelto.
+- **Prisma:** compone `schema.prisma` desde el esquema real (quita relaciones inversas de modelos
+  ausentes y rechaza claves foráneas incompletas) y filtra las migraciones históricas por sentencia,
+  conservando solo las tablas, tipos e índices de la composición.
+- **Seed y permisos:** incluye únicamente los permisos de los módulos seleccionados.
+- **Frontend:** genera navegación, shell y página de inicio a partir de las rutas declaradas.
+- **Configuración:** `.env.example`, `docker-compose.yml`, `README.md`, `platform.config.json` y
+  `package.json` con versiones publicadas fijas, sin `workspace:`.
+- **Seguridad de la generación:** colisiones detectadas, rutas normalizadas, destino no vacío
+  rechazado y escritura atómica; `--preview` y `--plan` no escriben.
+
+Verificado con dos composiciones reales (144 y 250 archivos) instaladas, migradas en PostgreSQL 17,
+con seed, typecheck, tests y build en verde. Informe: `docs/audits/phase-4-application-generator.md`.
+
 ## 8. Diagramas adicionales
 
 Los diagramas de módulos de negocio (inventario, compras, ventas) se crearán en la FASE 4, cuando existan los módulos.
@@ -313,6 +332,7 @@ Los diagramas de módulos de negocio (inventario, compras, ventas) se crearán e
 | [026](docs/decisions/026-multiempresa.md) | Multiempresa con aislamiento por organización | Aceptado |
 | [027](docs/decisions/027-arranque-contexto-organizacion.md) | Arranque del contexto de organización | Aceptado |
 | [028](docs/decisions/028-contrato-manifiestos-modulos.md) | Contrato y manifiestos de módulos | Aceptado |
+| [029](docs/decisions/029-generador-aplicaciones.md) | Generador de aplicaciones por composición de módulos | Aceptado |
 
 ## 10. Pendientes (no decididos)
 

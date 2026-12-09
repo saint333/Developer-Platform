@@ -1,177 +1,227 @@
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { CONFIG_FILE, PUBLISHED_VERSIONS, generateProject, validateProjectName } from "./generate.js";
+import { fileURLToPath } from "node:url";
+import { afterEach, describe, expect, it } from "vitest";
+import { GenerationError } from "./generation/paths.js";
+import { generateProject, planGeneration, validateProjectName } from "./generate.js";
+
+const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
+const created: string[] = [];
+
+function tempDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), "saint333-generate-"));
+  created.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  for (const dir of created.splice(0)) {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 describe("validateProjectName", () => {
-  it("acepta nombres en minúsculas con guiones", () => {
-    expect(validateProjectName("mi-tienda-2")).toBeNull();
+  it("acepta minúsculas, números y guiones", () => {
+    expect(validateProjectName("tienda-ropa-2")).toBeNull();
   });
 
-  it("rechaza nombres vacíos, con mayúsculas, espacios o rutas", () => {
-    expect(validateProjectName("")).not.toBeNull();
-    expect(validateProjectName("MiApp")).not.toBeNull();
+  it("rechaza nombres con mayúsculas, espacios o rutas", () => {
+    expect(validateProjectName("Tienda")).not.toBeNull();
     expect(validateProjectName("mi app")).not.toBeNull();
-    expect(validateProjectName("../evil")).not.toBeNull();
+    expect(validateProjectName("../fuera")).not.toBeNull();
   });
 });
 
-describe("plantilla real", () => {
-  const read = (file: string) => readFileSync(new URL(`../../templates/app/${file}`, import.meta.url), "utf8");
+describe("planGeneration", () => {
+  it("genera core + products con Prisma, migraciones y navegación coherentes", () => {
+    const preview = planGeneration({
+      targetDir: join(tempDir(), "tienda"),
+      projectName: "tienda",
+      modules: ["core", "products"],
+      repoRoot,
+    });
+    const paths = new Set(preview.files.map((file) => file.path));
+    expect(preview.plan.resolved).toEqual(
+      expect.arrayContaining(["auth", "users", "categories", "products"]),
+    );
+    expect(preview.models).toEqual(expect.arrayContaining(["Category", "Product", "User", "Organization"]));
+    expect(preview.models).not.toContain("Sale");
+    expect(preview.tables).not.toContain("sales");
+    expect(paths.has("apps/api/src/modules/products/products.controller.ts")).toBe(true);
+    expect(paths.has("apps/web/app/catalog/products/page.tsx")).toBe(true);
+    expect(paths.has("apps/api/src/modules/sales/sales.module.ts")).toBe(false);
+    expect(preview.migrations.map((migration) => migration.name)).toEqual(
+      expect.arrayContaining(["20261201025739_add_catalog"]),
+    );
+    expect(preview.migrations.map((migration) => migration.sql).join("\n")).not.toContain(
+      'CREATE TABLE "sales"',
+    );
 
-  it("incluye archivos TSX y compila JSX en el tsconfig", () => {
-    const tsconfig = JSON.parse(read("tsconfig.json")) as {
-      compilerOptions: { jsx?: string };
-      include: string[];
-    };
-    expect(tsconfig.include).toContain("src/**/*.tsx");
-    expect(tsconfig.compilerOptions.jsx).toBe("react-jsx");
+    const byPath = new Map(preview.files.map((file) => [file.path, file.origin]));
+    expect(byPath.get("apps/api/src/modules/products/products.service.ts")).toBe(
+      "apps/api/src/modules/products/products.service.ts",
+    );
   });
 
-  it("declara React y sus tipos para consumir ui y layouts", () => {
-    const pkg = JSON.parse(read("package.json")) as {
-      dependencies: Record<string, string>;
-      devDependencies: Record<string, string>;
-    };
-    expect(pkg.dependencies).toHaveProperty("react");
-    expect(pkg.dependencies).toHaveProperty("react-dom");
-    expect(pkg.devDependencies).toHaveProperty("@types/react");
-    expect(pkg.devDependencies).toHaveProperty("@types/react-dom");
+  it("solo copia las pruebas transversales cuando la composición las soporta", () => {
+    const isolationTest =
+      "apps/api/src/modules/organizations/organization-isolation.integration.spec.ts";
+    const partial = planGeneration({
+      targetDir: join(tempDir(), "parcial"),
+      projectName: "parcial",
+      modules: ["core", "products"],
+      repoRoot,
+    });
+    expect(partial.files.some((file) => file.path === isolationTest)).toBe(false);
+    expect(partial.warnings.join("\n")).toContain(isolationTest);
+
+    const complete = planGeneration({
+      targetDir: join(tempDir(), "completa"),
+      projectName: "completa",
+      modules: [
+        "core",
+        "products",
+        "customers",
+        "suppliers",
+        "warehouses",
+        "inventory",
+        "purchases",
+        "sales",
+        "reports",
+      ],
+      repoRoot,
+    });
+    expect(complete.files.some((file) => file.path === isolationTest)).toBe(true);
   });
 
-  it("documenta los módulos e ignora artefactos locales", () => {
-    expect(read("README.md")).toContain("__MODULES__");
-    const gitignore = read(".gitignore");
-    expect(gitignore).toContain("node_modules/");
-    expect(gitignore).toContain("dist/");
+  it("no escribe nada en disco (vista previa)", () => {
+    const dir = tempDir();
+    const target = join(dir, "preview");
+    planGeneration({ targetDir: target, projectName: "preview", modules: ["core"], repoRoot });
+    expect(existsSync(target)).toBe(false);
+  });
+
+  it("es determinista: los mismos argumentos producen los mismos archivos", () => {
+    const options = {
+      targetDir: join(tempDir(), "repetible"),
+      projectName: "repetible",
+      modules: ["core", "products"],
+      repoRoot,
+    };
+    const first = planGeneration(options);
+    const second = planGeneration(options);
+    expect(second.files).toEqual(first.files);
+    expect(second.models).toEqual(first.models);
+    expect(second.tables).toEqual(first.tables);
+    expect(second.migrations.map((migration) => migration.sql)).toEqual(
+      first.migrations.map((migration) => migration.sql),
+    );
+  });
+
+  it("respeta el tenancy single y no expone rutas de módulos no seleccionados", () => {
+    const preview = planGeneration({
+      targetDir: join(tempDir(), "unica"),
+      projectName: "unica",
+      modules: ["core"],
+      tenancyMode: "single",
+      repoRoot,
+    });
+    expect(preview.tenancyMode).toBe("single");
+    expect(preview.manifests.some((manifest) => manifest.id === "sales")).toBe(false);
+  });
+
+  it("rechaza una selección inválida sin escribir", () => {
+    const dir = tempDir();
+    expect(() =>
+      planGeneration({
+        targetDir: join(dir, "mala"),
+        projectName: "mala",
+        modules: ["core", "facturacion"],
+        repoRoot,
+      }),
+    ).toThrow(/Módulo desconocido/);
+    expect(existsSync(join(dir, "mala"))).toBe(false);
+  });
+
+  it("rechaza una plantilla inexistente", () => {
+    expect(() =>
+      planGeneration({
+        targetDir: join(tempDir(), "plantilla"),
+        projectName: "plantilla",
+        modules: ["core"],
+        templateName: "no-existe",
+        repoRoot,
+      }),
+    ).toThrow(/Plantilla no encontrada/);
   });
 });
 
 describe("generateProject", () => {
-  let root: string;
-  let templateDir: string;
-
-  beforeEach(() => {
-    root = mkdtempSync(join(tmpdir(), "create-app-"));
-    templateDir = join(root, "template");
-    mkdirSync(join(templateDir, "src"), { recursive: true });
-    writeFileSync(
-      join(templateDir, "package.json"),
-      JSON.stringify({
-        name: "__PROJECT_NAME__",
-        dependencies: {
-          "@saint333/ui": "__VERSIONS_UI__",
-          "@saint333/layouts": "__VERSIONS_LAYOUTS__",
-          "@saint333/api-client": "__VERSIONS_API_CLIENT__",
-        },
-      }),
-    );
-    writeFileSync(join(templateDir, "src", "index.ts"), "export const app = '__PROJECT_NAME__';\n");
-  });
-
-  afterEach(() => {
-    rmSync(root, { recursive: true, force: true });
-  });
-
-  it("copia la plantilla, sustituye el nombre y fija versiones publicadas", () => {
-    const targetDir = join(root, "mi-app");
-    const files = generateProject({ templateDir, targetDir, projectName: "mi-app" });
-
-    expect(files.sort()).toEqual(["package.json", CONFIG_FILE, join("src", "index.ts")].sort());
-    const pkg = JSON.parse(readFileSync(join(targetDir, "package.json"), "utf8")) as {
-      name: string;
-      dependencies: Record<string, string>;
-    };
-    expect(pkg.name).toBe("mi-app");
-    expect(pkg.dependencies["@saint333/ui"]).toBe(PUBLISHED_VERSIONS["@saint333/ui"]);
-    expect(pkg.dependencies["@saint333/layouts"]).toBe(PUBLISHED_VERSIONS["@saint333/layouts"]);
-    expect(pkg.dependencies["@saint333/api-client"]).toBe(PUBLISHED_VERSIONS["@saint333/api-client"]);
-    expect(readFileSync(join(targetDir, "src", "index.ts"), "utf8")).toContain("'mi-app'");
-  });
-
-  it("no sobrescribe un directorio de destino que ya tiene contenido", () => {
-    const targetDir = join(root, "ocupado");
-    mkdirSync(targetDir);
-    writeFileSync(join(targetDir, "keep.txt"), "x");
-
-    expect(() => generateProject({ templateDir, targetDir, projectName: "ocupado" })).toThrow(
-      /no está vacío/,
-    );
-    expect(existsSync(join(targetDir, "package.json"))).toBe(false);
-  });
-
-  it("rechaza un nombre inválido sin crear nada", () => {
-    const targetDir = join(root, "Bad Name");
-    expect(() => generateProject({ templateDir, targetDir, projectName: "Bad Name" })).toThrow();
-    expect(existsSync(targetDir)).toBe(false);
-  });
-
-  it("registra la plantilla y los módulos resueltos en la configuración", () => {
-    const targetDir = join(root, "con-modulos");
-    generateProject({
-      templateDir,
-      targetDir,
-      projectName: "con-modulos",
-      templateName: "app",
-      modules: ["sales", "core", "products", "warehouses", "inventory", "customers"],
-    });
-
-    const config = JSON.parse(readFileSync(join(targetDir, CONFIG_FILE), "utf8")) as {
-      name: string;
-      template: string;
-      modules: string[];
-      tenancyMode: string;
-    };
-    expect(config.name).toBe("con-modulos");
-    expect(config.tenancyMode).toBe("multi");
-    expect(config.template).toBe("app");
-    // El preset core se expande a módulos reales y el orden respeta las dependencias.
-    expect(config.modules).not.toContain("core");
-    expect(config.modules).toEqual(expect.arrayContaining(["auth", "inventory", "sales"]));
-    expect(config.modules.indexOf("categories")).toBeLessThan(config.modules.indexOf("products"));
-    expect(config.modules.indexOf("products")).toBeLessThan(config.modules.indexOf("inventory"));
-    expect(config.modules.indexOf("inventory")).toBeLessThan(config.modules.indexOf("sales"));
-    expect(config.modules.indexOf("customers")).toBeLessThan(config.modules.indexOf("sales"));
-  });
-
-  it("añade las dependencias ausentes en la configuración generada", () => {
-    const targetDir = join(root, "con-deps");
-    generateProject({ templateDir, targetDir, projectName: "con-deps", modules: ["inventory"] });
-
-    const config = JSON.parse(readFileSync(join(targetDir, CONFIG_FILE), "utf8")) as {
-      modules: string[];
-    };
-    expect(config.modules).toEqual(
-      expect.arrayContaining(["audit", "categories", "products", "warehouses", "inventory"]),
-    );
-  });
-
-  it("escribe el modo single solicitado en platform.config.json", () => {
-    const targetDir = join(root, "single-app");
-    generateProject({
-      templateDir,
-      targetDir,
-      projectName: "single-app",
-      modules: ["health"],
+  it("escribe un proyecto independiente, con paquetes publicados y sin workspace", () => {
+    const target = join(tempDir(), "inventario");
+    const result = generateProject({
+      targetDir: target,
+      projectName: "inventario",
+      modules: ["core", "products"],
       tenancyMode: "single",
+      repoRoot,
     });
-    const config = JSON.parse(readFileSync(join(targetDir, CONFIG_FILE), "utf8")) as {
-      tenancyMode: string;
-    };
-    expect(config.tenancyMode).toBe("single");
+
+    expect(result.files.length).toBeGreaterThan(100);
+    const webPackage = readFileSync(join(target, "apps/web/package.json"), "utf8");
+    expect(webPackage).toContain('"@saint333/ui": "0.1.1"');
+    expect(webPackage).not.toContain("workspace:");
+    expect(webPackage).not.toContain("@saint333/config-");
+    const apiPackage = readFileSync(join(target, "apps/api/package.json"), "utf8");
+    expect(apiPackage).not.toContain("workspace:");
+
+    const env = readFileSync(join(target, ".env.example"), "utf8");
+    expect(env).toContain("TENANCY_MODE=single");
+    expect(env).toContain("JWT_SECRET=");
+
+    const schema = readFileSync(join(target, "apps/api/prisma/schema.prisma"), "utf8");
+    expect(schema).toContain("model Product {");
+    expect(schema).not.toContain("model Sale {");
+
+    const seed = readFileSync(join(target, "apps/api/prisma/seed.ts"), "utf8");
+    expect(seed).toContain('code: "products.read"');
+    expect(seed).not.toContain('code: "sales.read"');
+
+    const navigation = readFileSync(join(target, "apps/web/features/shell/navigation.ts"), "utf8");
+    expect(navigation).toContain('href: "/catalog/products"');
+    expect(navigation).not.toContain("/sales");
+
+    const appModule = readFileSync(join(target, "apps/api/src/app.module.ts"), "utf8");
+    expect(appModule).toContain("ProductsModule,");
+    expect(appModule).not.toContain("SalesModule,");
+
+    const readme = readFileSync(join(target, "README.md"), "utf8");
+    expect(readme).toContain("# inventario");
+    expect(readme).toContain("Modo de tenancy: **single**");
   });
 
-  it("rechaza una plantilla inexistente sin crear nada", () => {
-    const targetDir = join(root, "sin-plantilla");
+  it("no sobrescribe un directorio existente con contenido", () => {
+    const target = join(tempDir(), "ocupado");
+    // Se crea primero un proyecto válido y se intenta regenerar encima.
+    generateProject({ targetDir: target, projectName: "ocupado", modules: ["core"], repoRoot });
+    expect(() =>
+      generateProject({ targetDir: target, projectName: "ocupado", modules: ["core"], repoRoot }),
+    ).toThrow(/ya existe y no está vacío/);
+  });
+
+  it("propaga los errores de composición sin dejar proyecto parcial", () => {
+    const root = tempDir();
+    const target = join(root, "incompleto");
     expect(() =>
       generateProject({
-        templateDir: join(root, "no-existe"),
-        targetDir,
-        projectName: "sin-plantilla",
+        targetDir: target,
+        projectName: "incompleto",
+        modules: ["core"],
         templateName: "no-existe",
+        repoRoot,
       }),
-    ).toThrow(/Plantilla no encontrada/);
-    expect(existsSync(targetDir)).toBe(false);
+    ).toThrow(GenerationError);
+    expect(existsSync(target)).toBe(false);
   });
 });

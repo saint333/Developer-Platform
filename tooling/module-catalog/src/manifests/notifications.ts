@@ -11,7 +11,13 @@ export const notificationsManifest = defineModule({
   dependencies: {},
   backend: {
     nestModule: "NotificationsModule",
-    files: ["apps/api/src/modules/notifications"],
+    files: [
+      "apps/api/src/modules/notifications/dto/notification.dto.ts",
+      "apps/api/src/modules/notifications/index.ts",
+      "apps/api/src/modules/notifications/notifications.controller.ts",
+      "apps/api/src/modules/notifications/notifications.module.ts",
+      "apps/api/src/modules/notifications/notifications.service.ts",
+    ],
     controllers: ["NotificationsController"],
     services: ["NotificationsService"],
     dtos: ["UnreadCountDto"],

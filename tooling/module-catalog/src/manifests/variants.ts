@@ -13,7 +13,16 @@ export const variantsManifest = defineModule({
   },
   backend: {
     nestModule: "VariantsModule",
-    files: ["apps/api/src/modules/variants"],
+    files: [
+      "apps/api/src/modules/variants/dto/variant-input.dto.ts",
+      "apps/api/src/modules/variants/dto/variant-response.dto.ts",
+      "apps/api/src/modules/variants/index.ts",
+      "apps/api/src/modules/variants/variants.controller.ts",
+      "apps/api/src/modules/variants/variants.integration.spec.ts",
+      "apps/api/src/modules/variants/variants.module.ts",
+      "apps/api/src/modules/variants/variants.service.spec.ts",
+      "apps/api/src/modules/variants/variants.service.ts",
+    ],
     controllers: ["VariantsController"],
     services: ["VariantsService"],
     dtos: [
@@ -24,10 +33,21 @@ export const variantsManifest = defineModule({
     ],
   },
   frontend: {
+    files: [
+      "apps/web/features/catalog/variant-form.tsx",
+      "apps/web/features/catalog/variant-form.test.tsx",
+      "apps/web/features/catalog/variant-manager.tsx",
+      "apps/web/features/catalog/variants-api.ts",
+      "apps/web/features/catalog/variants-types.ts",
+    ],
+    shared: [
+      "apps/web/features/catalog/api.ts",
+      "apps/web/features/catalog/types.ts",
+    ],
     routes: [{ path: "/catalog/variants", page: "apps/web/app/catalog/variants/page.tsx" }],
     components: ["VariantForm", "VariantManager"],
     services: ["apps/web/features/catalog/variants-api.ts"],
-    navigation: [{ label: "Variantes", href: "/catalog/variants", shell: "catalog" }],
+    navigation: [{ label: "Variantes", href: "/catalog/variants", shell: "catalog", icon: "Layers" }],
   },
   database: {
     models: ["ProductVariant"],
