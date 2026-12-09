@@ -10,7 +10,12 @@ export const auditManifest = defineModule({
   dependencies: {},
   backend: {
     nestModule: "AuditModule",
-    files: ["apps/api/src/modules/audit"],
+    files: [
+      "apps/api/src/modules/audit/audit.controller.ts",
+      "apps/api/src/modules/audit/audit.module.ts",
+      "apps/api/src/modules/audit/audit.service.ts",
+      "apps/api/src/modules/audit/index.ts",
+    ],
     controllers: ["AuditController"],
     services: ["AuditService"],
   },

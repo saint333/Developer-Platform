@@ -10,6 +10,16 @@ export {
 } from "./contract.js";
 export { isValidRange, parseVersion, satisfiesRange } from "./version.js";
 export {
+  PLATFORM_CONFIGURATION_FILES,
+  PLATFORM_GENERATED_FILES,
+  PLATFORM_SHARED_FILES,
+  PLATFORM_TEMPLATE_FILES,
+  PLATFORM_TRANSFORMED_FILES,
+  type BaseFile,
+  type BaseTransform,
+  type TransformKind,
+} from "./base.js";
+export {
   assertValidManifests,
   ModuleContractError,
   validateManifests,

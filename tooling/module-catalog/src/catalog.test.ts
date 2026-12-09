@@ -22,17 +22,49 @@ describe("catálogo real", () => {
     expect([...MODULE_IDS].sort()).toEqual(directoryModules);
   });
 
-  it("declara artefactos de backend, rutas y tests que existen", () => {
+  it("declara artefactos de backend, frontend, rutas y tests que existen", () => {
     const paths = CATALOG.flatMap((manifest) => [
       ...manifest.backend.files,
+      ...manifest.frontend.files,
+      ...manifest.frontend.shared,
       ...manifest.frontend.routes.map((route) => route.page),
       ...manifest.frontend.services,
       ...manifest.quality.unitTests,
       ...manifest.quality.integrationTests,
+      ...manifest.quality.conditionalIntegrationTests.map((test) => test.file),
       ...manifest.quality.e2eTests,
       ...manifest.quality.docs,
     ]);
     expect(missing(paths)).toEqual([]);
+  });
+
+  it("no repite archivos dentro de un mismo módulo", () => {
+    for (const manifest of CATALOG) {
+      const files = [
+        ...manifest.backend.files,
+        ...manifest.frontend.files,
+        ...manifest.frontend.shared,
+        ...manifest.frontend.routes.map((route) => route.page),
+      ];
+      expect(files.length).toBe(new Set(files).size);
+      expect(files.every((file) => !file.includes("\\"))).toBe(true);
+    }
+  });
+
+  it("declara una entrada de menú con icono para cada ruta", () => {
+    for (const manifest of CATALOG) {
+      for (const item of manifest.frontend.navigation) {
+        expect(item.icon).toMatch(/^[A-Z][A-Za-z0-9]+$/);
+        expect(manifest.frontend.routes.map((route) => route.path)).toContain(item.href);
+      }
+    }
+  });
+
+  it("no declara rutas ni archivos de navegación duplicados entre módulos", () => {
+    const routes = CATALOG.flatMap((manifest) => manifest.frontend.routes.map((route) => route.path));
+    expect(routes.length).toBe(new Set(routes).size);
+    const navigation = CATALOG.flatMap((manifest) => manifest.frontend.navigation.map((item) => item.href));
+    expect(navigation.length).toBe(new Set(navigation).size);
   });
 
   it("declara migraciones que existen", () => {

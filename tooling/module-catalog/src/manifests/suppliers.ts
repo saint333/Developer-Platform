@@ -12,7 +12,16 @@ export const suppliersManifest = defineModule({
   },
   backend: {
     nestModule: "SuppliersModule",
-    files: ["apps/api/src/modules/suppliers"],
+    files: [
+      "apps/api/src/modules/suppliers/dto/supplier-input.dto.ts",
+      "apps/api/src/modules/suppliers/dto/supplier-response.dto.ts",
+      "apps/api/src/modules/suppliers/index.ts",
+      "apps/api/src/modules/suppliers/suppliers.controller.ts",
+      "apps/api/src/modules/suppliers/suppliers.integration.spec.ts",
+      "apps/api/src/modules/suppliers/suppliers.module.ts",
+      "apps/api/src/modules/suppliers/suppliers.service.spec.ts",
+      "apps/api/src/modules/suppliers/suppliers.service.ts",
+    ],
     controllers: ["SuppliersController"],
     services: ["SuppliersService"],
     dtos: [
@@ -23,10 +32,17 @@ export const suppliersManifest = defineModule({
     ],
   },
   frontend: {
+    files: [
+      "apps/web/features/suppliers/api.ts",
+      "apps/web/features/suppliers/supplier-form.test.tsx",
+      "apps/web/features/suppliers/supplier-form.tsx",
+      "apps/web/features/suppliers/supplier-manager.tsx",
+      "apps/web/features/suppliers/types.ts",
+    ],
     routes: [{ path: "/suppliers", page: "apps/web/app/(commerce)/suppliers/page.tsx" }],
     components: ["SupplierForm", "SupplierManager"],
     services: ["apps/web/features/suppliers/api.ts"],
-    navigation: [{ label: "Proveedores", href: "/suppliers", shell: "commerce" }],
+    navigation: [{ label: "Proveedores", href: "/suppliers", shell: "commerce", icon: "Truck" }],
   },
   database: {
     models: ["Supplier"],

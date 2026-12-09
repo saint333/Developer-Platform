@@ -11,7 +11,11 @@ export const organizationsManifest = defineModule({
   dependencies: {},
   backend: {
     nestModule: "OrganizationsModule",
-    files: ["apps/api/src/modules/organizations"],
+    files: [
+      "apps/api/src/modules/organizations/organization-context.service.ts",
+      "apps/api/src/modules/organizations/organizations.controller.ts",
+      "apps/api/src/modules/organizations/organizations.module.ts",
+    ],
     controllers: ["OrganizationsController"],
     services: ["OrganizationContextService"],
   },
@@ -45,8 +49,23 @@ export const organizationsManifest = defineModule({
     ],
   },
   quality: {
-    integrationTests: [
-      "apps/api/src/modules/organizations/organization-isolation.integration.spec.ts",
+    conditionalIntegrationTests: [
+      {
+        file: "apps/api/src/modules/organizations/organization-isolation.integration.spec.ts",
+        requiresModules: [
+          "auth",
+          "categories",
+          "customers",
+          "inventory",
+          "products",
+          "purchases",
+          "reports",
+          "sales",
+          "suppliers",
+          "users",
+          "warehouses",
+        ],
+      },
     ],
     docs: [
       "docs/decisions/026-multiempresa.md",

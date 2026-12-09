@@ -1,16 +1,65 @@
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join, relative } from "node:path";
-import { buildPlatformConfig, moduleLabels, type TenancyMode } from "@saint333/module-catalog";
-import { resolveModules } from "./modules.js";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  PLATFORM_CONFIGURATION_FILES,
+  PLATFORM_SHARED_FILES,
+  PLATFORM_TEMPLATE_FILES,
+  buildPlatformConfig,
+  getModule,
+  moduleLabels,
+  type CompositionPlan,
+  type ModuleManifest,
+  type TenancyMode,
+} from "@saint333/module-catalog";
+import { planModules } from "./modules.js";
+import { nestModuleImportPath, transformAppModule } from "./generation/app-module.js";
+import {
+  PUBLISHED_VERSIONS,
+  buildDockerCompose,
+  buildEnvExample,
+  buildReadme,
+  transformApiPackage,
+  transformWebPackage,
+} from "./generation/config-files.js";
+import { FileSet } from "./generation/files.js";
+import { composeMigrations, type ComposedMigration } from "./generation/migrations.js";
+import { GenerationError, findRepoRoot, normalizeRelativePath } from "./generation/paths.js";
+import { composePrismaSchema, parsePrismaSchema } from "./generation/schema.js";
+export { PUBLISHED_VERSIONS } from "./generation/config-files.js";
+import { filterSeedPermissions, parseSeedPermissions } from "./generation/seed.js";
+import { validateGeneratedProject } from "./generation/validate-generated.js";
+import {
+  buildAppShellFile,
+  buildHomePage,
+  buildNavigationFile,
+  transformRootLayout,
+  validateNavigation,
+  type NavigationEntry,
+} from "./generation/web.js";
 
-/** Versiones publicadas en GitHub Packages (ADR 005 y ADR 016). Se fijan, nunca rangos. */
-export const PUBLISHED_VERSIONS: Readonly<Record<string, string>> = {
-  "@saint333/ui": "0.1.1",
-  "@saint333/layouts": "0.1.1",
-  "@saint333/api-client": "0.2.0",
-};
+/**
+ * Motor de generación de FASE 4 (ADR 029).
+ *
+ * Flujo: plan de composición → selección de archivos declarados → adaptaciones (Prisma,
+ * migraciones, seed, AppModule, layout) → archivos generados (env, README, navegación) →
+ * validación estructural → escritura atómica. Nada se escribe si la validación falla.
+ */
+
+export const CONFIG_FILE = "platform.config.json";
 
 const PROJECT_NAME_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
+
+/** Modelos que el seed real necesita para crear el administrador inicial. */
+const SEED_IDENTITY_MODELS = [
+  "User",
+  "Role",
+  "RolePermission",
+  "Permission",
+  "Organization",
+  "OrganizationMember",
+  "UserRole",
+] as const;
 
 /** Valida el nombre de proyecto: minúsculas, números y guiones; sin espacios ni rutas. */
 export function validateProjectName(name: string): string | null {
@@ -24,76 +73,405 @@ export function validateProjectName(name: string): string | null {
 }
 
 export interface GenerateOptions {
-  readonly templateDir: string;
+  /** Directorio destino del proyecto. No puede existir con contenido. */
   readonly targetDir: string;
   readonly projectName: string;
-  /** Nombre de la plantilla, solo para el mensaje de error y `platform.config.json`. */
-  readonly templateName?: string;
-  /** Módulos seleccionados; se resuelven sus dependencias. */
   readonly modules?: readonly string[];
-  /** Modo de tenancy de la aplicación generada (ADR 026, multi por defecto). */
   readonly tenancyMode?: TenancyMode;
+  readonly templateName?: string;
+  /** Raíz del repositorio de la plataforma; se detecta sola desde el CLI. */
+  readonly repoRoot?: string;
+  /** Raíz de plantillas; por defecto `<repo>/tooling/templates`. */
+  readonly templatesRoot?: string;
 }
 
-/** Nombre del archivo de configuración del proyecto generado. */
-export const CONFIG_FILE = "platform.config.json";
-
-/**
- * Copia la plantilla en `targetDir`, sustituye `__PROJECT_NAME__` y fija las versiones de los
- * paquetes `@saint333/*` que ya están publicadas. El destino no puede existir previamente.
- */
-export function generateProject({
-  templateDir,
-  targetDir,
-  projectName,
-  templateName = "app",
-  modules: selection = ["core"],
-  tenancyMode = "multi",
-}: GenerateOptions): string[] {
-  const nameError = validateProjectName(projectName);
-  if (nameError) {
-    throw new Error(nameError);
-  }
-  const modules = resolveModules(selection, tenancyMode);
-  if (!existsSync(templateDir) || !statSync(templateDir).isDirectory()) {
-    throw new Error(`Plantilla no encontrada: "${templateName}".`);
-  }
-  if (existsSync(targetDir) && readdirSync(targetDir).length > 0) {
-    throw new Error(`El directorio ${targetDir} ya existe y no está vacío.`);
-  }
-  mkdirSync(targetDir, { recursive: true });
-  cpSync(templateDir, targetDir, { recursive: true });
-
-  const written: string[] = [];
-  for (const file of listFiles(targetDir)) {
-    const original = readFileSync(file, "utf8");
-    const replaced = original
-      .replaceAll("__PROJECT_NAME__", projectName)
-      .replaceAll("__VERSIONS_UI__", PUBLISHED_VERSIONS["@saint333/ui"] ?? "")
-      .replaceAll("__VERSIONS_LAYOUTS__", PUBLISHED_VERSIONS["@saint333/layouts"] ?? "")
-      .replaceAll("__VERSIONS_API_CLIENT__", PUBLISHED_VERSIONS["@saint333/api-client"] ?? "")
-      .replaceAll("__MODULES__", moduleLabels(modules).join(", "));
-    if (replaced !== original) {
-      writeFileSync(file, replaced, "utf8");
-    }
-    written.push(relative(targetDir, file));
-  }
-
-  const config = buildPlatformConfig(projectName, templateName, modules, tenancyMode);
-  writeFileSync(join(targetDir, CONFIG_FILE), `${JSON.stringify(config, null, 2)}\n`, "utf8");
-  written.push(CONFIG_FILE);
-  return written;
+export interface GenerationFile {
+  readonly path: string;
+  readonly origin: string;
 }
 
-function listFiles(dir: string): string[] {
+export interface GenerationPreview {
+  readonly projectName: string;
+  readonly tenancyMode: TenancyMode;
+  readonly templateName: string;
+  readonly plan: CompositionPlan;
+  readonly manifests: readonly ModuleManifest[];
+  readonly files: readonly GenerationFile[];
+  readonly warnings: readonly string[];
+  readonly models: readonly string[];
+  readonly tables: readonly string[];
+  readonly migrations: readonly ComposedMigration[];
+}
+
+export interface GenerationResult extends GenerationPreview {
+  readonly projectDir: string;
+}
+
+function defaultRepoRoot(): string {
+  return findRepoRoot(dirname(fileURLToPath(import.meta.url)));
+}
+
+function listTemplateFiles(dir: string, base = dir): string[] {
   const out: string[] = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name);
     if (entry.isDirectory()) {
-      out.push(...listFiles(full));
+      out.push(...listTemplateFiles(full, base));
     } else {
-      out.push(full);
+      out.push(normalizeRelativePath(relative(base, full)));
     }
   }
-  return out;
+  return out.sort();
+}
+
+function unknownTemplateFiles(templatesRoot: string, templateName: string): void {
+  const available = readdirSync(templatesRoot, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name);
+  if (!available.includes(templateName)) {
+    throw new GenerationError([
+      `Plantilla no encontrada: "${templateName}". Disponibles: ${available.join(", ")}.`,
+    ]);
+  }
+}
+
+function readRepo(repoRoot: string, path: string): string {
+  const absolute = resolve(repoRoot, normalizeRelativePath(path));
+  if (!existsSync(absolute) || !statSync(absolute).isFile()) {
+    throw new GenerationError([`Archivo declarado inexistente: ${path}`]);
+  }
+  return readFileSync(absolute, "utf8");
+}
+
+const MINIMAL_SEED = `/**
+ * Esta composición no incluye usuarios, roles, permisos ni organizaciones,
+ * así que el seed del administrador inicial no aplica. El archivo existe porque
+ * el script db:seed es estándar en todos los proyectos generados.
+ */
+console.log("Seed omitido: la composición no incluye identidad ni organizaciones.");
+`;
+
+interface BuiltProject {
+  readonly preview: GenerationPreview;
+  readonly files: FileSet;
+}
+
+/** Construye el proyecto en memoria (sin escribir) y devuelve también el conjunto escritor. */
+function buildProject(options: GenerateOptions): BuiltProject {
+  const nameError = validateProjectName(options.projectName);
+  if (nameError) {
+    throw new GenerationError([nameError]);
+  }
+  const repoRoot = options.repoRoot ?? defaultRepoRoot();
+  const templatesRoot = options.templatesRoot ?? join(repoRoot, "tooling/templates");
+  const templateName = options.templateName ?? "app";
+  if (!existsSync(templatesRoot)) {
+    throw new GenerationError([`No se encuentra el directorio de plantillas: ${templatesRoot}`]);
+  }
+  unknownTemplateFiles(templatesRoot, templateName);
+  const templateDir = join(templatesRoot, templateName);
+
+  const tenancyMode = options.tenancyMode ?? "multi";
+  const selection = options.modules && options.modules.length > 0 ? options.modules : ["core"];
+  const plan = planModules(selection, tenancyMode);
+  if (plan.errors.length > 0) {
+    throw new GenerationError(plan.errors);
+  }
+  const manifests = plan.order.map((id) => {
+    const manifest = getModule(id);
+    if (!manifest) {
+      throw new GenerationError([`Módulo del plan sin manifiesto: ${id}`]);
+    }
+    return manifest;
+  });
+
+  const files = new FileSet();
+  const warnings: string[] = [...plan.warnings];
+
+  // 1. Plantilla base (solo configuración propia del proyecto).
+  for (const file of PLATFORM_TEMPLATE_FILES) {
+    if (!listTemplateFiles(templateDir).includes(file)) {
+      throw new GenerationError([`La plantilla ${templateName} no contiene ${file}.`]);
+    }
+  }
+  for (const file of listTemplateFiles(templateDir)) {
+    files.add(
+      file,
+      readRepo(templateDir, file).replaceAll("__PROJECT_NAME__", options.projectName),
+      `plantilla:${templateName}/${file}`,
+    );
+  }
+
+  // 2. Base de plataforma compartida y configuración.
+  const resolvedIds = new Set(plan.resolved);
+  for (const shared of PLATFORM_SHARED_FILES) {
+    if (shared.requires && !resolvedIds.has(shared.requires)) {
+      continue;
+    }
+    files.addFromRepo(repoRoot, shared.file);
+  }
+  for (const configuration of PLATFORM_CONFIGURATION_FILES) {
+    files.addFromRepo(repoRoot, configuration);
+  }
+
+  // 3. Prisma: esquema y migraciones reales filtrados por la composición.
+  const schemaSource = readRepo(repoRoot, "apps/api/prisma/schema.prisma");
+  const parsedSchema = parsePrismaSchema(schemaSource);
+  const selectedModels = [...new Set(manifests.flatMap((manifest) => manifest.database.models))];
+  const composedSchema = composePrismaSchema(parsedSchema, selectedModels);
+  const knownTables = new Set([...parsedSchema.models.values()].map((model) => model.table));
+  const migrationNames = [
+    ...new Set(manifests.flatMap((manifest) => manifest.database.migrations)),
+  ].sort();
+  if (migrationNames.length === 0) {
+    throw new GenerationError(["La composición no declara ninguna migración."]);
+  }
+  const migrationSources = migrationNames.map((name) => ({
+    name,
+    sql: readRepo(repoRoot, `apps/api/prisma/migrations/${name}/migration.sql`),
+  }));
+  const composedMigrations = composeMigrations(migrationSources, {
+    knownTables,
+    tables: new Set(composedSchema.tables),
+    enums: new Set(composedSchema.enumTypes),
+  });
+  warnings.push(...composedMigrations.warnings);
+  files.add(
+    "apps/api/prisma/schema.prisma",
+    `// Esquema compuesto por @saint333/create-app para la composición ${plan.resolved.join(", ")}.\n${composedSchema.schema}`,
+    "transformado:apps/api/prisma/schema.prisma",
+  );
+  for (const migration of composedMigrations.migrations) {
+    files.add(
+      `apps/api/prisma/migrations/${migration.name}/migration.sql`,
+      migration.sql,
+      `transformado:migración ${migration.name}`,
+    );
+  }
+  files.addFromRepo(repoRoot, "apps/api/prisma/migrations/migration_lock.toml");
+
+  // 4. Seed: permisos reales filtrados; identidad completa o seed explicativo.
+  const seedSource = readRepo(repoRoot, "apps/api/prisma/seed.ts");
+  const availablePermissions = parseSeedPermissions(seedSource);
+  const selectedPermissions = [
+    ...new Set(manifests.flatMap((manifest) => manifest.security.permissions)),
+  ];
+  const hasIdentity = SEED_IDENTITY_MODELS.every((model) => selectedModels.includes(model));
+  files.add(
+    "apps/api/prisma/seed.ts",
+    hasIdentity
+      ? filterSeedPermissions(seedSource, selectedPermissions)
+      : MINIMAL_SEED,
+    "transformado:apps/api/prisma/seed.ts",
+  );
+  const declaredPermissionCodes = selectedPermissions.filter(
+    (code) => !availablePermissions.some((permission) => permission.code === code),
+  );
+  if (declaredPermissionCodes.length > 0) {
+    throw new GenerationError(
+      declaredPermissionCodes.map(
+        (code) => `Permiso declarado en un manifiesto pero ausente del seed: ${code}`,
+      ),
+    );
+  }
+
+  // 5. AppModule: configuración real + módulos de la composición en orden.
+  const appModuleSource = readRepo(repoRoot, "apps/api/src/app.module.ts");
+  const nestModules = manifests
+    .map((manifest) => {
+      const className = manifest.backend.nestModule;
+      if (!className) {
+        return null;
+      }
+      return {
+        id: manifest.id,
+        className,
+        importPath: nestModuleImportPath(manifest.id, manifest.backend.files),
+      };
+    })
+    .filter((entry): entry is { id: string; className: string; importPath: string } => entry !== null);
+  files.add(
+    "apps/api/src/app.module.ts",
+    transformAppModule(appModuleSource, nestModules),
+    "transformado:apps/api/src/app.module.ts",
+  );
+
+  // 6. Archivos exclusivos de cada módulo (backend, frontend y sus páginas).
+  // Las pruebas transversales solo se copian si todos sus módulos están en la composición:
+  // importan servicios de módulos ausentes y romperían el typecheck del proyecto generado.
+  for (const manifest of manifests) {
+    for (const file of [
+      ...manifest.backend.files,
+      ...manifest.frontend.files,
+      ...manifest.frontend.shared,
+      ...manifest.frontend.routes.map((route) => route.page),
+      ...manifest.quality.unitTests,
+      ...manifest.quality.integrationTests,
+      ...manifest.quality.e2eTests,
+      ...manifest.quality.docs,
+    ]) {
+      if (!files.has(file)) {
+        files.add(file, readRepo(repoRoot, file), file);
+      }
+    }
+    for (const test of manifest.quality.conditionalIntegrationTests) {
+      const missing = test.requiresModules.filter((id) => !resolvedIds.has(id));
+      if (missing.length > 0) {
+        warnings.push(
+          `No se copia ${test.file}: requiere ${missing.join(", ")} y la composición no los incluye.`,
+        );
+        continue;
+      }
+      if (!files.has(test.file)) {
+        files.add(test.file, readRepo(repoRoot, test.file), test.file);
+      }
+    }
+  }
+
+  // 7. Navegación, shell y layout del frontend.
+  const missingIcons = manifests
+    .flatMap((manifest) => manifest.frontend.navigation)
+    .filter((item) => !item.icon);
+  if (missingIcons.length > 0) {
+    throw new GenerationError(
+      missingIcons.map(
+        (item) => `La navegación ${item.href} no declara icono en su manifiesto (campo icon).`,
+      ),
+    );
+  }
+  const navigation: NavigationEntry[] = manifests.flatMap((manifest) =>
+    manifest.frontend.navigation.map((item) => ({
+      label: item.label,
+      href: item.href,
+      icon: item.icon ?? "Circle",
+    })),
+  );
+  validateNavigation(navigation);
+  const routeHrefs = new Set(
+    manifests.flatMap((manifest) => manifest.frontend.routes.map((route) => route.path)),
+  );
+  const navigationWithoutRoute = navigation.filter((item) => !routeHrefs.has(item.href));
+  if (navigationWithoutRoute.length > 0) {
+    throw new GenerationError(
+      navigationWithoutRoute.map((item) => `Navegación sin ruta declarada: ${item.href}`),
+    );
+  }
+  const hasAuth = resolvedIds.has("auth");
+  if (navigation.length > 0 && !hasAuth) {
+    throw new GenerationError([
+      "La composición declara navegación pero no incluye auth: el shell autenticado no puede generarse.",
+    ]);
+  }
+  const firstHref = navigation[0]?.href ?? null;
+
+  if (hasAuth && navigation.length > 0) {
+    files.add(
+      "apps/web/features/shell/navigation.ts",
+      buildNavigationFile(navigation),
+      "generado:navegación",
+    );
+    files.add(
+      "apps/web/features/shell/app-shell.tsx",
+      buildAppShellFile(options.projectName),
+      "generado:app-shell",
+    );
+  }
+  files.add(
+    "apps/web/app/layout.tsx",
+    transformRootLayout(readRepo(repoRoot, "apps/web/app/layout.tsx"), {
+      projectName: options.projectName,
+      withShell: hasAuth && navigation.length > 0,
+    }),
+    "transformado:apps/web/app/layout.tsx",
+  );
+  files.add(
+    "apps/web/app/page.tsx",
+    buildHomePage({
+      firstHref,
+      moduleLabels: moduleLabels(plan.order),
+    }),
+    "generado:página de inicio",
+  );
+
+  // 8. Paquetes de las aplicaciones (sin dependencias del workspace).
+  files.add(
+    "apps/api/package.json",
+    transformApiPackage(readRepo(repoRoot, "apps/api/package.json"), options.projectName),
+    "transformado:apps/api/package.json",
+  );
+  files.add(
+    "apps/web/package.json",
+    transformWebPackage(readRepo(repoRoot, "apps/web/package.json"), options.projectName),
+    "transformado:apps/web/package.json",
+  );
+
+  // 9. Configuración del proyecto: entorno, Docker, README y platform.config.json.
+  files.add(
+    ".env.example",
+    buildEnvExample(options.projectName, manifests, tenancyMode),
+    "generado:.env.example",
+  );
+  files.add("docker-compose.yml", buildDockerCompose(options.projectName), "generado:docker-compose");
+  files.add(
+    "README.md",
+    buildReadme({
+      projectName: options.projectName,
+      tenancyMode,
+      modules: manifests,
+      routes: manifests.flatMap((manifest) =>
+        manifest.frontend.navigation.map((item) => ({ path: item.href, label: item.label })),
+      ),
+    }),
+    "generado:README",
+  );
+  files.add(
+    CONFIG_FILE,
+    `${JSON.stringify(buildPlatformConfig(options.projectName, templateName, plan.resolved, tenancyMode), null, 2)}\n`,
+    "generado:platform.config.json",
+  );
+
+  // 10. Validación estructural antes de tocar el disco.
+  const issues = validateGeneratedProject({
+    files,
+    plan,
+    manifests,
+    schemaModels: composedSchema.models,
+    schemaTables: composedSchema.tables,
+    migrations: composedMigrations.migrations,
+    navigation,
+    tenancyMode,
+    selectedPermissions,
+    publishedVersions: PUBLISHED_VERSIONS,
+  });
+  if (issues.length > 0) {
+    throw new GenerationError(issues);
+  }
+
+  return {
+    preview: {
+      projectName: options.projectName,
+      tenancyMode,
+      templateName,
+      plan,
+      manifests,
+      files: files.list(),
+      warnings: [...new Set(warnings)],
+      models: composedSchema.models,
+      tables: composedSchema.tables,
+      migrations: composedMigrations.migrations,
+    },
+    files,
+  };
+}
+
+/** Calcula el proyecto sin escribir nada (vista previa del CLI). */
+export function planGeneration(options: GenerateOptions): GenerationPreview {
+  return buildProject(options).preview;
+}
+
+/** Genera el proyecto en disco de forma atómica y devuelve el resultado validado. */
+export function generateProject(options: GenerateOptions): GenerationResult {
+  const { preview, files } = buildProject(options);
+  files.commit(options.targetDir);
+  return { ...preview, projectDir: resolve(options.targetDir) };
 }

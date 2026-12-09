@@ -1,2 +1,25 @@
+# Dependencias
 node_modules/
+
+# Builds y cachés
 dist/
+build/
+.next/
+*.tsbuildinfo
+coverage/
+
+# Entorno y secretos (nunca al repositorio)
+.env
+.env.*
+!.env.example
+
+# Cliente Prisma generado
+apps/api/src/infrastructure/prisma/generated/
+
+# Archivos subidos en runtime
+apps/api/storage/
+
+# Logs y sistema
+*.log
+.DS_Store
+Thumbs.db

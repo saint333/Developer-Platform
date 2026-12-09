@@ -10,7 +10,10 @@ export const healthManifest = defineModule({
   dependencies: {},
   backend: {
     nestModule: "HealthModule",
-    files: ["apps/api/src/modules/health"],
+    files: [
+      "apps/api/src/modules/health/health.controller.ts",
+      "apps/api/src/modules/health/health.module.ts",
+    ],
     controllers: ["HealthController"],
   },
   security: {

@@ -1,0 +1,11 @@
+packages:
+  - "apps/*"
+
+# Scripts de instalación permitidos: motores de Prisma y binario de esbuild (tsx/Prisma).
+allowBuilds:
+  '@parcel/watcher': false
+  "@prisma/engines": true
+  '@scarf/scarf': false
+  argon2: false
+  esbuild: true
+  prisma: true

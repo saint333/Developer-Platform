@@ -13,7 +13,16 @@ export const filesManifest = defineModule({
   },
   backend: {
     nestModule: "FilesModule",
-    files: ["apps/api/src/modules/files"],
+    files: [
+      "apps/api/src/modules/files/dto/file.dto.ts",
+      "apps/api/src/modules/files/files.controller.ts",
+      "apps/api/src/modules/files/files.module.ts",
+      "apps/api/src/modules/files/files.service.spec.ts",
+      "apps/api/src/modules/files/files.service.ts",
+      "apps/api/src/modules/files/index.ts",
+      "apps/api/src/modules/files/infrastructure/file-storage.ts",
+      "apps/api/src/modules/files/infrastructure/local-file-storage.ts",
+    ],
     controllers: ["FilesController"],
     services: ["FilesService"],
     dtos: ["PaginatedFilesDto"],

@@ -12,7 +12,14 @@ export const rolesManifest = defineModule({
   },
   backend: {
     nestModule: "RolesModule",
-    files: ["apps/api/src/modules/roles"],
+    files: [
+      "apps/api/src/modules/roles/dto/role.dto.ts",
+      "apps/api/src/modules/roles/index.ts",
+      "apps/api/src/modules/roles/roles.controller.ts",
+      "apps/api/src/modules/roles/roles.module.ts",
+      "apps/api/src/modules/roles/roles.service.spec.ts",
+      "apps/api/src/modules/roles/roles.service.ts",
+    ],
     controllers: ["RolesController"],
     services: ["RolesService"],
     dtos: ["CreateRoleDto", "UpdateRoleDto", "SetPermissionsDto"],

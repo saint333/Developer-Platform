@@ -41,7 +41,7 @@ herramientas de composición.
 | `database` | `models`, `relations`, `migrations`, `indexes`, `constraints`, `seeds`. |
 | `security` | `permissions`, `roles`, `policies`, `protectedResources`, `authentication`, `organizationContext`, `isolation`, `tenancyModes` (`single`, `multi` o ambos). |
 | `configuration` | `envVars` (nombre, obligatoria, descripción) y `options`. |
-| `quality` | `unitTests`, `integrationTests`, `e2eTests`, `docs`. |
+| `quality` | `unitTests`, `integrationTests`, `conditionalIntegrationTests`, `e2eTests`, `docs`. |
 
 Los objetos son estrictos: un campo mal escrito falla en la validación en lugar de ignorarse.
 Un manifiesto no ejecuta lógica ni contiene reglas de negocio: solo declara artefactos y
@@ -157,8 +157,13 @@ create-saint333-app mi-tienda --modules=core,products,inventory
 - `--list-modules` imprime presets y módulos con categoría, versión y dependencias.
 - `--plan` resuelve sin generar y muestra selección, añadidos, advertencias y orden.
 - `--validate-config` valida un `platform.config.json` existente y muestra el plan resultante.
-- La generación usa el mismo catálogo y escribe `{ name, template, modules }` con los módulos
-  resueltos.
+- `--out=<dir>` elige el directorio destino y `--preview` muestra archivos, modelos y migraciones sin
+  escribir.
+- La generación usa el mismo catálogo, compone backend, web, Prisma y migraciones, y escribe
+  `{ name, template, modules, tenancyMode }` con los módulos resueltos (ADR 029).
+
+`conditionalIntegrationTests` declara pruebas que recorren varios módulos: se copian solo si todos
+sus `requiresModules` están en la composición.
 
 El CLI no declara módulos propios: `tooling/cli/src/modules.ts` solo adapta el catálogo.
 
@@ -185,7 +190,8 @@ El plan añade lo que falte (`products` arrastra `categories`; `sales` arrastra 
 
 ## Limitaciones conocidas
 
-- Los manifiestos declaran artefactos, no los generan: la generación completa es de la Fase 4.
+- Los manifiestos declaran artefactos; el generador de ADR 029 los compone en un proyecto
+  independiente.
 - La integridad cubre existencia de rutas, tests, migraciones y documentos; no comprueba que un
   servicio declarado siga existiendo con ese nombre.
 - No hay incompatibilidades reales declaradas todavía; el mecanismo está probado con catálogos

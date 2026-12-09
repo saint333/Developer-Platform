@@ -49,13 +49,37 @@ export function parseModuleList(value: string): string[] {
 /**
  * Resuelve presets y dependencias obligatorias y devuelve el plan con los módulos en orden de
  * composición. Los errores se devuelven en el plan para que el CLI pueda mostrarlos todos.
+ *
+ * Regla de aplicación (FASE 4): todo módulo que exige autenticación necesita el módulo `auth`
+ * (registra la estrategia JWT que usan sus guards) y `auth` arrastra `organizations` y `audit`.
+ * Se añade al conjunto antes de resolver y se explica en `added`; no se declara como dependencia
+ * de cada manifiesto para no crear un ciclo `audit → auth → audit`.
  */
 export function planModules(
   selection: readonly string[],
   tenancyMode: TenancyMode = "multi",
 ): CompositionPlan {
   const { modules } = expandPresets(selection, PRESETS);
-  return resolveComposition(CATALOG, modules, tenancyMode);
+  const authenticated = modules.filter(
+    (id) => CATALOG.find((manifest) => manifest.id === id)?.security.authentication === "required",
+  );
+  const needsAuth = authenticated.length > 0 && !modules.includes("auth");
+  const resolved = needsAuth ? [...modules, "auth"] : modules;
+  const plan = resolveComposition(CATALOG, resolved, tenancyMode);
+  if (!needsAuth) {
+    return plan;
+  }
+  return {
+    ...plan,
+    requested: modules,
+    added: [...plan.added, { id: "auth", requiredBy: [...authenticated] }].sort(
+      (left, right) => MODULE_IDS.indexOf(left.id) - MODULE_IDS.indexOf(right.id),
+    ),
+    warnings: [
+      ...plan.warnings,
+      `Se añadió auth: ${authenticated.join(", ")} exigen autenticación (y auth requiere audit y organizations).`,
+    ],
+  };
 }
 
 /** Como `planModules`, pero lanza si la selección no es válida (lo usa la generación). */
