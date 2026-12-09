@@ -21,7 +21,7 @@
     "./styles.css": "./dist/styles.css"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && cp src/styles.css dist/styles.css",
+    "build": "tsc -p tsconfig.build.json && node ../../scripts/fix-esm-imports.mjs dist && cp src/styles.css dist/styles.css",
     "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
     "clean": "rm -rf dist",
     "lint": "eslint src",
