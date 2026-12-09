@@ -139,7 +139,6 @@ export function resolveComposition(
   // Los grupos se expanden antes de recorrer dependencias: los modelos de identidad se
   // referencian entre sí, así que no basta con la clausura direccional de cada módulo.
   for (const group of groups) {
-    if (group.trigger !== "authentication") continue;
     const trigger = manifests.find(
       (manifest) =>
         closure.has(manifest.id) && manifest.security.authentication === "required",

@@ -23,59 +23,43 @@ describe("verificación de manifiestos", () => {
     const products = manifest("products");
     products.backend.controllers = ["ProductsControllerRenombrado"];
 
-    const issues = verifyManifests([products], { schema, readFile });
-
-    expect(issues).toContainEqual(
-      expect.objectContaining({
-        code: "artifact",
-        module: "products",
-        message: expect.stringContaining("ProductsControllerRenombrado"),
-      }),
+    const issue = verifyManifests([products], { schema, readFile }).find(
+      (candidate) => candidate.code === "artifact" && candidate.module === "products",
     );
+
+    expect(issue?.message).toContain("ProductsControllerRenombrado");
   });
 
   it("detecta un componente frontend declarado que ya no existe", () => {
     const products = manifest("products");
     products.frontend.components = ["ProductManagerRenombrado"];
 
-    const issues = verifyManifests([products], { schema, readFile });
-
-    expect(issues).toContainEqual(
-      expect.objectContaining({
-        code: "artifact",
-        module: "products",
-        message: expect.stringContaining("ProductManagerRenombrado"),
-      }),
+    const issue = verifyManifests([products], { schema, readFile }).find(
+      (candidate) => candidate.code === "artifact" && candidate.module === "products",
     );
+
+    expect(issue?.message).toContain("ProductManagerRenombrado");
   });
 
   it("detecta una relación que el esquema no declara", () => {
     const products = manifest("products");
     products.database.relations = ["Product → Warehouse"];
 
-    const issues = verifyManifests([products], { schema, readFile });
-
-    expect(issues).toContainEqual(
-      expect.objectContaining({
-        code: "relation",
-        module: "products",
-        message: expect.stringContaining("Product → Warehouse"),
-      }),
+    const issue = verifyManifests([products], { schema, readFile }).find(
+      (candidate) => candidate.code === "relation" && candidate.module === "products",
     );
+
+    expect(issue?.message).toContain("Product → Warehouse");
   });
 
   it("detecta una FK obligatoria cuyo modelo no aporta el cierre de dependencias", () => {
     const users = manifest("users");
 
-    const issues = verifyManifests([users], { schema, readFile, groups: [] });
-
-    expect(issues).toContainEqual(
-      expect.objectContaining({
-        code: "model",
-        module: "users",
-        message: expect.stringContaining("UserRole.role"),
-      }),
+    const issue = verifyManifests([users], { schema, readFile, groups: [] }).find(
+      (candidate) => candidate.code === "model" && candidate.module === "users",
     );
+
+    expect(issue?.message).toContain("UserRole.role");
   });
 
   it("acepta el catálogo real completo", () => {

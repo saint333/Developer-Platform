@@ -112,11 +112,9 @@ function identityModelsAllowed(
     manifest.security.authentication === "required" || manifest.id === "auth";
   if (requiresAuth) {
     for (const group of groups) {
-      if (group.trigger === "authentication") {
-        for (const id of group.modules) {
-          for (const model of all.get(id)?.database.models ?? []) {
-            allowed.add(model);
-          }
+      for (const id of group.modules) {
+        for (const model of all.get(id)?.database.models ?? []) {
+          allowed.add(model);
         }
       }
     }
