@@ -235,7 +235,11 @@ jobs:
           set -euo pipefail
           APP="$RUNNER_TEMP/lifecycle-ci"
           node tooling/cli/dist/saint333.js doctor --dir "$APP"
-          node tooling/cli/dist/saint333.js diff --json --dir "$APP" | grep -q '"entries": \[\]'
+          # Sin trabajo pendiente: nada que aplicar, borrar o resolver. Las entradas keep-local son
+          # los archivos propios de la prueba (pnpm-workspace.yaml con los overrides locales).
+          node tooling/cli/dist/saint333.js diff --json --dir "$APP" > "$RUNNER_TEMP/diff.json"
+          cat "$RUNNER_TEMP/diff.json"
+          ! grep -qE '"kind": ?"(apply|delete|conflict)"' "$RUNNER_TEMP/diff.json"
 
       - name: Añadir products y aplicar migraciones nuevas
         run: |
@@ -262,7 +266,11 @@ jobs:
           test -d "$APP/apps/api/src/infrastructure/prisma/generated"
           ! grep -q '"apps/api/src/infrastructure/prisma/generated' "$APP/platform.lock.json"
           node tooling/cli/dist/saint333.js doctor --dir "$APP"
-          node tooling/cli/dist/saint333.js diff --json --dir "$APP" | grep -q '"entries": \[\]'
+          # Sin trabajo pendiente: nada que aplicar, borrar o resolver. Las entradas keep-local son
+          # los archivos propios de la prueba (pnpm-workspace.yaml con los overrides locales).
+          node tooling/cli/dist/saint333.js diff --json --dir "$APP" > "$RUNNER_TEMP/diff.json"
+          cat "$RUNNER_TEMP/diff.json"
+          ! grep -qE '"kind": ?"(apply|delete|conflict)"' "$RUNNER_TEMP/diff.json"
 
       - name: Typecheck, pruebas y build de la aplicación
         run: |
