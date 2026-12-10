@@ -61,7 +61,10 @@ describe("planGeneration", () => {
     expect(paths.has("apps/web/app/catalog/products/page.tsx")).toBe(true);
     expect(paths.has("apps/api/src/modules/sales/sales.module.ts")).toBe(false);
     expect(preview.migrations.map((migration) => migration.name)).toEqual(
-      expect.arrayContaining(["20261201025739_add_catalog"]),
+      expect.arrayContaining([
+        "20261201025739_add_catalog_01_categories",
+        "20261201025739_add_catalog_02_products",
+      ]),
     );
     expect(preview.migrations.map((migration) => migration.sql).join("\n")).not.toContain(
       'CREATE TABLE "sales"',
@@ -70,6 +73,28 @@ describe("planGeneration", () => {
     const byPath = new Map(preview.files.map((file) => [file.path, file.origin]));
     expect(byPath.get("apps/api/src/modules/products/products.service.ts")).toBe(
       "apps/api/src/modules/products/products.service.ts",
+    );
+  });
+
+  it("no cambia el contenido de las migraciones de core al añadir módulos (F1)", () => {
+    const core = planGeneration({
+      targetDir: join(tempDir(), "core"),
+      projectName: "core",
+      modules: ["core"],
+      repoRoot,
+    });
+    const withProducts = planGeneration({
+      targetDir: join(tempDir(), "con-productos"),
+      projectName: "con-productos",
+      modules: ["core", "products"],
+      repoRoot,
+    });
+    for (const migration of core.migrations) {
+      const same = withProducts.migrations.find((candidate) => candidate.name === migration.name);
+      expect(same?.sql).toBe(migration.sql);
+    }
+    expect(withProducts.migrations.map((migration) => migration.name)).toContain(
+      "20261204120000_add_multi_tenancy_06_products",
     );
   });
 

@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  CATALOG,
   COMPOSITION_GROUPS,
   PLATFORM_CONFIGURATION_FILES,
   PLATFORM_SHARED_FILES,
@@ -128,6 +129,41 @@ export interface GenerationResult extends GenerationPreview {
 
 function defaultRepoRoot(): string {
   return findRepoRoot(dirname(fileURLToPath(import.meta.url)));
+}
+
+/**
+ * Orden global de módulos: cada dependencia antes que sus dependientes. Es la referencia para
+ * atribuir una sentencia que toca tablas de varios módulos al módulo dependiente (ADR 037).
+ */
+function globalModuleOrder(): string[] {
+  const dependencies = new Map(
+    CATALOG.map((manifest) => [
+      manifest.id,
+      manifest.dependencies.required.map((dependency) => dependency.id),
+    ]),
+  );
+  const order: string[] = [];
+  const done = new Set<string>();
+  const visiting = new Set<string>();
+  const visit = (id: string): void => {
+    if (done.has(id)) {
+      return;
+    }
+    if (visiting.has(id)) {
+      throw new GenerationError([`Dependencia circular entre módulos en ${id}.`]);
+    }
+    visiting.add(id);
+    for (const dependency of dependencies.get(id) ?? []) {
+      visit(dependency);
+    }
+    visiting.delete(id);
+    done.add(id);
+    order.push(id);
+  };
+  for (const manifest of CATALOG) {
+    visit(manifest.id);
+  }
+  return order;
 }
 
 function listTemplateFiles(dir: string, base = dir): string[] {
@@ -261,10 +297,36 @@ function buildProject(options: GenerateOptions): BuiltProject {
     name,
     sql: readRepo(repoRoot, `apps/api/prisma/migrations/${name}/migration.sql`),
   }));
+  // Propietario de cada tabla y de cada enum: el módulo que declara el modelo. Se calcula sobre
+  // el catálogo completo para poder atribuir sentencias que tocan tablas fuera de la composición.
+  const tableModules = new Map<string, string>();
+  for (const manifest of CATALOG) {
+    for (const model of manifest.database.models) {
+      const table = parsedSchema.models.get(model)?.table;
+      if (table) {
+        tableModules.set(table, manifest.id);
+      }
+    }
+  }
+  const enumModules = new Map<string, string>();
+  for (const [enumName, enumBlock] of parsedSchema.enums) {
+    const owner = CATALOG.find((manifest) =>
+      manifest.database.models.some((model) =>
+        parsedSchema.models.get(model)?.fields.some((field) => field.type === enumName),
+      ),
+    );
+    if (owner) {
+      enumModules.set(enumBlock.type, owner.id);
+    }
+  }
   const composedMigrations = composeMigrations(migrationSources, {
     knownTables,
     tables: new Set(composedSchema.tables),
     enums: new Set(composedSchema.enumTypes),
+    tableModules,
+    enumModules,
+    moduleOrder: globalModuleOrder(),
+    modules: new Set(plan.resolved),
   });
   warnings.push(...composedMigrations.warnings);
   files.add(

@@ -88,27 +88,124 @@ FROM "sales" AS h WHERE h."id" = l."sale_id";
 -- 3. Verificación: ninguna fila de entidad empresarial puede quedar sin organización
 -- ---------------------------------------------------------------------------
 
+-- Una comprobación por tabla: el generador atribuye cada bloque a un único módulo (ADR 037).
 DO $$
 DECLARE
   missing BIGINT;
 BEGIN
-  SELECT
-    (SELECT COUNT(*) FROM "user_roles" WHERE "organization_id" IS NULL) +
-    (SELECT COUNT(*) FROM "categories" WHERE "organization_id" IS NULL) +
-    (SELECT COUNT(*) FROM "products" WHERE "organization_id" IS NULL) +
-    (SELECT COUNT(*) FROM "product_variants" WHERE "organization_id" IS NULL) +
-    (SELECT COUNT(*) FROM "warehouses" WHERE "organization_id" IS NULL) +
-    (SELECT COUNT(*) FROM "inventory_movements" WHERE "organization_id" IS NULL) +
-    (SELECT COUNT(*) FROM "customers" WHERE "organization_id" IS NULL) +
-    (SELECT COUNT(*) FROM "suppliers" WHERE "organization_id" IS NULL) +
-    (SELECT COUNT(*) FROM "purchases" WHERE "organization_id" IS NULL) +
-    (SELECT COUNT(*) FROM "purchase_lines" WHERE "organization_id" IS NULL) +
-    (SELECT COUNT(*) FROM "sales" WHERE "organization_id" IS NULL) +
-    (SELECT COUNT(*) FROM "sale_lines" WHERE "organization_id" IS NULL)
-  INTO missing;
-
+  SELECT COUNT(*) INTO missing FROM "user_roles" WHERE "organization_id" IS NULL;
   IF missing > 0 THEN
-    RAISE EXCEPTION 'Migración multiempresa abortada: % filas sin organization_id', missing;
+    RAISE EXCEPTION 'Migración multiempresa abortada: % filas de user_roles sin organization_id', missing;
+  END IF;
+END $$;
+
+DO $$
+DECLARE
+  missing BIGINT;
+BEGIN
+  SELECT COUNT(*) INTO missing FROM "categories" WHERE "organization_id" IS NULL;
+  IF missing > 0 THEN
+    RAISE EXCEPTION 'Migración multiempresa abortada: % filas de categories sin organization_id', missing;
+  END IF;
+END $$;
+
+DO $$
+DECLARE
+  missing BIGINT;
+BEGIN
+  SELECT COUNT(*) INTO missing FROM "products" WHERE "organization_id" IS NULL;
+  IF missing > 0 THEN
+    RAISE EXCEPTION 'Migración multiempresa abortada: % filas de products sin organization_id', missing;
+  END IF;
+END $$;
+
+DO $$
+DECLARE
+  missing BIGINT;
+BEGIN
+  SELECT COUNT(*) INTO missing FROM "product_variants" WHERE "organization_id" IS NULL;
+  IF missing > 0 THEN
+    RAISE EXCEPTION 'Migración multiempresa abortada: % filas de product_variants sin organization_id', missing;
+  END IF;
+END $$;
+
+DO $$
+DECLARE
+  missing BIGINT;
+BEGIN
+  SELECT COUNT(*) INTO missing FROM "warehouses" WHERE "organization_id" IS NULL;
+  IF missing > 0 THEN
+    RAISE EXCEPTION 'Migración multiempresa abortada: % filas de warehouses sin organization_id', missing;
+  END IF;
+END $$;
+
+DO $$
+DECLARE
+  missing BIGINT;
+BEGIN
+  SELECT COUNT(*) INTO missing FROM "inventory_movements" WHERE "organization_id" IS NULL;
+  IF missing > 0 THEN
+    RAISE EXCEPTION 'Migración multiempresa abortada: % filas de inventory_movements sin organization_id', missing;
+  END IF;
+END $$;
+
+DO $$
+DECLARE
+  missing BIGINT;
+BEGIN
+  SELECT COUNT(*) INTO missing FROM "customers" WHERE "organization_id" IS NULL;
+  IF missing > 0 THEN
+    RAISE EXCEPTION 'Migración multiempresa abortada: % filas de customers sin organization_id', missing;
+  END IF;
+END $$;
+
+DO $$
+DECLARE
+  missing BIGINT;
+BEGIN
+  SELECT COUNT(*) INTO missing FROM "suppliers" WHERE "organization_id" IS NULL;
+  IF missing > 0 THEN
+    RAISE EXCEPTION 'Migración multiempresa abortada: % filas de suppliers sin organization_id', missing;
+  END IF;
+END $$;
+
+DO $$
+DECLARE
+  missing BIGINT;
+BEGIN
+  SELECT COUNT(*) INTO missing FROM "purchases" WHERE "organization_id" IS NULL;
+  IF missing > 0 THEN
+    RAISE EXCEPTION 'Migración multiempresa abortada: % filas de purchases sin organization_id', missing;
+  END IF;
+END $$;
+
+DO $$
+DECLARE
+  missing BIGINT;
+BEGIN
+  SELECT COUNT(*) INTO missing FROM "purchase_lines" WHERE "organization_id" IS NULL;
+  IF missing > 0 THEN
+    RAISE EXCEPTION 'Migración multiempresa abortada: % filas de purchase_lines sin organization_id', missing;
+  END IF;
+END $$;
+
+DO $$
+DECLARE
+  missing BIGINT;
+BEGIN
+  SELECT COUNT(*) INTO missing FROM "sales" WHERE "organization_id" IS NULL;
+  IF missing > 0 THEN
+    RAISE EXCEPTION 'Migración multiempresa abortada: % filas de sales sin organization_id', missing;
+  END IF;
+END $$;
+
+DO $$
+DECLARE
+  missing BIGINT;
+BEGIN
+  SELECT COUNT(*) INTO missing FROM "sale_lines" WHERE "organization_id" IS NULL;
+  IF missing > 0 THEN
+    RAISE EXCEPTION 'Migración multiempresa abortada: % filas de sale_lines sin organization_id', missing;
   END IF;
 END $$;
 
