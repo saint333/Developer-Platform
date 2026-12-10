@@ -422,6 +422,23 @@ migración sí está probado (código 5, copia conservada) con un runner inyecta
 | T6.19 | ADR 033–036, este plan y `docs/development/generated-apps.md` | Todo | Documentación desactualizada | Revisión | Docs coherentes con el código |
 | T6.20 | E2E Playwright sobre una app generada y actualizada | T6.18 | Tiempo de CI | E2E | Login, navegación protegida y un listado por módulo en verde |
 
+Estado: **T6.16 y T6.19 completadas; T6.18 escrito y sin ejecutar; T6.17 y T6.20 pendientes**.
+
+- T6.16: `upgrade --module=<id>` añade módulos reutilizando el mismo merge de tres vías (schema,
+  migraciones, `AppModule`, navegación, seed y `platform.config.json` salen de la generación del
+  destino). No existe ruta de retirada, tal como fija ADR 036. Verificado con `core` → `core,products`.
+- T6.19: ADR 033–036, este plan, `docs/development/commands.md` y
+  `docs/development/generated-apps.md` describen el comportamiento real, los códigos de salida y
+  las reglas de seguridad.
+- T6.18: job `upgrade-app` en `.github/workflows/ci.yml` (etiqueta el commit, genera una app,
+  comprueba `doctor` y `diff`, añade `products` con `upgrade` y verifica config, historial y copia).
+  **No ejecutado**: requiere Actions.
+- T6.17: los fixtures de aplicaciones antiguas quedan pendientes. Con el CLI repo-local y sin
+  versiones publicadas no hay «app vieja» reproducible que empaquetar; se hará cuando exista la
+  primera etiqueta de release, generando el fixture desde ella.
+- T6.20: el E2E sobre una app actualizada sigue pendiente de un entorno con PostgreSQL, instalación
+  y Playwright, igual que el resto de la verificación de navegador de la Fase 5.
+
 **Orden:** F6.1 → F6.2 → F6.3 → F6.4 → F6.5. F6.1 y F6.2 son entregables por sí solos (una app
 generada ya sale con metadatos y `doctor` funciona). F6.4 no empieza hasta que T6.10 esté verde.
 

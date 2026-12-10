@@ -132,6 +132,54 @@ jobs:
       - name: Verificar la aplicación generada (Tier 2)
         run: bash scripts/verify-generated-app.sh "${{ matrix.composition.name }}" "${{ matrix.composition.modules }}"
 
+  upgrade-app:
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.24.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm --filter @saint333/create-app run build
+
+      # La versión destino es la propia etiqueta del commit: el plan compara contra el árbol
+      # etiquetado, igual que hará el desarrollador contra una versión publicada.
+      - name: Etiquetar la plataforma
+        run: git tag platform-v0.0.0
+
+      - name: Generar aplicación vieja
+        run: node tooling/cli/dist/index.js lifecycle-ci --modules=core --out="$RUNNER_TEMP" --no-git --no-install
+
+      - name: Doctor sobre la aplicación recién generada
+        run: node tooling/cli/dist/saint333.js doctor --dir "$RUNNER_TEMP/lifecycle-ci"
+
+      - name: Comprobar que está al día
+        run: |
+          node tooling/cli/dist/saint333.js diff --json --dir "$RUNNER_TEMP/lifecycle-ci" \
+            | grep -q '"entries": \[\]'
+
+      - name: Añadir un módulo con upgrade
+        run: node tooling/cli/dist/saint333.js upgrade --module=products --dir "$RUNNER_TEMP/lifecycle-ci"
+
+      - name: Verificar el resultado
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/lifecycle-ci"
+          node tooling/cli/dist/saint333.js doctor --dir "$APP"
+          node tooling/cli/dist/saint333.js diff --json --dir "$APP" | grep -q '"entries": \[\]'
+          grep -q '"products"' "$APP/platform.config.json"
+          grep -q 'aplicados=' "$APP/.platform/history.log"
+          test -d "$APP/.platform/backup"
+
   e2e:
     runs-on: ubuntu-latest
     services:
