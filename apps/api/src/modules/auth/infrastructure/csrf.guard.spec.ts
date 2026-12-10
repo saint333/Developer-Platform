@@ -1,5 +1,6 @@
 import type { ExecutionContext} from "@nestjs/common";
 import { ForbiddenException } from "@nestjs/common";
+import { loadEnv } from "../../../config/env";
 import { CSRF_COOKIE, CSRF_HEADER, CsrfGuard } from "./csrf.guard";
 
 function contextWith(req: {
@@ -16,8 +17,9 @@ describe("CsrfGuard", () => {
   const token = "a".repeat(32);
 
   it("acepta cuando la cabecera coincide con la cookie y el origen es el permitido", () => {
+    // El origen permitido sale de la configuración real: no se fija un puerto en la prueba.
     const ctx = contextWith({
-      origin: "http://localhost:3000",
+      origin: loadEnv().API_CORS_ORIGIN,
       cookies: { [CSRF_COOKIE]: token },
       headers: { [CSRF_HEADER]: token },
     });
