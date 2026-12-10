@@ -28,6 +28,7 @@ import { FileSet } from "./generation/files.js";
 import { composeMigrations, type ComposedMigration } from "./generation/migrations.js";
 import { GenerationError, findRepoRoot, normalizeRelativePath } from "./generation/paths.js";
 import { composePrismaSchema, parsePrismaSchema } from "./generation/schema.js";
+import { LOCK_FILE, buildLock, serializeLock } from "./lifecycle/lock.js";
 export { PUBLISHED_VERSIONS } from "./generation/config-files.js";
 import { filterSeedPermissions, parseSeedPermissions } from "./generation/seed.js";
 import { validateGeneratedProject } from "./generation/validate-generated.js";
@@ -457,6 +458,23 @@ function buildProject(options: GenerateOptions): BuiltProject {
     `${JSON.stringify(buildPlatformConfig(options.projectName, templateName, plan.resolved, tenancyMode), null, 2)}\n`,
     "generado:platform.config.json",
   );
+
+  // 9.5. Metadatos de procedencia y línea base (ADR 033). El lock describe la composición y el
+  // hash de cada archivo; la línea base conserva el contenido para el merge de tres vías (ADR 034).
+  const { lock, baseline } = buildLock({
+    generatedAt: new Date().toISOString(),
+    template: templateName,
+    tenancyMode,
+    modules: manifests.map((manifest) => ({ id: manifest.id, version: manifest.version })),
+    packages: PUBLISHED_VERSIONS,
+    migrations: composedMigrations.migrations.map((migration) => migration.name),
+    schemaContent: files.content("apps/api/prisma/schema.prisma") ?? "",
+    files: files.list().map((file) => ({ path: file.path, content: files.content(file.path) ?? "" })),
+  });
+  files.add(LOCK_FILE, serializeLock(lock), "generado:platform.lock.json");
+  for (const blob of baseline) {
+    files.add(blob.path, blob.content, "generado:línea base");
+  }
 
   // 10. Validación estructural antes de tocar el disco.
   const issues = validateGeneratedProject({

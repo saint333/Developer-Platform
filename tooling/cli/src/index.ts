@@ -103,9 +103,14 @@ function printPlan(plan: CompositionPlan): void {
 }
 
 function printPreview(preview: GenerationPreview): void {
+  // La línea base es metadatos: no se lista como archivo del proyecto, solo se cuenta.
+  const projectFiles = preview.files.filter((file) => !file.path.startsWith(".platform/"));
+  const baselineBlobs = preview.files.length - projectFiles.length;
   const lines: string[] = [
     `Vista previa: ${preview.projectName} (plantilla ${preview.templateName}, tenancy ${preview.tenancyMode})`,
-    `${String(preview.files.length)} archivos, ${String(preview.models.length)} modelos Prisma, ${String(preview.tables.length)} tablas, ${String(preview.migrations.length)} migraciones.`,
+    `${String(projectFiles.length)} archivos${
+      baselineBlobs > 0 ? ` + ${String(baselineBlobs)} blobs de línea base` : ""
+    }, ${String(preview.models.length)} modelos Prisma, ${String(preview.tables.length)} tablas, ${String(preview.migrations.length)} migraciones.`,
   ];
   lines.push("", "Modelos:");
   lines.push(`  ${preview.models.join(", ")}`);
@@ -120,7 +125,7 @@ function printPreview(preview: GenerationPreview): void {
     }
   }
   lines.push("", "Archivos:");
-  for (const file of preview.files) {
+  for (const file of projectFiles) {
     lines.push(`  ${file.path}  ← ${file.origin}`);
   }
   process.stdout.write(`${lines.join("\n")}\n`);
@@ -271,8 +276,9 @@ function main(argv: string[]): number {
     return 1;
   }
 
+  const projectFileCount = result.files.filter((file) => !file.path.startsWith(".platform/")).length;
   process.stdout.write(
-    `Proyecto ${result.projectName} generado en ${result.projectDir} (${String(result.files.length)} archivos).\n` +
+    `Proyecto ${result.projectName} generado en ${result.projectDir} (${String(projectFileCount)} archivos).\n` +
       `Módulos: ${result.plan.resolved.join(", ")}\n` +
       `Modelos Prisma: ${String(result.models.length)} · tablas: ${String(result.tables.length)} · migraciones: ${String(result.migrations.length)}\n` +
       `Modo de tenancy: ${result.tenancyMode} · configuración: ${CONFIG_FILE}\n`,

@@ -4,7 +4,9 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { GenerationError } from "./generation/paths.js";
-import { generateProject, planGeneration, validateProjectName } from "./generate.js";
+import { PUBLISHED_VERSIONS, generateProject, planGeneration, validateProjectName } from "./generate.js";
+import { sha256 } from "./lifecycle/hash.js";
+import { LOCK_FILE, parsePlatformLock } from "./lifecycle/lock.js";
 
 const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
 const created: string[] = [];
@@ -206,6 +208,42 @@ describe("generateProject", () => {
     const readme = readFileSync(join(target, "README.md"), "utf8");
     expect(readme).toContain("# inventario");
     expect(readme).toContain("Modo de tenancy: **single**");
+  });
+
+  it("registra metadatos de procedencia y línea base", () => {
+    const target = join(tempDir(), "metadatos");
+    generateProject({
+      targetDir: target,
+      projectName: "metadatos",
+      modules: ["core", "products"],
+      repoRoot,
+    });
+
+    const lock = parsePlatformLock(readFileSync(join(target, LOCK_FILE), "utf8"));
+    expect(lock.schemaVersion).toBe(1);
+    expect(lock.template).toBe("app");
+    expect(lock.tenancyMode).toBe("multi");
+    const preview = planGeneration({
+      targetDir: target,
+      projectName: "metadatos",
+      modules: ["core", "products"],
+      repoRoot,
+    });
+    expect(Object.keys(lock.modules).sort()).toEqual([...preview.plan.resolved].sort());
+    expect(Object.keys(lock.modules)).toContain("products");
+    expect(lock.packages["@saint333/ui"]).toBe(PUBLISHED_VERSIONS["@saint333/ui"]);
+    expect(lock.database.migrations.length).toBeGreaterThan(0);
+
+    const schema = readFileSync(join(target, "apps/api/prisma/schema.prisma"), "utf8");
+    expect(lock.database.schemaHash).toBe(sha256(schema));
+    expect(lock.files["apps/api/prisma/schema.prisma"]?.owner).toBe("mergeable");
+    expect(lock.files["README.md"]?.owner).toBe("user-owned");
+    expect(lock.files["docker-compose.yml"]?.owner).toBe("managed");
+    expect(lock.files[LOCK_FILE]).toBeUndefined();
+
+    const schemaDigest = lock.files["apps/api/prisma/schema.prisma"]?.sha256 ?? "";
+    expect(schemaDigest).toBe(sha256(schema));
+    expect(existsSync(join(target, ".platform/baseline", schemaDigest))).toBe(true);
   });
 
   it("no sobrescribe un directorio existente con contenido", () => {

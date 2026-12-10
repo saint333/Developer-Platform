@@ -99,6 +99,7 @@ export const PLATFORM_GENERATED_FILES: readonly string[] = [
   "README.md",
   "docker-compose.yml",
   "platform.config.json",
+  "platform.lock.json",
   "apps/web/app/page.tsx",
   "apps/web/features/shell/app-shell.tsx",
   "apps/web/features/shell/navigation.ts",

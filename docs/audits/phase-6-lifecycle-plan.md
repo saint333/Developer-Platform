@@ -7,6 +7,7 @@
 - **ADR:** 033 (metadatos), 034 (ownership y merge), 035 (migraciones y recuperación),
   036 (versionado y compatibilidad), todos en estado *Aceptado*.
 - **Estado:** aprobado. Las seis decisiones de §12 están resueltas (2026-12-09).
+- **Ejecución:** F6.1 completada (T6.1–T6.3) el 2026-12-09.
 
 ## 1. Principios
 
@@ -355,6 +356,9 @@ mismo paso que un `expand`.
 | T6.2 | Línea base content-addressed | `tooling/cli/src/generation/files.ts` | T6.1 | Tamaño del repo | Unit: deduplicación, hashes estables | `.platform/baseline/` contiene exactamente los archivos generados |
 | T6.3 | Clasificación de ownership | `base.ts`, manifiestos | T6.1 | Clasificar mal un archivo crítico | Unit: clases por ruta y origen | Todo archivo generado tiene clase; sin `undefined` |
 | T6.4 | Compatibilidad con apps sin lock | `tooling/cli/src/*` | T6.1 | Bloquear apps existentes | Unit: app legacy → `doctor` informa "sin línea base" | `doctor` funciona sobre app antigua sin escribir |
+
+Estado: **T6.1–T6.3 completadas**. T6.4 se traslada a F6.2 porque su criterio de aceptación depende
+de `doctor`; la base ya existe (`parsePlatformLock` valida el lock y `buildLock` lo produce).
 
 ### F6.2 — Diagnóstico
 

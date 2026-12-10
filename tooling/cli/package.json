@@ -19,7 +19,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@saint333/module-catalog": "workspace:*"
+    "@saint333/module-catalog": "workspace:*",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@saint333/config-eslint": "workspace:*",
