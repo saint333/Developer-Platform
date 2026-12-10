@@ -408,9 +408,11 @@ operación en `.platform/history.log`. Un salto de versión mayor exige `--allow
 Verificado de extremo a extremo con una app `core` a la que se añade `products`: 35 archivos, config
 y lock actualizados, `doctor` limpio y `diff` posterior en cero.
 
-Pendiente de T6.15: ejecutar `pnpm db:deploy` contra PostgreSQL 17 y validar después. Aquí no se ha
-hecho porque el entorno no tiene base de datos ni dependencias instaladas en la app; el fallo de
-migración sí está probado (código 5, copia conservada) con un runner inyectado.
+T6.15 verificada contra PostgreSQL 17 real (`postgres:17-alpine`, base `upgrade_verify`): tras
+`upgrade --module=products`, las tres migraciones de la app actualizada se aplican limpias y la base
+queda con 14 tablas. Se aplicó con el binario de Prisma del repositorio sobre el `schema.prisma` de
+la app, no con `pnpm db:deploy` dentro de la app, porque ese script exige instalar sus dependencias.
+El fallo de migración está probado aparte (código 5, copia conservada) con un runner inyectado.
 
 ### F6.5 — Módulos, CI y documentación
 
