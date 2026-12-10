@@ -78,11 +78,33 @@ empaqueta los paquetes del monorepo como `.tgz` y añade `pnpm.overrides` locale
 
 ## Actualizar una aplicación generada
 
-`saint333 doctor`, `saint333 outdated` y `saint333 diff` ya están disponibles y son de solo lectura:
-informan del estado de los metadatos, de los archivos que tocaste, de las migraciones no declaradas,
-de los paquetes con actualización disponible y de qué cambiaría una actualización a una versión de
-la plataforma. `upgrade` (aplicar ese plan) es el resto de Fase 6 y **todavía no está implementado**.
-Mientras tanto, no se regenera encima de un proyecto con contenido. Para incorporar cambios:
+`saint333 doctor`, `saint333 outdated` y `saint333 diff` informan sin escribir: estado de los
+metadatos, archivos que tocaste, migraciones no declaradas, paquetes con actualización disponible y
+qué cambiaría pasar a una versión de la plataforma. `saint333 upgrade` aplica ese plan:
+
+```bash
+saint333 upgrade --check            # plan y código 3 si hay conflictos; no escribe
+saint333 upgrade                    # aplica altas, bajas y actualizaciones seguras
+saint333 upgrade --module=products  # añade un módulo a la composición
+saint333 upgrade --migrate          # aplica además las migraciones pendientes
+```
+
+Nunca sobrescribe código personalizado:
+
+- Solo se escriben los casos sin conflicto. Si ambos lados cambiaron, el archivo queda intacto y la
+  versión de la plataforma aparece en `<ruta>.platform-new` para revisarla a mano; el comando sale
+  con código `3`.
+- Antes de escribir nada se copia el original a `.platform/backup/<marca>/` y se anota un journal.
+  Si una escritura falla a mitad, el árbol se restaura desde la copia y el código es `2`.
+- `platform.lock.json` y la línea base se recalculan con el contenido real del proyecto y cada
+  operación añade una línea a `.platform/history.log`.
+- Un salto de versión mayor exige `--allow-major`; sin él no se escribe nada (código `4`).
+- Las migraciones se listan siempre; `--migrate` las aplica. Si fallan, el código es `5` y la copia
+  queda disponible para recuperar.
+- No existe retirada de módulos en esta fase (ADR 036): añadir sí, quitar no.
+
+Si vienes de una aplicación sin metadatos (generada antes de Fase 6), no se regenera encima de un
+proyecto con contenido. Para incorporar cambios:
 
 1. Genera una composición nueva en otro directorio y compara.
 2. Copia los archivos que correspondan o aplica la migración nueva con `pnpm db:migrate`.

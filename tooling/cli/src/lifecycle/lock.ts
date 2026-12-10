@@ -74,9 +74,12 @@ export interface BuiltLock {
   readonly baseline: readonly BaselineBlob[];
 }
 
-/** Rutas que no forman parte de la línea base: el propio lock y sus blobs. */
+/**
+ * Rutas que no forman parte del proyecto gestionado: el lock, todo `.platform/` (línea base,
+ * copias, historial) y las versiones que `upgrade` deja para revisar un conflicto.
+ */
 export function isMetadataPath(path: string): boolean {
-  return path === LOCK_FILE || path.startsWith(`${BASELINE_DIR}/`);
+  return path === LOCK_FILE || path.startsWith(".platform/") || path.endsWith(".platform-new");
 }
 
 /**

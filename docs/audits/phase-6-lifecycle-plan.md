@@ -7,7 +7,8 @@
 - **ADR:** 033 (metadatos), 034 (ownership y merge), 035 (migraciones y recuperación),
   036 (versionado y compatibilidad), todos en estado *Aceptado*.
 - **Estado:** aprobado. Las seis decisiones de §12 están resueltas (2026-12-09).
-- **Ejecución:** F6.1 (T6.1–T6.3), F6.2 (T6.4–T6.7) y F6.3 (T6.8–T6.11) completadas el 2026-12-09.
+- **Ejecución:** F6.1 (T6.1–T6.3), F6.2 (T6.4–T6.7), F6.3 (T6.8–T6.11) y F6.4 (T6.12–T6.14;
+  T6.15 parcial) completadas el 2026-12-09.
 
 ## 1. Principios
 
@@ -398,6 +399,18 @@ una generación limpia. Ahora todo el proyecto se escribe con LF.
 | T6.13 | `upgrade` aplica solo casos seguros; conflictos intactos | T6.12 | Pérdida de personalizaciones | Integración con archivos modificados | Archivos del desarrollador byte-idénticos |
 | T6.14 | Actualización de `package.json`, lock e historial | T6.13 | Bump incorrecto | Integración | Versiones exactas; una línea de historial por operación |
 | T6.15 | Migraciones: plan, backup, `migrate deploy`, validación posterior | T6.14 | Migración destructiva | Integración con PostgreSQL 17 | Sin backup no hay destructiva; fallo → código 5 |
+
+Estado: **T6.12–T6.14 completadas; T6.15 implementada y verificada solo en su camino de fallo**.
+`upgrade` aplica los casos seguros, deja los conflictos intactos con `*.platform-new` (código 3),
+copia antes de escribir y restaura desde el journal si una escritura falla (código 2, cubierto con
+un `write` inyectado), recalcula lock y línea base con el contenido real y anota una línea por
+operación en `.platform/history.log`. Un salto de versión mayor exige `--allow-major` (código 4).
+Verificado de extremo a extremo con una app `core` a la que se añade `products`: 35 archivos, config
+y lock actualizados, `doctor` limpio y `diff` posterior en cero.
+
+Pendiente de T6.15: ejecutar `pnpm db:deploy` contra PostgreSQL 17 y validar después. Aquí no se ha
+hecho porque el entorno no tiene base de datos ni dependencias instaladas en la app; el fallo de
+migración sí está probado (código 5, copia conservada) con un runner inyectado.
 
 ### F6.5 — Módulos, CI y documentación
 

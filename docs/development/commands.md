@@ -23,7 +23,7 @@ Todos los comandos se ejecutan desde la raíz del repositorio, salvo que se indi
 | `pnpm run dev` | Arranca `dev` de las apps y `tsc --watch` de `ui`, `layouts` y `api-client` (persistente) | Verificado: web en `:3000`, API en `:4000` (`GET /health` → 200) |
 | `pnpm run clean` | Limpia artefactos y `node_modules` | Definido; no ejecutado |
 | `pnpm --filter @saint333/create-app run build` | Compila el CLI generador a `tooling/cli/dist` | Verificado (ADR 017) |
-| `pnpm --filter @saint333/create-app run test` | Pruebas del generador (composición Prisma, migraciones, seed, `AppModule`, navegación, rutas seguras, escritura atómica, pruebas condicionales, matriz Tier 1 y ciclo de vida) | Verificado: 129 pruebas en 16 archivos |
+| `pnpm --filter @saint333/create-app run test` | Pruebas del generador (composición Prisma, migraciones, seed, `AppModule`, navegación, rutas seguras, escritura atómica, pruebas condicionales, matriz Tier 1 y ciclo de vida) | Verificado: 135 pruebas en 17 archivos |
 | `pnpm --filter @saint333/module-catalog run test` | Contrato, catálogo, resolver y verificación de manifiestos contra el repositorio | Verificado: 51 pruebas en 6 archivos |
 | `pnpm run test:scripts` | Pruebas de los scripts de empaquetado (`fix-esm-imports`) | Verificado: 4 pruebas |
 | `pnpm run check:esm` | Importa `ui`, `layouts` y `api-client` como ESM desde el workspace; `--packed` verifica también los `.tgz` (usar `node scripts/check-esm.mjs --packed`) | Verificado: 3 paquetes en workspace y empaquetados |
@@ -36,8 +36,9 @@ Todos los comandos se ejecutan desde la raíz del repositorio, salvo que se indi
 | `node tooling/cli/dist/saint333.js doctor [--json] [--dir <ruta>]` | Estado de una aplicación generada: metadatos, integridad frente al lock, migraciones no declaradas y problemas; sale con `1` si hay problemas | Verificado |
 | `node tooling/cli/dist/saint333.js outdated [--json] [--offline] [--dir <ruta>]` | Compara los paquetes del lock con GitHub Packages y clasifica el riesgo (`patch`, `minor`, `major`) | Verificado |
 | `node tooling/cli/dist/saint333.js diff [--to <X.Y.Z>] [--json] [--dir <ruta>]` | Plan de tres vías contra la etiqueta `platform-v<X.Y.Z>` (por defecto la más reciente): qué se aplica, qué se elimina, qué se conserva y qué es conflicto; no escribe | Verificado: app intacta → 0 cambios; `README.md` personalizado → «conservar tus cambios»; versión inexistente → código `1` |
+| `node tooling/cli/dist/saint333.js upgrade [--to <X.Y.Z>] [--module <id>]... [--dry-run\|--check] [--migrate] [--allow-major] [--json] [--dir <ruta>]` | Aplica el plan: altas, bajas y actualizaciones sin conflicto; copia previa, journal y restauración; conflictos intactos con `*.platform-new`; recalcula lock, línea base e historial | Verificado: app `core` + `--module=products` → 35 archivos, config y lock actualizados, `doctor` sin avisos y `diff` posterior en 0. Migraciones con PostgreSQL y job de CI: pendiente |
 
-Códigos de salida del generador: `0` completado, `1` no se escribió nada, `2` proyecto escrito pero falló `pnpm install`. `saint333 doctor` y `outdated` usan `0` correcto y `1` error de uso o metadatos inválidos. Detalle en [cli.md](cli.md).
+Códigos de salida del generador: `0` completado, `1` no se escribió nada, `2` proyecto escrito pero falló `pnpm install`. En `saint333`: `0` correcto o ya al día, `1` uso incorrecto o metadatos inválidos, `2` escritura fallida y revertida, `3` conflictos sin sobrescribir, `4` salto de versión mayor sin `--allow-major`, `5` migración fallida. Detalle en [cli.md](cli.md).
 
 ### Proyecto generado
 

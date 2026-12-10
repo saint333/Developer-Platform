@@ -4,14 +4,13 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { planProjectTree } from "../generate.js";
 import { GenerationError, findRepoRoot } from "../generation/paths.js";
-import { listProjectFiles, readApp } from "./detect.js";
-import { BASELINE_DIR, isMetadataPath } from "./lock.js";
+import { listProjectFiles, readApp, type AppConfig } from "./detect.js";
+import { BASELINE_DIR, LOCK_FILE, isMetadataPath, parsePlatformLock, type PlatformLock } from "./lock.js";
 import { classifyMerge, classifyWithoutBase, type MergeKind } from "./merge.js";
 import { materializeTarget } from "./target.js";
 
 /**
- * `saint333 diff`: plan de tres vías entre la aplicación y una versión de la plataforma, sin
- * escribir nada (Fase 6, ADR 035).
+ * Plan de tres vías entre la aplicación y una versión de la plataforma (Fase 6, ADR 035).
  *
  * El árbol "theirs" se compone en memoria con el mismo generador, así que el plan siempre refleja
  * lo que produciría una generación limpia de esa versión. Los metadatos (`platform.lock.json` y
@@ -23,10 +22,15 @@ export interface DiffEntry {
   readonly kind: Exclude<MergeKind, "unchanged">;
 }
 
-export interface DiffPlan {
+export interface CollectedPlan {
   readonly targetVersion: string;
   readonly entries: readonly DiffEntry[];
-  readonly conflicts: readonly string[];
+  /** Contenido del destino por ruta; solo rutas del proyecto, sin metadatos. */
+  readonly latest: ReadonlyMap<string, string>;
+  readonly config: AppConfig;
+  readonly lock: PlatformLock;
+  /** Lock que produciría la generación del destino: versiones, módulos y migraciones. */
+  readonly targetLock: PlatformLock;
 }
 
 export interface DiffOptions {
@@ -34,10 +38,8 @@ export interface DiffOptions {
   readonly version?: string;
   /** Raíz del repositorio de la plataforma; por defecto se detecta desde el CLI. */
   readonly repoRoot?: string;
-}
-
-function platformRepoRoot(): string {
-  return findRepoRoot(dirname(fileURLToPath(import.meta.url)));
+  /** Módulos que se añaden a la composición antes de comparar (T6.16). */
+  readonly extraModules?: readonly string[];
 }
 
 /** Compara contenido y no fin de línea: un checkout con CRLF no es un cambio del desarrollador. */
@@ -50,7 +52,11 @@ function readBlob(root: string, sha: string): string | null {
   return existsSync(path) ? lf(readFileSync(path, "utf8")) : null;
 }
 
-export function buildDiffPlan(appRoot: string, options: DiffOptions = {}): DiffPlan {
+export function platformRepoRoot(): string {
+  return findRepoRoot(dirname(fileURLToPath(import.meta.url)));
+}
+
+export function collectPlan(appRoot: string, options: DiffOptions = {}): CollectedPlan {
   const state = readApp(appRoot);
   if (!state.config) {
     throw new GenerationError(state.configIssues);
@@ -61,6 +67,13 @@ export function buildDiffPlan(appRoot: string, options: DiffOptions = {}): DiffP
     ]);
   }
 
+  const modules = [...state.config.modules];
+  for (const extra of options.extraModules ?? []) {
+    if (!modules.includes(extra)) {
+      modules.push(extra);
+    }
+  }
+
   const target = materializeTarget({
     repoRoot: options.repoRoot ?? platformRepoRoot(),
     version: options.version,
@@ -69,35 +82,45 @@ export function buildDiffPlan(appRoot: string, options: DiffOptions = {}): DiffP
   try {
     const theirs = planProjectTree({
       // `targetDir` no se escribe: `planProjectTree` solo compone en memoria.
-      targetDir: join(tmpdir(), "saint333-diff-plan"),
+      targetDir: join(tmpdir(), "saint333-plan"),
       projectName: state.config.name,
-      modules: state.config.modules,
+      modules,
       tenancyMode: state.config.tenancyMode,
       templateName: state.config.template,
       repoRoot: target.root,
     });
 
+    const targetLockSource = theirs.files.get(LOCK_FILE);
+    if (!targetLockSource) {
+      throw new GenerationError([
+        `El árbol destino no contiene ${LOCK_FILE}: la versión etiquetada no se puede usar como destino.`,
+      ]);
+    }
+    const targetLock = parsePlatformLock(targetLockSource);
+
+    const latest = new Map<string, string>();
+    for (const [path, content] of theirs.files) {
+      if (!isMetadataPath(path)) {
+        latest.set(path, content);
+      }
+    }
+
     const paths = new Set<string>([
       ...Object.keys(state.lock.files),
-      ...theirs.files.keys(),
-      ...listProjectFiles(appRoot),
+      ...latest.keys(),
+      ...listProjectFiles(appRoot).filter((path) => !isMetadataPath(path)),
     ]);
 
     const entries: DiffEntry[] = [];
     for (const path of [...paths].sort()) {
-      if (isMetadataPath(path)) {
-        continue;
-      }
       const localPath = join(appRoot, path);
       const ours = existsSync(localPath) ? lf(readFileSync(localPath, "utf8")) : null;
-      const latest = lf(theirs.files.get(path) ?? null);
+      const next = latest.get(path) ?? null;
       const recorded = state.lock.files[path];
       const base = recorded ? readBlob(appRoot, recorded.sha256) : null;
       // Sin blob no hay ancestro: solo se puede comparar el resultado.
       const kind =
-        recorded && base === null
-          ? classifyWithoutBase(ours, latest)
-          : classifyMerge(base, ours, latest);
+        recorded && base === null ? classifyWithoutBase(ours, next) : classifyMerge(base, ours, next);
       if (kind !== "unchanged") {
         entries.push({ path, kind });
       }
@@ -106,11 +129,29 @@ export function buildDiffPlan(appRoot: string, options: DiffOptions = {}): DiffP
     return {
       targetVersion: target.version,
       entries,
-      conflicts: entries.filter((entry) => entry.kind === "conflict").map((entry) => entry.path),
+      latest,
+      config: state.config,
+      lock: state.lock,
+      targetLock,
     };
   } finally {
     target.cleanup();
   }
+}
+
+export interface DiffPlan {
+  readonly targetVersion: string;
+  readonly entries: readonly DiffEntry[];
+  readonly conflicts: readonly string[];
+}
+
+export function buildDiffPlan(appRoot: string, options: DiffOptions = {}): DiffPlan {
+  const plan = collectPlan(appRoot, options);
+  return {
+    targetVersion: plan.targetVersion,
+    entries: plan.entries,
+    conflicts: plan.entries.filter((entry) => entry.kind === "conflict").map((entry) => entry.path),
+  };
 }
 
 const SECTIONS: readonly {
