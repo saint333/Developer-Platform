@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  CATALOG,
   COMPOSITION_GROUPS,
   PLATFORM_CONFIGURATION_FILES,
   PLATFORM_SHARED_FILES,
@@ -28,6 +29,7 @@ import { FileSet } from "./generation/files.js";
 import { composeMigrations, type ComposedMigration } from "./generation/migrations.js";
 import { GenerationError, findRepoRoot, normalizeRelativePath } from "./generation/paths.js";
 import { composePrismaSchema, parsePrismaSchema } from "./generation/schema.js";
+import { LOCK_FILE, buildLock, serializeLock } from "./lifecycle/lock.js";
 export { PUBLISHED_VERSIONS } from "./generation/config-files.js";
 import { filterSeedPermissions, parseSeedPermissions } from "./generation/seed.js";
 import { validateGeneratedProject } from "./generation/validate-generated.js";
@@ -129,6 +131,41 @@ function defaultRepoRoot(): string {
   return findRepoRoot(dirname(fileURLToPath(import.meta.url)));
 }
 
+/**
+ * Orden global de módulos: cada dependencia antes que sus dependientes. Es la referencia para
+ * atribuir una sentencia que toca tablas de varios módulos al módulo dependiente (ADR 037).
+ */
+function globalModuleOrder(): string[] {
+  const dependencies = new Map(
+    CATALOG.map((manifest) => [
+      manifest.id,
+      manifest.dependencies.required.map((dependency) => dependency.id),
+    ]),
+  );
+  const order: string[] = [];
+  const done = new Set<string>();
+  const visiting = new Set<string>();
+  const visit = (id: string): void => {
+    if (done.has(id)) {
+      return;
+    }
+    if (visiting.has(id)) {
+      throw new GenerationError([`Dependencia circular entre módulos en ${id}.`]);
+    }
+    visiting.add(id);
+    for (const dependency of dependencies.get(id) ?? []) {
+      visit(dependency);
+    }
+    visiting.delete(id);
+    done.add(id);
+    order.push(id);
+  };
+  for (const manifest of CATALOG) {
+    visit(manifest.id);
+  }
+  return order;
+}
+
 function listTemplateFiles(dir: string, base = dir): string[] {
   const out: string[] = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -158,7 +195,9 @@ function readRepo(repoRoot: string, path: string): string {
   if (!existsSync(absolute) || !statSync(absolute).isFile()) {
     throw new GenerationError([`Archivo declarado inexistente: ${path}`]);
   }
-  return readFileSync(absolute, "utf8");
+  // El proyecto generado se normaliza a LF: el mismo contenido en cualquier sistema, y así los
+  // hashes de la línea base no dependen de cómo esté configurado `core.autocrlf`.
+  return readFileSync(absolute, "utf8").replace(/\r\n/g, "\n");
 }
 
 const MINIMAL_SEED = `/**
@@ -258,10 +297,36 @@ function buildProject(options: GenerateOptions): BuiltProject {
     name,
     sql: readRepo(repoRoot, `apps/api/prisma/migrations/${name}/migration.sql`),
   }));
+  // Propietario de cada tabla y de cada enum: el módulo que declara el modelo. Se calcula sobre
+  // el catálogo completo para poder atribuir sentencias que tocan tablas fuera de la composición.
+  const tableModules = new Map<string, string>();
+  for (const manifest of CATALOG) {
+    for (const model of manifest.database.models) {
+      const table = parsedSchema.models.get(model)?.table;
+      if (table) {
+        tableModules.set(table, manifest.id);
+      }
+    }
+  }
+  const enumModules = new Map<string, string>();
+  for (const [enumName, enumBlock] of parsedSchema.enums) {
+    const owner = CATALOG.find((manifest) =>
+      manifest.database.models.some((model) =>
+        parsedSchema.models.get(model)?.fields.some((field) => field.type === enumName),
+      ),
+    );
+    if (owner) {
+      enumModules.set(enumBlock.type, owner.id);
+    }
+  }
   const composedMigrations = composeMigrations(migrationSources, {
     knownTables,
     tables: new Set(composedSchema.tables),
     enums: new Set(composedSchema.enumTypes),
+    tableModules,
+    enumModules,
+    moduleOrder: globalModuleOrder(),
+    modules: new Set(plan.resolved),
   });
   warnings.push(...composedMigrations.warnings);
   files.add(
@@ -458,6 +523,23 @@ function buildProject(options: GenerateOptions): BuiltProject {
     "generado:platform.config.json",
   );
 
+  // 9.5. Metadatos de procedencia y línea base (ADR 033). El lock describe la composición y el
+  // hash de cada archivo; la línea base conserva el contenido para el merge de tres vías (ADR 034).
+  const { lock, baseline } = buildLock({
+    generatedAt: new Date().toISOString(),
+    template: templateName,
+    tenancyMode,
+    modules: manifests.map((manifest) => ({ id: manifest.id, version: manifest.version })),
+    packages: PUBLISHED_VERSIONS,
+    migrations: composedMigrations.migrations.map((migration) => migration.name),
+    schemaContent: files.content("apps/api/prisma/schema.prisma") ?? "",
+    files: files.list().map((file) => ({ path: file.path, content: files.content(file.path) ?? "" })),
+  });
+  files.add(LOCK_FILE, serializeLock(lock), "generado:platform.lock.json");
+  for (const blob of baseline) {
+    files.add(blob.path, blob.content, "generado:línea base");
+  }
+
   // 10. Validación estructural antes de tocar el disco.
   const issues = validateGeneratedProject({
     files,
@@ -495,6 +577,21 @@ function buildProject(options: GenerateOptions): BuiltProject {
 /** Calcula el proyecto sin escribir nada (vista previa del CLI). */
 export function planGeneration(options: GenerateOptions): GenerationPreview {
   return buildProject(options).preview;
+}
+
+/**
+ * Proyecto compuesto con su contenido en memoria, sin escribir nada. Lo usa `saint333 diff` para
+ * obtener el árbol "theirs" de la versión destino sin generar en disco.
+ */
+export function planProjectTree(options: GenerateOptions): {
+  readonly preview: GenerationPreview;
+  readonly files: ReadonlyMap<string, string>;
+} {
+  const { preview, files } = buildProject(options);
+  return {
+    preview,
+    files: new Map(files.list().map(({ path }) => [path, files.content(path) ?? ""])),
+  };
 }
 
 /** Genera el proyecto en disco de forma atómica y devuelve el resultado validado. */

@@ -4,7 +4,9 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { GenerationError } from "./generation/paths.js";
-import { generateProject, planGeneration, validateProjectName } from "./generate.js";
+import { PUBLISHED_VERSIONS, generateProject, planGeneration, validateProjectName } from "./generate.js";
+import { sha256 } from "./lifecycle/hash.js";
+import { LOCK_FILE, parsePlatformLock } from "./lifecycle/lock.js";
 
 const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
 const created: string[] = [];
@@ -59,7 +61,10 @@ describe("planGeneration", () => {
     expect(paths.has("apps/web/app/catalog/products/page.tsx")).toBe(true);
     expect(paths.has("apps/api/src/modules/sales/sales.module.ts")).toBe(false);
     expect(preview.migrations.map((migration) => migration.name)).toEqual(
-      expect.arrayContaining(["20261201025739_add_catalog"]),
+      expect.arrayContaining([
+        "20261201025739_add_catalog_01_categories",
+        "20261201025739_add_catalog_02_products",
+      ]),
     );
     expect(preview.migrations.map((migration) => migration.sql).join("\n")).not.toContain(
       'CREATE TABLE "sales"',
@@ -68,6 +73,28 @@ describe("planGeneration", () => {
     const byPath = new Map(preview.files.map((file) => [file.path, file.origin]));
     expect(byPath.get("apps/api/src/modules/products/products.service.ts")).toBe(
       "apps/api/src/modules/products/products.service.ts",
+    );
+  });
+
+  it("no cambia el contenido de las migraciones de core al añadir módulos (F1)", () => {
+    const core = planGeneration({
+      targetDir: join(tempDir(), "core"),
+      projectName: "core",
+      modules: ["core"],
+      repoRoot,
+    });
+    const withProducts = planGeneration({
+      targetDir: join(tempDir(), "con-productos"),
+      projectName: "con-productos",
+      modules: ["core", "products"],
+      repoRoot,
+    });
+    for (const migration of core.migrations) {
+      const same = withProducts.migrations.find((candidate) => candidate.name === migration.name);
+      expect(same?.sql).toBe(migration.sql);
+    }
+    expect(withProducts.migrations.map((migration) => migration.name)).toContain(
+      "20261204120000_add_multi_tenancy_06_products",
     );
   });
 
@@ -177,7 +204,7 @@ describe("generateProject", () => {
 
     expect(result.files.length).toBeGreaterThan(100);
     const webPackage = readFileSync(join(target, "apps/web/package.json"), "utf8");
-    expect(webPackage).toContain('"@saint333/ui": "0.1.1"');
+    expect(webPackage).toContain('"@saint333/ui": "0.1.2"');
     expect(webPackage).not.toContain("workspace:");
     expect(webPackage).not.toContain("@saint333/config-");
     const apiPackage = readFileSync(join(target, "apps/api/package.json"), "utf8");
@@ -206,6 +233,42 @@ describe("generateProject", () => {
     const readme = readFileSync(join(target, "README.md"), "utf8");
     expect(readme).toContain("# inventario");
     expect(readme).toContain("Modo de tenancy: **single**");
+  });
+
+  it("registra metadatos de procedencia y línea base", () => {
+    const target = join(tempDir(), "metadatos");
+    generateProject({
+      targetDir: target,
+      projectName: "metadatos",
+      modules: ["core", "products"],
+      repoRoot,
+    });
+
+    const lock = parsePlatformLock(readFileSync(join(target, LOCK_FILE), "utf8"));
+    expect(lock.schemaVersion).toBe(1);
+    expect(lock.template).toBe("app");
+    expect(lock.tenancyMode).toBe("multi");
+    const preview = planGeneration({
+      targetDir: target,
+      projectName: "metadatos",
+      modules: ["core", "products"],
+      repoRoot,
+    });
+    expect(Object.keys(lock.modules).sort()).toEqual([...preview.plan.resolved].sort());
+    expect(Object.keys(lock.modules)).toContain("products");
+    expect(lock.packages["@saint333/ui"]).toBe(PUBLISHED_VERSIONS["@saint333/ui"]);
+    expect(lock.database.migrations.length).toBeGreaterThan(0);
+
+    const schema = readFileSync(join(target, "apps/api/prisma/schema.prisma"), "utf8");
+    expect(lock.database.schemaHash).toBe(sha256(schema));
+    expect(lock.files["apps/api/prisma/schema.prisma"]?.owner).toBe("mergeable");
+    expect(lock.files["README.md"]?.owner).toBe("user-owned");
+    expect(lock.files["docker-compose.yml"]?.owner).toBe("managed");
+    expect(lock.files[LOCK_FILE]).toBeUndefined();
+
+    const schemaDigest = lock.files["apps/api/prisma/schema.prisma"]?.sha256 ?? "";
+    expect(schemaDigest).toBe(sha256(schema));
+    expect(existsSync(join(target, ".platform/baseline", schemaDigest))).toBe(true);
   });
 
   it("no sobrescribe un directorio existente con contenido", () => {

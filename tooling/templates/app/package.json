@@ -10,6 +10,7 @@
     "test": "pnpm --filter ./apps/api test && pnpm --filter ./apps/web test",
     "db:deploy": "pnpm --filter ./apps/api db:deploy",
     "db:seed": "pnpm --filter ./apps/api db:seed",
+    "db:sync-permissions": "pnpm --filter ./apps/api db:sync-permissions",
     "db:generate": "pnpm --filter ./apps/api db:generate",
     "clean": "pnpm --filter ./apps/api clean && pnpm --filter ./apps/web clean"
   },

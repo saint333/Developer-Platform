@@ -132,6 +132,213 @@ jobs:
       - name: Verificar la aplicación generada (Tier 2)
         run: bash scripts/verify-generated-app.sh "${{ matrix.composition.name }}" "${{ matrix.composition.modules }}"
 
+  # Ciclo de vida completo sobre una aplicación real: generar `core`, instalar, migrar, sembrar,
+  # añadir `products`, regenerar Prisma, compilar, probar y repetir el upgrade (idempotencia).
+  # Falla si la API responde con error o si el esquema no coincide con el esperado.
+  upgrade-app:
+    needs: verify
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: lifecycle_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/lifecycle_ci?schema=public
+      PGPASSWORD: ci
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.24.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Construir CLI, catálogo y paquetes publicables
+        run: |
+          pnpm --filter @saint333/module-catalog run build
+          pnpm --filter @saint333/create-app run build
+          # Los .tgz se empaquetan en este mismo job: cada paquete debe tener su dist antes,
+          # porque no se compila al instalarse en la aplicación.
+          pnpm --filter @saint333/ui --filter @saint333/layouts --filter @saint333/api-client run build
+          for pkg in ui layouts api-client; do
+            test -f "packages/$pkg/dist/index.d.ts" || { echo "falta packages/$pkg/dist/index.d.ts"; exit 1; }
+          done
+
+      # La versión destino es la propia etiqueta del commit: el plan compara contra el árbol
+      # etiquetado, igual que hará el desarrollador contra una versión publicada. La etiqueta es
+      # local del runner: `-f` evita fallar si un reintento dejó una.
+      - name: Etiquetar la plataforma
+        run: git tag -f platform-v0.0.0
+
+      - name: Empaquetar los paquetes de plataforma
+        run: |
+          mkdir -p "$RUNNER_TEMP/artifacts"
+          for package in design-system config-tailwind ui layouts api-client; do
+            pnpm --filter "@saint333/$package" pack --pack-destination "$RUNNER_TEMP/artifacts"
+          done
+
+      - name: Generar aplicación core
+        run: node tooling/cli/dist/index.js lifecycle-ci --modules=core --out="$RUNNER_TEMP" --no-git --no-install
+
+      - name: Instalar dependencias contra los paquetes locales
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/lifecycle-ci"
+          cd "$APP"
+          {
+            echo ""
+            echo "overrides:"
+            for archive in "$RUNNER_TEMP"/artifacts/*.tgz; do
+              base=$(basename "$archive")
+              name=$(echo "$base" | sed -E 's/^saint333-([a-z-]+)-[0-9].*/@saint333\/\1/')
+              echo "  \"$name\": \"file:../artifacts/$base\""
+            done
+          } >> pnpm-workspace.yaml
+          pnpm install --no-frozen-lockfile
+
+      - name: Configurar entorno de la aplicación
+        run: |
+          APP="$RUNNER_TEMP/lifecycle-ci"
+          cat > "$APP/.env" <<EOF
+          DATABASE_URL="$DATABASE_URL"
+          JWT_SECRET="ci-secret-with-at-least-32-characters"
+          SEED_ADMIN_EMAIL="admin@example.com"
+          SEED_ADMIN_PASSWORD="ci-admin-password"
+          API_PORT=4000
+          API_CORS_ORIGIN="http://localhost:3000"
+          NEXT_PUBLIC_API_URL="http://localhost:4000"
+          TENANCY_MODE=multi
+          EOF
+
+      - name: Migraciones y seed iniciales
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/lifecycle-ci"
+          cd "$APP"
+          pnpm db:deploy
+          pnpm db:seed
+          psql -h localhost -U ci -d lifecycle_ci -tAc \
+            "SELECT count(*) FROM information_schema.tables WHERE table_name = 'products'" | grep -qx 0
+
+      - name: Diagnóstico inicial
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/lifecycle-ci"
+          node tooling/cli/dist/saint333.js doctor --dir "$APP"
+          # Sin trabajo pendiente: nada que aplicar, borrar o resolver. Las entradas keep-local son
+          # los archivos propios de la prueba (pnpm-workspace.yaml con los overrides locales).
+          node tooling/cli/dist/saint333.js diff --json --dir "$APP" > "$RUNNER_TEMP/diff.json"
+          cat "$RUNNER_TEMP/diff.json"
+          ! grep -qE '"kind": ?"(apply|delete|conflict)"' "$RUNNER_TEMP/diff.json"
+
+      - name: Añadir products y aplicar migraciones nuevas
+        run: |
+          APP="$RUNNER_TEMP/lifecycle-ci"
+          node tooling/cli/dist/saint333.js upgrade --module=products --migrate --dir "$APP"
+          grep -q '"products"' "$APP/platform.config.json"
+          grep -q 'aplicados=' "$APP/.platform/history.log"
+          test -d "$APP/.platform/backup"
+          # El esquema real tiene las columnas y relaciones de los módulos nuevos.
+          psql -h localhost -U ci -d lifecycle_ci -tAc \
+            "SELECT count(*) FROM information_schema.columns WHERE table_name = 'products' AND column_name = 'organization_id'" \
+            | grep -qx 1
+          psql -h localhost -U ci -d lifecycle_ci -tAc \
+            "SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL" | grep -qx 15
+          # Los permisos de los módulos nuevos están sincronizados sin repetir el seed.
+          psql -h localhost -U ci -d lifecycle_ci -tAc \
+            "SELECT count(*) FROM permissions WHERE code LIKE 'products.%' OR code LIKE 'categories.%'" \
+            | grep -qE '^[1-9]'
+
+      - name: Doctor tras el upgrade (cliente Prisma fuera del lock)
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/lifecycle-ci"
+          test -d "$APP/apps/api/src/infrastructure/prisma/generated"
+          ! grep -q '"apps/api/src/infrastructure/prisma/generated' "$APP/platform.lock.json"
+          node tooling/cli/dist/saint333.js doctor --dir "$APP"
+          # Sin trabajo pendiente: nada que aplicar, borrar o resolver. Las entradas keep-local son
+          # los archivos propios de la prueba (pnpm-workspace.yaml con los overrides locales).
+          node tooling/cli/dist/saint333.js diff --json --dir "$APP" > "$RUNNER_TEMP/diff.json"
+          cat "$RUNNER_TEMP/diff.json"
+          ! grep -qE '"kind": ?"(apply|delete|conflict)"' "$RUNNER_TEMP/diff.json"
+
+      - name: Typecheck, pruebas y build de la aplicación
+        run: |
+          APP="$RUNNER_TEMP/lifecycle-ci"
+          cd "$APP"
+          pnpm typecheck
+          pnpm test
+          pnpm build
+
+      - name: Smoke HTTP (health, login, listados)
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/lifecycle-ci"
+          cd "$APP"
+          node apps/api/dist/main.js >"$RUNNER_TEMP/api.log" 2>&1 &
+          api=$!
+          trap 'kill $api 2>/dev/null || true' EXIT
+          for _ in $(seq 1 30); do
+            curl -fsS http://localhost:4000/health >/dev/null && break
+            sleep 1
+          done
+          curl -fsS http://localhost:4000/health >/dev/null
+          echo "health: 200"
+          token=$(curl -fsS -X POST http://localhost:4000/auth/login \
+            -H 'Content-Type: application/json' -H 'Origin: http://localhost:3000' \
+            -d '{"email":"admin@example.com","password":"ci-admin-password"}' \
+            | sed -n 's/.*"accessToken":"\([^"]*\)".*/\1/p')
+          test -n "$token"
+          echo "login: token emitido"
+          for resource in products categories; do
+            status=$(curl -s -o /dev/null -w '%{http_code}' \
+              -H "Authorization: Bearer $token" \
+              -H 'X-Organization-Id: 00000000-0000-4000-8000-000000000001' \
+              "http://localhost:4000/$resource")
+            test "$status" = "200"
+            echo "$resource: $status"
+          done
+          kill $api 2>/dev/null || true
+
+      - name: Segundo upgrade idempotente
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/lifecycle-ci"
+          cd "$APP"
+          snapshot() {
+            find . \( -path ./node_modules -o -path ./apps/web/.next -o -path ./.next \
+              -o -path ./apps/api/dist -o -path ./apps/web/dist -o -path ./.platform \) -prune -o \
+              -type f -print0 | sort -z | xargs -0 sha256sum
+          }
+          cp README.md "$RUNNER_TEMP/readme.bak"
+          echo '<!-- personalización del desarrollador -->' >> README.md
+          snapshot > "$RUNNER_TEMP/before.sha"
+          output=$(node "$GITHUB_WORKSPACE/tooling/cli/dist/saint333.js" upgrade --dir .)
+          echo "$output"
+          echo "$output" | grep -q 'Ya está al día'
+          snapshot > "$RUNNER_TEMP/after.sha"
+          # Solo cambia README.md, que es user-owned y se conservó tal cual.
+          test "$(diff "$RUNNER_TEMP/before.sha" "$RUNNER_TEMP/after.sha" | wc -l)" -eq 0
+          grep -q 'personalización del desarrollador' README.md
+          test -d apps/api/src/infrastructure/prisma/generated
+          cp "$RUNNER_TEMP/readme.bak" README.md
+
   e2e:
     runs-on: ubuntu-latest
     services:

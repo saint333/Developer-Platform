@@ -39,7 +39,8 @@ export class FileSet {
     if (!existsSync(absolute) || !statSync(absolute).isFile()) {
       throw new GenerationError([`Archivo declarado inexistente: ${path}`]);
     }
-    this.add(safe, readFileSync(absolute, "utf8"), path);
+    // LF en todo el proyecto: los hashes de la línea base no deben depender del sistema.
+    this.add(safe, readFileSync(absolute, "utf8").replace(/\r\n/g, "\n"), path);
   }
 
   has(path: string): boolean {

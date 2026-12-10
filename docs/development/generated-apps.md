@@ -11,6 +11,7 @@ y ciclo de desarrollo propios. No depende del monorepo ni del CLI en runtime.
   API tipado.
 - Configuración: `.env.example`, `docker-compose.yml`, `.npmrc`, README, scripts de raíz y
   `platform.config.json` con los módulos resueltos.
+- Metadatos de procedencia: `platform.lock.json` y `.platform/baseline/` (ADR 033).
 - Pruebas: unitarias de los módulos y, si la composición las soporta, las transversales
   (`organization-isolation.integration.spec.ts`). Las omitidas se listan como advertencia.
 
@@ -19,6 +20,27 @@ y ciclo de desarrollo propios. No depende del monorepo ni del CLI en runtime.
 ```json
 { "name": "mi-tienda", "template": "app", "modules": ["auth", "users", "products"], "tenancyMode": "multi" }
 ```
+
+## Metadatos de procedencia
+
+`platform.lock.json` es propiedad de la herramienta y no se edita a mano. Registra la versión de
+plataforma y del generador, la plantilla, el modo de tenancy, la versión de cada módulo, las
+versiones de los paquetes `@saint333/*`, las migraciones incluidas, el hash del esquema y el hash
+SHA-256 de cada archivo con su clase de ownership (ADR 034):
+
+- `managed`: configuración e infraestructura que debe seguir a la plataforma.
+- `mergeable`: código generado que puedes modificar (esquema, seed, `AppModule`, navegación,
+  módulos de negocio).
+- `user-owned`: `README.md`; la plataforma no lo sobrescribe nunca.
+
+`.platform/baseline/<sha256>` conserva el contenido exacto de cada archivo en el momento de la
+generación, deduplicado por hash. Es la base del merge de tres vías del actualizador de Fase 6.
+Ambos artefactos se versionan en el repositorio de la aplicación: no contienen secretos.
+
+El proyecto se escribe con fin de línea LF y los hashes se calculan sobre ese contenido, así que la
+línea base no depende de `core.autocrlf`: `saint333 diff` tampoco cuenta un cambio CRLF/LF como
+cambio del desarrollador. `diff` compara contra una etiqueta `platform-v<X.Y.Z>` del repositorio de
+la plataforma y falla con código `1` si no existe, en lugar de inventar un destino.
 
 ## Puesta en marcha
 
@@ -56,15 +78,89 @@ empaqueta los paquetes del monorepo como `.tgz` y añade `pnpm.overrides` locale
 
 ## Actualizar una aplicación generada
 
-No se regenera encima de un proyecto con contenido. Para incorporar cambios:
+`saint333 doctor`, `saint333 outdated` y `saint333 diff` informan sin escribir: estado de los
+metadatos, archivos que tocaste, migraciones no declaradas, paquetes con actualización disponible y
+qué cambiaría pasar a una versión de la plataforma. `saint333 upgrade` aplica ese plan:
 
-1. Genera una composición nueva en otro directorio y compara.
-2. Copia los archivos que correspondan o aplica la migración nueva con `pnpm db:migrate`.
-3. No edites migraciones ya aplicadas; crea una nueva.
+```bash
+saint333 upgrade --check            # plan y código 3 si hay conflictos; no escribe
+saint333 upgrade                    # aplica altas, bajas y actualizaciones seguras
+saint333 upgrade --module=products  # añade un módulo a la composición
+saint333 upgrade --migrate          # aplica además las migraciones pendientes
+saint333 upgrade --migrate --backup=/ruta/copia.dump   # autoriza una migración destructiva
+saint333 upgrade --migrate --allow-destructive         # asume el riesgo sin copia
+```
+
+Nunca sobrescribe código personalizado:
+
+- Solo se escriben los casos sin conflicto. Si ambos lados cambiaron, el archivo queda intacto y la
+  versión de la plataforma aparece en `<ruta>.platform-new` para revisarla a mano; el comando sale
+  con código `3`.
+- El ownership del lock se consulta siempre: un archivo `user-owned` (hoy `README.md`) no se
+  sobrescribe ni se borra, aunque no coincida con la versión de la plataforma.
+- Antes de escribir nada se copia el original a `.platform/backup/<marca>/` y se anota un journal.
+  Si una escritura falla a mitad, el árbol se restaura desde la copia y el código es `2`.
+- `platform.lock.json` y la línea base se recalculan con el contenido real del proyecto y cada
+  operación añade una línea a `.platform/history.log`.
+- Un salto de versión mayor exige `--allow-major`; sin él no se escribe nada (código `4`).
+- No existe retirada de módulos en esta fase (ADR 036): añadir sí, quitar no.
+
+### Migraciones y esquema
+
+El contenido de una migración es **estático**: el generador divide cada migración del repositorio en
+una migración por módulo propietario (`<origen>_<NN>_<módulo>`) y nunca cambia el contenido de una
+migración que la aplicación ya tiene (ADR 037). Añadir un módulo añade sus migraciones; no reescribe
+las aplicadas. Por eso una aplicación `core` que añade `products` recibe
+`20261201025739_add_catalog_02_products` y `20261204120000_add_multi_tenancy_06_products`, y conserva
+las migraciones `core` byte a byte.
+
+`--migrate` aplica las pendientes con `prisma migrate deploy` y después comprueba que la base real
+coincide con el esquema (`prisma migrate diff --from-config-datasource --to-schema`). Si no coincide,
+la actualización **no** se reporta como correcta: código `5`.
+
+Una migración pendiente que contiene `DROP TABLE`, `DROP COLUMN`, `TRUNCATE`, `DELETE FROM` o un
+cambio de tipo de columna se rechaza antes de escribir nada (código `6`) salvo que indiques una
+copia con `--backup=<archivo existente y no vacío>` o autorices con `--allow-destructive`. El CLI no
+crea la copia de la base de datos por ti: la generas con
+`pg_dump "$DATABASE_URL" -Fc -f copia.dump`. **No hay rollback automático de la base**; para
+recuperarla se usa `pg_restore`. La copia de `.platform/backup/` es solo de los archivos de código
+que la actualización modificó.
+
+### Cliente Prisma y permisos
+
+Cuando el esquema o las migraciones cambian y hay dependencias instaladas, `upgrade` ejecuta
+`pnpm db:generate` para regenerar el cliente Prisma: la aplicación compila sin pasos manuales. Si no
+hay `node_modules`, avisa y deja el comando para después de `pnpm install` (que ya lo hace en
+`postinstall`).
+
+Los permisos de los módulos nuevos se sincronizan con `pnpm db:sync-permissions`, que ejecuta
+`prisma/seed.ts --permissions-only`: solo hace upserts de permisos y de su asignación a
+`SUPER_ADMIN`. Es idempotente y no crea usuarios, no toca datos de negocio y no reinicia nada; no se
+ejecuta el seed completo.
+
+### Archivos derivados
+
+No entran en el lock ni en la línea base, y por tanto no se consideran cambios del desarrollador ni
+se copian ni se borran al actualizar: `apps/api/src/infrastructure/prisma/generated/` (cliente
+Prisma), `*.tsbuildinfo`, `apps/web/next-env.d.ts`, `.next/`, `dist/`, `node_modules/`, `.turbo/` y
+`.eslintcache`. Se siguen generando con las herramientas que corresponda (`prisma generate`,
+`pnpm build`).
+
+### Códigos de salida de `upgrade`
+
+| Código | Significado |
+|---|---|
+| `0` | Aplicado o ya al día |
+| `1` | Uso o metadatos inválidos |
+| `2` | Escritura fallida y restaurada, o un paso posterior (Prisma/permisos) falló |
+| `3` | Conflictos; no se sobrescribió nada |
+| `4` | Salto de versión mayor sin `--allow-major` |
+| `5` | Migración fallida o esquema desalineado |
+| `6` | Migración destructiva sin copia ni autorización |
 
 ## Añadir o quitar módulos después
 
-El generador no recompone un proyecto existente. Añadir un módulo implica copiar sus artefactos
-(según el manifiesto), actualizar el esquema y las migraciones, el seed, el `AppModule`, la
-navegación y `platform.config.json`; el CLI no hace ese trabajo incremental. Es una limitación
-conocida, no un comportamiento accidental.
+Añadir es un caso de `upgrade`: `saint333 upgrade --module=products --migrate` copia los artefactos
+del módulo (según el manifiesto), actualiza el esquema compuesto, el seed, el `AppModule`, la
+navegación y `platform.config.json`, aplica las migraciones nuevas y regenera el cliente Prisma.
+Quitar un módulo no está soportado en esta fase (ADR 036).

@@ -1,5 +1,7 @@
 import { CATALOG, type CompositionPlan, type ModuleManifest, type TenancyMode } from "@saint333/module-catalog";
 import type { FileSet } from "./files.js";
+import { sha256 } from "../lifecycle/hash.js";
+import { LOCK_FILE, isMetadataPath, parsePlatformLock } from "../lifecycle/lock.js";
 import type { ComposedMigration } from "./migrations.js";
 import { normalizeRelativePath } from "./paths.js";
 import { parsePrismaSchema } from "./schema.js";
@@ -34,6 +36,7 @@ const REQUIRED_FILES = [
   "pnpm-workspace.yaml",
   "tsconfig.base.json",
   "platform.config.json",
+  "platform.lock.json",
   "apps/api/package.json",
   "apps/api/tsconfig.json",
   "apps/api/nest-cli.json",
@@ -246,6 +249,50 @@ export function validateGeneratedProject(input: GeneratedValidationInput): strin
       }
     } catch {
       issues.push("platform.config.json generado no es JSON válido.");
+    }
+  }
+
+  const lockSource = files.content(LOCK_FILE);
+  if (!lockSource) {
+    issues.push("Falta platform.lock.json (metadatos de procedencia).");
+  } else {
+    try {
+      const lock = parsePlatformLock(lockSource);
+      const lockedModules = Object.keys(lock.modules).sort();
+      const expectedModules = [...plan.resolved].sort();
+      if (lockedModules.join(",") !== expectedModules.join(",")) {
+        issues.push("platform.lock.json no coincide con la composición resuelta.");
+      }
+      if (lock.tenancyMode !== input.tenancyMode) {
+        issues.push("platform.lock.json no coincide con el modo de tenancy.");
+      }
+      const expectedFiles = files
+        .list()
+        .map((file) => file.path)
+        .filter((path) => !isMetadataPath(path));
+      for (const path of expectedFiles) {
+        if (!lock.files[path]) {
+          issues.push(`platform.lock.json no registra el archivo ${path}.`);
+        }
+      }
+      for (const [path, entry] of Object.entries(lock.files)) {
+        const content = files.content(path);
+        if (content === undefined) {
+          issues.push(`platform.lock.json declara un archivo ausente: ${path}`);
+        } else if (sha256(content) !== entry.sha256) {
+          issues.push(`platform.lock.json tiene un hash incorrecto para ${path}.`);
+        }
+      }
+      const schemaContent = files.content("apps/api/prisma/schema.prisma") ?? "";
+      if (sha256(schemaContent) !== lock.database.schemaHash) {
+        issues.push("platform.lock.json no coincide con el esquema Prisma generado.");
+      }
+      const migrationNames = input.migrations.map((migration) => migration.name);
+      if (lock.database.migrations.join(",") !== migrationNames.join(",")) {
+        issues.push("platform.lock.json no coincide con las migraciones generadas.");
+      }
+    } catch (error) {
+      issues.push(error instanceof Error ? error.message : "platform.lock.json inválido.");
     }
   }
 

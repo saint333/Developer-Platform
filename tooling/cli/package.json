@@ -5,7 +5,8 @@
   "private": true,
   "type": "module",
   "bin": {
-    "create-saint333-app": "./dist/index.js"
+    "create-saint333-app": "./dist/index.js",
+    "saint333": "./dist/saint333.js"
   },
   "files": [
     "dist"
@@ -19,7 +20,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@saint333/module-catalog": "workspace:*"
+    "@saint333/module-catalog": "workspace:*",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@saint333/config-eslint": "workspace:*",

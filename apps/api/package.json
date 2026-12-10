@@ -17,6 +17,7 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
+    "db:sync-permissions": "tsx prisma/seed.ts --permissions-only",
     "db:seed:e2e": "tsx prisma/e2e-organizations.ts",
     "db:check": "tsx scripts/check-db.ts",
     "openapi:export": "nest build && node dist/openapi/export.js"
