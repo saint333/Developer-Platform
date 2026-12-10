@@ -153,7 +153,6 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      APP: ${{ runner.temp }}/lifecycle-ci
       DATABASE_URL: postgresql://ci:ci@localhost:5432/lifecycle_ci?schema=public
       PGPASSWORD: ci
     steps:
@@ -194,6 +193,7 @@ jobs:
       - name: Instalar dependencias contra los paquetes locales
         run: |
           set -euo pipefail
+          APP="$RUNNER_TEMP/lifecycle-ci"
           cd "$APP"
           {
             echo ""
@@ -208,6 +208,7 @@ jobs:
 
       - name: Configurar entorno de la aplicación
         run: |
+          APP="$RUNNER_TEMP/lifecycle-ci"
           cat > "$APP/.env" <<EOF
           DATABASE_URL="$DATABASE_URL"
           JWT_SECRET="ci-secret-with-at-least-32-characters"
@@ -222,6 +223,7 @@ jobs:
       - name: Migraciones y seed iniciales
         run: |
           set -euo pipefail
+          APP="$RUNNER_TEMP/lifecycle-ci"
           cd "$APP"
           pnpm db:deploy
           pnpm db:seed
@@ -231,11 +233,13 @@ jobs:
       - name: Diagnóstico inicial
         run: |
           set -euo pipefail
+          APP="$RUNNER_TEMP/lifecycle-ci"
           node tooling/cli/dist/saint333.js doctor --dir "$APP"
           node tooling/cli/dist/saint333.js diff --json --dir "$APP" | grep -q '"entries": \[\]'
 
       - name: Añadir products y aplicar migraciones nuevas
         run: |
+          APP="$RUNNER_TEMP/lifecycle-ci"
           node tooling/cli/dist/saint333.js upgrade --module=products --migrate --dir "$APP"
           grep -q '"products"' "$APP/platform.config.json"
           grep -q 'aplicados=' "$APP/.platform/history.log"
@@ -254,6 +258,7 @@ jobs:
       - name: Doctor tras el upgrade (cliente Prisma fuera del lock)
         run: |
           set -euo pipefail
+          APP="$RUNNER_TEMP/lifecycle-ci"
           test -d "$APP/apps/api/src/infrastructure/prisma/generated"
           ! grep -q '"apps/api/src/infrastructure/prisma/generated' "$APP/platform.lock.json"
           node tooling/cli/dist/saint333.js doctor --dir "$APP"
@@ -261,6 +266,7 @@ jobs:
 
       - name: Typecheck, pruebas y build de la aplicación
         run: |
+          APP="$RUNNER_TEMP/lifecycle-ci"
           cd "$APP"
           pnpm typecheck
           pnpm test
@@ -269,6 +275,7 @@ jobs:
       - name: Smoke HTTP (health, login, listados)
         run: |
           set -euo pipefail
+          APP="$RUNNER_TEMP/lifecycle-ci"
           cd "$APP"
           node apps/api/dist/main.js >"$RUNNER_TEMP/api.log" 2>&1 &
           api=$!
@@ -295,6 +302,7 @@ jobs:
       - name: Segundo upgrade idempotente
         run: |
           set -euo pipefail
+          APP="$RUNNER_TEMP/lifecycle-ci"
           cd "$APP"
           snapshot() {
             find . \( -path ./node_modules -o -path ./apps/web/.next -o -path ./.next \
