@@ -13,6 +13,11 @@
   fusionar ramas, sin modificar ADR ni código de producto. Las etiquetas usadas fueron temporales y
   se eliminaron al terminar; las bases de datos de prueba se borraron.
 
+> **Actualización (F6.1, 2026-12-10):** los defectos F1, F2, F3, F4 (parcial), F5, F6, F7, F11 y el
+> job de CI (F9) se corrigieron; el detalle, las pruebas reales y lo que sigue pendiente están en
+> [`2026-12-correcciones-fase-6-1.md`](2026-12-correcciones-fase-6-1.md). Este documento se conserva
+> como registro del dictamen original.
+
 ## 1. Dictamen
 
 **NO APROBADA.**

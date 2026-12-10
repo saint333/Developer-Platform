@@ -9,6 +9,10 @@
 - **Estado:** aprobado. Las seis decisiones de §12 están resueltas (2026-12-09).
 - **Ejecución:** F6.1 (T6.1–T6.3), F6.2 (T6.4–T6.7), F6.3 (T6.8–T6.11) y F6.4 (T6.12–T6.14;
   T6.15 parcial) completadas el 2026-12-09.
+- **Corrección F6.1 (2026-12-10):** tras la auditoría independiente que dictaminó NO APROBADA se
+  corrigieron la composición de migraciones, el ownership de artefactos derivados, el ciclo de
+  Prisma/permisos y la protección destructiva (ADR 037). Estado por defecto y evidencias en
+  [`2026-12-correcciones-fase-6-1.md`](./2026-12-correcciones-fase-6-1.md).
 
 ## 1. Principios
 
@@ -32,7 +36,7 @@ flowchart TB
     CFG["platform.config.json<br/>declarativo, revisable"]
     LOCK["platform.lock.json<br/>propiedad de la herramienta"]
     BASE[".platform/baseline/<br/>blobs content-addressed"]
-    HIST[".platform/history.jsonl<br/>journal append-only"]
+    HIST[".platform/history.log<br/>journal append-only"]
     CODE["código + prisma + migraciones"]
   end
 
@@ -166,8 +170,8 @@ valores por defecto):
 - `baseline/<sha256>`: contenido exacto de cada archivo en la última sincronización. Deduplicado por
   hash; solo crece con archivos nuevos o modificados por la plataforma. Permite el merge sin depender
   de la historia de git de la app, que el desarrollador puede reescribir.
-- `history.jsonl`: una línea por operación (`{at, from, to, modules, result, conflicts, migrations,
-  backupId}`). Append-only, sin secretos.
+- `.platform/history.log`: una línea por operación (`fecha ISO`, `desde -> hasta`, `aplicados`,
+  `eliminados`, `conflictos`, `migraciones`). Append-only, sin secretos.
 
 **Por qué no un único `developer-platform.json`:** mezcla datos que se revisan en PR con datos que
 genera la herramienta y con un journal que crece. Un archivo grande y ruidoso en cada actualización
@@ -341,7 +345,7 @@ mismo paso que un `expand`.
 | Staging | Los cambios se preparan en un directorio temporal y se publican al final |
 | Escritura atómica | Reemplazo por archivo con `rename`; sin escrituras parciales |
 | Backup | Copia del árbol afectado + `pg_dump` antes de migraciones destructivas |
-| Journal | `.platform/history.jsonl` + journal de operación en curso para reanudar o revertir |
+| Journal | `.platform/history.log` + journal de operación en curso para reanudar o revertir |
 | Lock | Archivo de bloqueo con PID y timestamp; rechaza actualizaciones concurrentes |
 | Validación de rutas | Toda ruta destino se resuelve y se comprueba que queda dentro de la app |
 | Registro | Operaciones y resultados, sin secretos ni tokens |

@@ -38,15 +38,21 @@ el que Prisma ya usa; no se define un orden propio.
 - `prisma migrate deploy` es el único mecanismo de aplicación, y es idempotente por diseño.
 - Las migraciones se aplican solo con `--migrate` explícito, nunca como efecto colateral de escribir
   archivos.
-- Antes de cualquier migración marcada como destructiva se exige `pg_dump`; sin backup, el comando se
-  niega a continuar.
+- Antes de aplicar una migración destructiva se exige una copia de la base: `--backup=<archivo
+  existente y no vacío>` o, explícitamente, `--allow-destructive`. Sin una de las dos, el comando se
+  niega antes de escribir nada y sale con código `6`. El CLI no ejecuta `pg_dump` por ti; la copia la
+  genera el desarrollador.
+- Tras `prisma migrate deploy` se compara la base con el esquema
+  (`prisma migrate diff --from-config-datasource --to-schema --exit-code`). Si hay diferencias, la
+  actualización no se declara correcta.
 - El modo de tenancy se valida contra el manifiesto antes de aplicar.
 
 ### 4. Expand and Contract
 
-El manifiesto declara qué migraciones son `expand` y cuáles `contract`. Un `upgrade` nunca aplica un
-`contract` en el mismo paso que un `expand`: la release N añade lo nuevo y mantiene lo viejo, y la
-N+1 elimina lo viejo.
+Los cambios incompatibles se publican en dos releases: la N añade lo nuevo y mantiene lo viejo, la
+N+1 elimina lo viejo. El manifiesto todavía no declara qué migración es `expand` y cuál `contract`:
+la separación se garantiza por convención al escribir las migraciones, no por una comprobación del
+CLI (pendiente).
 
 ### 5. Reversibilidad declarada
 
@@ -62,12 +68,14 @@ N+1 elimina lo viejo.
 ### 6. Recuperación
 
 - Backup del árbol afectado y `pg_dump` antes de operaciones destructivas.
-- Journal de operación en curso en `.platform/` para reanudar o revertir una actualización
-  interrumpida.
-- `.platform/history.jsonl` registra cada operación y su resultado, incluido el identificador del
-  backup.
-- No se implementa un comando `rollback`: se restaura un backup de forma explícita o se escribe una
-  migración compensatoria.
+- Journal de operación en curso en `.platform/journal.json` para restaurar el árbol si una escritura
+  falla a mitad.
+- `.platform/history.log` registra cada operación con una línea (`fecha, desde -> hasta, aplicados,
+  eliminados, conflictos, migraciones`).
+- La copia de `.platform/backup/<marca>/` es de los **archivos de código** que la actualización
+  modificó, no de la base de datos. Para la base se usa el archivo indicado con `--backup`.
+- No se implementa un comando `rollback`: la base se restaura con `pg_restore` desde una copia
+  explícita, o se escribe una migración compensatoria.
 
 ## Alternativas descartadas
 

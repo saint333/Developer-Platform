@@ -32,8 +32,8 @@ La aplicación generada conserva tres artefactos con propietarios distintos:
    versiones de módulos, versiones de paquetes compartidos, `database` (proveedor, migraciones
    aplicadas, hash del esquema) y `files` (hash SHA-256 y clase de ownership por archivo).
 3. **`.platform/`** — `baseline/<sha256>` con el contenido exacto de cada archivo en la última
-   sincronización (deduplicado por hash) y `history.jsonl` con una línea por operación
-   (`at`, `from`, `to`, `modules`, `result`, `conflicts`, `migrations`, `backupId`).
+   sincronización (deduplicado por hash) y `.platform/history.log` con una línea por operación
+   (`fecha ISO`, `desde -> hasta`, `aplicados`, `eliminados`, `conflictos`, `migraciones`).
 
 El actualizador **consume el generador existente**: la versión "nueva" de la aplicación se obtiene
 ejecutando `planGeneration` en memoria con el catálogo de la versión destino, materializada desde el
