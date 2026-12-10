@@ -23,18 +23,20 @@ Todos los comandos se ejecutan desde la raíz del repositorio, salvo que se indi
 | `pnpm run dev` | Arranca `dev` de las apps y `tsc --watch` de `ui`, `layouts` y `api-client` (persistente) | Verificado: web en `:3000`, API en `:4000` (`GET /health` → 200) |
 | `pnpm run clean` | Limpia artefactos y `node_modules` | Definido; no ejecutado |
 | `pnpm --filter @saint333/create-app run build` | Compila el CLI generador a `tooling/cli/dist` | Verificado (ADR 017) |
-| `pnpm --filter @saint333/create-app run test` | Pruebas del generador (composición Prisma, migraciones, seed, `AppModule`, navegación, rutas seguras, escritura atómica, pruebas condicionales y matriz Tier 1) | Verificado: 78 pruebas en 8 archivos |
+| `pnpm --filter @saint333/create-app run test` | Pruebas del generador (composición Prisma, migraciones, seed, `AppModule`, navegación, rutas seguras, escritura atómica, pruebas condicionales, matriz Tier 1 y ciclo de vida) | Verificado: 113 pruebas en 14 archivos |
 | `pnpm --filter @saint333/module-catalog run test` | Contrato, catálogo, resolver y verificación de manifiestos contra el repositorio | Verificado: 51 pruebas en 6 archivos |
 | `pnpm run test:scripts` | Pruebas de los scripts de empaquetado (`fix-esm-imports`) | Verificado: 4 pruebas |
 | `pnpm run check:esm` | Importa `ui`, `layouts` y `api-client` como ESM desde el workspace; `--packed` verifica también los `.tgz` (usar `node scripts/check-esm.mjs --packed`) | Verificado: 3 paquetes en workspace y empaquetados |
 | `bash scripts/verify-generated-app.sh <nombre> <módulos> [dir]` | Genera, instala desde `.tgz` locales, migra, siembra, compila y arranca una aplicación; comprueba health y login (Tier 2) | Verificado con `core,products` sobre PostgreSQL 17 |
-| `node tooling/cli/dist/index.js <nombre> [--template=app] [--modules=a,b] [--tenancy=single\|multi] [--out=<dir>] [--preview] [--no-git] [--no-install]` | Genera un proyecto independiente (backend, web, Prisma, migraciones, seed, navegación y configuración) desde el catálogo y escribe `platform.config.json` con los módulos resueltos | Verificado: `core,products` (144 archivos, 13 modelos, 3 migraciones) y `core` + 9 módulos de negocio (250 archivos, 21 modelos, 8 migraciones); instalación, migraciones en PostgreSQL 17, seed, typecheck, tests y build en verde |
+| `node tooling/cli/dist/index.js <nombre> [--template=app] [--modules=a,b] [--tenancy=single\|multi] [--out=<dir>] [--preview] [--no-git] [--no-install]` | Genera un proyecto independiente (backend, web, Prisma, migraciones, seed, navegación y configuración) desde el catálogo y escribe `platform.config.json` con los módulos resueltos | Verificado: `core,products` (145 archivos más la línea base, 13 modelos, 3 migraciones) y `core` + 9 módulos de negocio (250 archivos, 21 modelos, 8 migraciones); instalación, migraciones en PostgreSQL 17, seed, typecheck, tests y build en verde |
 | `node tooling/cli/dist/index.js <nombre> --preview` | Muestra archivos, modelos, migraciones y advertencias sin escribir nada | Verificado |
 | `node tooling/cli/dist/index.js --list-modules` | Lista presets y módulos reales con categoría, versión y dependencias | Verificado (ADR 028) |
 | `node tooling/cli/dist/index.js --plan --modules=a,b [--tenancy=single|multi]` | Resuelve la composición sin generar: selección pedida, añadidos, advertencias y orden, validando el modo de tenancy (`multi` por defecto) | Verificado |
 | `node tooling/cli/dist/index.js --validate-config <ruta>` | Valida un `platform.config.json` contra el catálogo, el nombre y la plantilla | Verificado |
+| `node tooling/cli/dist/saint333.js doctor [--json] [--dir <ruta>]` | Estado de una aplicación generada: metadatos, integridad frente al lock, migraciones no declaradas y problemas; sale con `1` si hay problemas | Verificado |
+| `node tooling/cli/dist/saint333.js outdated [--json] [--offline] [--dir <ruta>]` | Compara los paquetes del lock con GitHub Packages y clasifica el riesgo (`patch`, `minor`, `major`) | Verificado |
 
-Códigos de salida del CLI: `0` completado, `1` no se escribió nada, `2` proyecto escrito pero falló `pnpm install`. Detalle en [cli.md](cli.md).
+Códigos de salida del generador: `0` completado, `1` no se escribió nada, `2` proyecto escrito pero falló `pnpm install`. `saint333 doctor` y `outdated` usan `0` correcto y `1` error de uso o metadatos inválidos. Detalle en [cli.md](cli.md).
 
 ### Proyecto generado
 

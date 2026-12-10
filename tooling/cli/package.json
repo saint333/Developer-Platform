@@ -5,7 +5,8 @@
   "private": true,
   "type": "module",
   "bin": {
-    "create-saint333-app": "./dist/index.js"
+    "create-saint333-app": "./dist/index.js",
+    "saint333": "./dist/saint333.js"
   },
   "files": [
     "dist"

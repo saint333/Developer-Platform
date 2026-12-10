@@ -73,8 +73,10 @@ empaqueta los paquetes del monorepo como `.tgz` y añade `pnpm.overrides` locale
 
 ## Actualizar una aplicación generada
 
-El actualizador incremental (`saint333 doctor|diff|upgrade`) es el objetivo de Fase 6 y **todavía
-no está implementado**. Mientras tanto, no se regenera encima de un proyecto con contenido. Para
+`saint333 doctor` y `saint333 outdated` ya están disponibles y son de solo lectura: informan del
+estado de los metadatos, de los archivos que tocaste, de las migraciones no declaradas y de los
+paquetes con actualización disponible. `diff` y `upgrade` son el resto de Fase 6 y **todavía no
+están implementados**. Mientras tanto, no se regenera encima de un proyecto con contenido. Para
 incorporar cambios:
 
 1. Genera una composición nueva en otro directorio y compara.

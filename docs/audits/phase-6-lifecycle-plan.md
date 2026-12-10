@@ -7,7 +7,7 @@
 - **ADR:** 033 (metadatos), 034 (ownership y merge), 035 (migraciones y recuperación),
   036 (versionado y compatibilidad), todos en estado *Aceptado*.
 - **Estado:** aprobado. Las seis decisiones de §12 están resueltas (2026-12-09).
-- **Ejecución:** F6.1 completada (T6.1–T6.3) el 2026-12-09.
+- **Ejecución:** F6.1 (T6.1–T6.3) y F6.2 (T6.4–T6.7) completadas el 2026-12-09.
 
 ## 1. Principios
 
@@ -357,8 +357,7 @@ mismo paso que un `expand`.
 | T6.3 | Clasificación de ownership | `base.ts`, manifiestos | T6.1 | Clasificar mal un archivo crítico | Unit: clases por ruta y origen | Todo archivo generado tiene clase; sin `undefined` |
 | T6.4 | Compatibilidad con apps sin lock | `tooling/cli/src/*` | T6.1 | Bloquear apps existentes | Unit: app legacy → `doctor` informa "sin línea base" | `doctor` funciona sobre app antigua sin escribir |
 
-Estado: **T6.1–T6.3 completadas**. T6.4 se traslada a F6.2 porque su criterio de aceptación depende
-de `doctor`; la base ya existe (`parsePlatformLock` valida el lock y `buildLock` lo produce).
+Estado: **T6.1–T6.4 completadas**. T6.4 se cerró en F6.2 junto a `doctor` y `outdated`.
 
 ### F6.2 — Diagnóstico
 
@@ -367,6 +366,10 @@ de `doctor`; la base ya existe (`parsePlatformLock` valida el lock y `buildLock`
 | T6.5 | Detección de app, validación de metadatos y verificación de hashes | F6.1 | Falsos positivos de "modificado" | Unit + integración | Detecta la app desde un subdirectorio; lista modificados exactos |
 | T6.6 | `doctor` con salida humana y `--json` | T6.5 | — | Snapshot de salida | App limpia → 0; app corrupta → 1 con causa |
 | T6.7 | `outdated` contra GitHub Packages | T6.5 | Auth del registry en CI | Unit con registry simulado | Distingue patch/minor/major; `--offline` no falla |
+
+Estado: **T6.5–T6.7 completadas**. `saint333 doctor` y `saint333 outdated` verificados sobre una
+app generada: app limpia sin avisos, archivo modificado y nuevo detectados, migración no declarada
+detectada, paquetes al día frente a GitHub Packages y `--offline` sin consultar el registry.
 
 ### F6.3 — Comparación y plan
 
