@@ -179,7 +179,7 @@ describe("generateProject", () => {
 
     expect(result.files.length).toBeGreaterThan(100);
     const webPackage = readFileSync(join(target, "apps/web/package.json"), "utf8");
-    expect(webPackage).toContain('"@saint333/ui": "0.1.1"');
+    expect(webPackage).toContain('"@saint333/ui": "0.1.2"');
     expect(webPackage).not.toContain("workspace:");
     expect(webPackage).not.toContain("@saint333/config-");
     const apiPackage = readFileSync(join(target, "apps/api/package.json"), "utf8");

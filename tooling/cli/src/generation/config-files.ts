@@ -9,8 +9,8 @@ import { GenerationError } from "./paths.js";
 
 /** Versiones publicadas en GitHub Packages (ADR 005 y ADR 016). Se fijan, nunca rangos. */
 export const PUBLISHED_VERSIONS: Readonly<Record<string, string>> = {
-  "@saint333/ui": "0.1.1",
-  "@saint333/layouts": "0.1.1",
+  "@saint333/ui": "0.1.2",
+  "@saint333/layouts": "0.1.2",
   "@saint333/api-client": "0.2.0",
 };
 
