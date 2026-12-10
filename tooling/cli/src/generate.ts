@@ -159,7 +159,9 @@ function readRepo(repoRoot: string, path: string): string {
   if (!existsSync(absolute) || !statSync(absolute).isFile()) {
     throw new GenerationError([`Archivo declarado inexistente: ${path}`]);
   }
-  return readFileSync(absolute, "utf8");
+  // El proyecto generado se normaliza a LF: el mismo contenido en cualquier sistema, y así los
+  // hashes de la línea base no dependen de cómo esté configurado `core.autocrlf`.
+  return readFileSync(absolute, "utf8").replace(/\r\n/g, "\n");
 }
 
 const MINIMAL_SEED = `/**
@@ -513,6 +515,21 @@ function buildProject(options: GenerateOptions): BuiltProject {
 /** Calcula el proyecto sin escribir nada (vista previa del CLI). */
 export function planGeneration(options: GenerateOptions): GenerationPreview {
   return buildProject(options).preview;
+}
+
+/**
+ * Proyecto compuesto con su contenido en memoria, sin escribir nada. Lo usa `saint333 diff` para
+ * obtener el árbol "theirs" de la versión destino sin generar en disco.
+ */
+export function planProjectTree(options: GenerateOptions): {
+  readonly preview: GenerationPreview;
+  readonly files: ReadonlyMap<string, string>;
+} {
+  const { preview, files } = buildProject(options);
+  return {
+    preview,
+    files: new Map(files.list().map(({ path }) => [path, files.content(path) ?? ""])),
+  };
 }
 
 /** Genera el proyecto en disco de forma atómica y devuelve el resultado validado. */

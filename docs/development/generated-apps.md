@@ -37,6 +37,11 @@ SHA-256 de cada archivo con su clase de ownership (ADR 034):
 generación, deduplicado por hash. Es la base del merge de tres vías del actualizador de Fase 6.
 Ambos artefactos se versionan en el repositorio de la aplicación: no contienen secretos.
 
+El proyecto se escribe con fin de línea LF y los hashes se calculan sobre ese contenido, así que la
+línea base no depende de `core.autocrlf`: `saint333 diff` tampoco cuenta un cambio CRLF/LF como
+cambio del desarrollador. `diff` compara contra una etiqueta `platform-v<X.Y.Z>` del repositorio de
+la plataforma y falla con código `1` si no existe, en lugar de inventar un destino.
+
 ## Puesta en marcha
 
 ```bash
@@ -73,11 +78,11 @@ empaqueta los paquetes del monorepo como `.tgz` y añade `pnpm.overrides` locale
 
 ## Actualizar una aplicación generada
 
-`saint333 doctor` y `saint333 outdated` ya están disponibles y son de solo lectura: informan del
-estado de los metadatos, de los archivos que tocaste, de las migraciones no declaradas y de los
-paquetes con actualización disponible. `diff` y `upgrade` son el resto de Fase 6 y **todavía no
-están implementados**. Mientras tanto, no se regenera encima de un proyecto con contenido. Para
-incorporar cambios:
+`saint333 doctor`, `saint333 outdated` y `saint333 diff` ya están disponibles y son de solo lectura:
+informan del estado de los metadatos, de los archivos que tocaste, de las migraciones no declaradas,
+de los paquetes con actualización disponible y de qué cambiaría una actualización a una versión de
+la plataforma. `upgrade` (aplicar ese plan) es el resto de Fase 6 y **todavía no está implementado**.
+Mientras tanto, no se regenera encima de un proyecto con contenido. Para incorporar cambios:
 
 1. Genera una composición nueva en otro directorio y compara.
 2. Copia los archivos que correspondan o aplica la migración nueva con `pnpm db:migrate`.

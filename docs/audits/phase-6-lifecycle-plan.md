@@ -7,7 +7,7 @@
 - **ADR:** 033 (metadatos), 034 (ownership y merge), 035 (migraciones y recuperación),
   036 (versionado y compatibilidad), todos en estado *Aceptado*.
 - **Estado:** aprobado. Las seis decisiones de §12 están resueltas (2026-12-09).
-- **Ejecución:** F6.1 (T6.1–T6.3) y F6.2 (T6.4–T6.7) completadas el 2026-12-09.
+- **Ejecución:** F6.1 (T6.1–T6.3), F6.2 (T6.4–T6.7) y F6.3 (T6.8–T6.11) completadas el 2026-12-09.
 
 ## 1. Principios
 
@@ -378,7 +378,17 @@ detectada, paquetes al día frente a GitHub Packages y `--offline` sin consultar
 | T6.8 | Materializar la versión destino (`git archive` del tag) | — | Tag inexistente | Integración con repo temporal | Sin tag → código 1 sin escribir |
 | T6.9 | Árbol "theirs" en memoria con `planGeneration` | T6.8 | Divergencia con el generador real | Integración: mismo árbol que una generación limpia | Árbol idéntico al de una generación limpia |
 | T6.10 | Clasificación de tres vías (10 casos) | T6.9 | Errores de clasificación | Unit exhaustivo por caso | Los 10 casos cubiertos y deterministas |
-| T6.11 | `diff` y `upgrade --dry-run/--check` | T6.10 | — | Integración | Cero escrituras verificadas por hash del árbol |
+| T6.11 | `diff` (y `upgrade --dry-run/--check`) | T6.10 | — | Integración | Cero escrituras verificadas por hash del árbol |
+
+Estado: **T6.8–T6.10 y `diff` de T6.11 completadas**. `upgrade --dry-run/--check` se cierra en F6.4
+junto a `upgrade`: sus dos modos son la misma operación sin escribir, no tiene sentido duplicarla.
+Verificado sobre una app generada: app intacta → «ya está al día»; `README.md` personalizado →
+«conservar tus cambios»; archivo borrado → «conservar tus borrados»; archivo borrado y modificado en
+el destino → conflicto; versión inexistente → código `1` sin escribir.
+
+Hallazgo corregido en esta subfase: el generador copiaba el fin de línea del repositorio, de modo
+que la línea base por hash dependía de `core.autocrlf` y el árbol destino de un tag no coincidía con
+una generación limpia. Ahora todo el proyecto se escribe con LF.
 
 ### F6.4 — Aplicación segura
 
