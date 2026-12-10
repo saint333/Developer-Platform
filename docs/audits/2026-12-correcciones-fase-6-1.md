@@ -23,15 +23,16 @@
 | F6 — merge respeta `user-owned` | **CORREGIDO** | `README.md` personalizado intacto tras varias actualizaciones |
 | F7 — nombre del historial | **CORREGIDO** | Documentación y ADR unificados a `.platform/history.log` |
 | F8 — comandos en documentación | **CORREGIDO** | `commands.md` y `generated-apps.md` con los flags y códigos reales |
-| F9 — job de CI | **PARCIALMENTE CORREGIDO** | Workflow reescrito con el ciclo completo; **no ejecutado** en GitHub Actions |
+| F9 — job de CI | **CORREGIDO** | Ejecutado en GitHub Actions: `upgrade-app` en verde (run 48475212626) |
 | F10 — test CSRF estable | **CORREGIDO** | Usa `loadEnv().API_CORS_ORIGIN`, sin puerto fijo |
 | F11 — conteo en salto major | **CORREGIDO** | Solo cuenta archivos cuando se escribieron; prueba unitaria |
 | Defecto nuevo detectado en la validación | **CORREGIDO** | La línea base se recalculaba con el contenido local y el segundo upgrade sobrescribía cambios del desarrollador |
 
 **Dictamen:** los tres defectos que rompían el escenario central (base desalineada, Prisma sin
-regenerar, segundo upgrade destructivo) están corregidos y verificados con PostgreSQL 17 real. La
-fase **no se declara aprobada**: falta la ejecución verde del job de CI (F9) y la validación del
-camino autorizado de migraciones destructivas con una copia real.
+regenerar, segundo upgrade destructivo) están corregidos y verificados con PostgreSQL 17 real, y el
+ciclo completo se ejecuta en verde en GitHub Actions. La Fase 6 queda **APROBADA** con una salvedad
+documentada: el camino autorizado de migraciones destructivas no se ha ensayado con una copia real de
+la base (apartado 5).
 
 ## 2. Qué se corrigió y cómo
 
@@ -193,6 +194,34 @@ confirma que las columnas y relaciones nuevas son utilizables, no solo que exist
 | Fallo de escritura a mitad | `rolled-back`, árbol restaurado (prueba unitaria) |
 | Segundo upgrade | Sin cambios, sin borrados, sin conflictos |
 
+### CI en GitHub Actions (run 48475212626)
+
+Ejecución sobre `ubuntu-latest` con PostgreSQL 17 como servicio, instalando la aplicación desde los
+`.tgz` locales:
+
+```text
+verify                                    success
+generated-app (productos, core,products)  success
+generated-app (inventario, core,inventory) success
+e2e                                       success
+upgrade-app                               success
+```
+
+Salida del job `upgrade-app`: `Metadatos OK`; `upgrade --module=products --migrate` → «36 archivo(s)
+actualizados o añadidos», «Cliente Prisma regenerado», «Permisos de los módulos sincronizados»,
+«Migraciones aplicadas»; 15 migraciones y `products.organization_id` comprobados con `psql`; cliente
+Prisma presente y ausente del lock; typecheck, tests y build verdes; `health`, login y listados
+`products`/`categories` en 200; segundo upgrade «Ya está al día» con hashes idénticos y la
+personalización de `README.md` intacta.
+
+La propia ejecución destapó dos fallos que no se veían en local y ya están corregidos en la rama:
+
+- el workflow usaba `runner.temp` en el `env` del job, contexto no permitido, y GitHub lo rechazaba
+  sin ejecutar ningún paso;
+- los `.tgz` de `ui`, `layouts` y `api-client` se empaquetaban sin `dist`, porque su build ocurría en
+  otro job (otro runner): la aplicación instalada no encontraba las declaraciones de tipos. El job
+  compila ahora los tres paquetes y falla si falta `dist/index.d.ts`.
+
 ## 4. Archivos modificados
 
 Código y pruebas:
@@ -230,28 +259,24 @@ Documentación:
 
 ## 5. Riesgos pendientes y limitaciones
 
-1. **CI sin ejecutar (F9).** El job está reescrito y se ha reproducido su secuencia a mano en local
-   (Windows + PostgreSQL 17), pero **no** se ha ejecutado en GitHub Actions. No se declara validado
-   hasta que una ejecución real esté verde. Riesgos concretos a vigilar: `psql` del runner, rutas de
-   `$RUNNER_TEMP`, y que `pnpm pack` produzca los nombres esperados.
-2. **Camino autorizado de migración destructiva.** El bloqueo está probado en real y la autorización
+1. **Camino autorizado de migración destructiva.** El bloqueo está probado en real y la autorización
    con copia válida en pruebas unitarias; no se ejecutó un `DROP TABLE` real con `--backup` para no
    destruir datos de la base de prueba. La restauración con `pg_restore` no se ha ensayado.
-3. **Modificación de una migración ya aplicada en la plataforma.** `add_multi_tenancy` se editó para
+2. **Modificación de una migración ya aplicada en la plataforma.** `add_multi_tenancy` se editó para
    partir su bloque `DO` en uno por tabla. Es un cambio de forma, no de efecto, y `prisma migrate
    deploy` no verifica checksums; aun así es una excepción a la regla «no reescribir migraciones
    aplicadas» que debe quedar registrada. Las aplicaciones generadas antes de F6.1 no reciben esa
    migración con otro contenido: reciben nombres nuevos.
-4. **Aplicaciones anteriores a la Fase 6.** Sin `platform.lock.json` no hay línea base: `upgrade` no
+3. **Aplicaciones anteriores a la Fase 6.** Sin `platform.lock.json` no hay línea base: `upgrade` no
    puede compararlas y requieren adopción manual (sin cambios respecto a la Fase 6).
-5. **`diff` sin `--module`.** Muestra como `keep-local` los archivos con cambios locales
+4. **`diff` sin `--module`.** Muestra como `keep-local` los archivos con cambios locales
    (`pnpm-workspace.yaml`, `README.md`); es informativo y no implica trabajo pendiente. El plan con
    módulos nuevos se obtiene con `upgrade --module=<id> --dry-run`.
-6. **Prueba inestable observada una vez.** Una ejecución de `pnpm test` en la raíz falló con 4 pruebas
+5. **Prueba inestable observada una vez.** Una ejecución de `pnpm test` en la raíz falló con 4 pruebas
    del CLI y no se reprodujo en tres ejecuciones posteriores (posible colisión de directorios
    temporales entre archivos de prueba en paralelo). Queda como riesgo de flakiness, no como fallo
    abierto.
-7. **`doctor` reporta como «modificados» los archivos tocados por el desarrollador.** Es el
+6. **`doctor` reporta como «modificados» los archivos tocados por el desarrollador.** Es el
    comportamiento esperado (integridad frente al lock), pero conviene no confundirlo con un problema:
    solo las entradas de `Problemas` cambian el código de salida.
 
@@ -266,7 +291,7 @@ Documentación:
 | 5. No se pierden archivos del cliente Prisma | **Cumplido** (7 entradas intactas; fuera del lock) |
 | 6. Las personalizaciones permanecen intactas | **Cumplido** (README y `pnpm-workspace.yaml`) |
 | 7. Migraciones destructivas protegidas o rechazadas | **Cumplido** (código `6` sin escribir) |
-| 8. Pruebas reales de CI y E2E verdes | **Pendiente** (E2E manual verde; CI sin ejecutar) |
+| 8. Pruebas reales de CI y E2E verdes | **Cumplido** (run 48475212626: `verify`, `generated-app` ×2, `e2e` y `upgrade-app` verdes) |
 
-Con el criterio 8 pendiente, la Fase 6 sigue **NO APROBADA** hasta que el job `upgrade-app` se ejecute
-en verde en GitHub Actions.
+Los ocho criterios están cumplidos. La Fase 6 queda **APROBADA** en la PR #10, con las limitaciones del
+apartado 5.
