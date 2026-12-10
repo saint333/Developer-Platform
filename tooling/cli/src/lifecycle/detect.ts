@@ -8,7 +8,7 @@ import {
 } from "@saint333/module-catalog";
 import { GenerationError } from "../generation/paths.js";
 import { sha256 } from "./hash.js";
-import { LOCK_FILE, parsePlatformLock, type PlatformLock } from "./lock.js";
+import { LOCK_FILE, isDerivedPath, parsePlatformLock, type PlatformLock } from "./lock.js";
 
 /**
  * Detección y lectura del estado de una aplicación generada (ADR 033).
@@ -80,12 +80,12 @@ export function listProjectFiles(root: string): string[] {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const relative = prefix.length > 0 ? `${prefix}/${entry.name}` : entry.name;
       if (entry.isDirectory()) {
-        if (!IGNORED_DIRS.has(entry.name)) {
+        if (!IGNORED_DIRS.has(entry.name) && !isDerivedPath(relative)) {
           walk(join(dir, entry.name), relative);
         }
         continue;
       }
-      if (!entry.isFile() || IGNORED_FILES.has(entry.name)) {
+      if (!entry.isFile() || IGNORED_FILES.has(entry.name) || isDerivedPath(relative)) {
         continue;
       }
       // `.env` y sus variantes locales no se versionan; `.env.example` sí forma parte del proyecto.

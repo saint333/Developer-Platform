@@ -15,10 +15,12 @@ import { formatUpgradeResult, upgradeApp } from "./lifecycle/upgrade.js";
  *   saint333 outdated [--json] [--offline] [--dir <ruta>]
  *   saint333 diff     [--to <X.Y.Z>] [--json] [--dir <ruta>]
  *   saint333 upgrade  [--to <X.Y.Z>] [--module <id>]... [--dry-run|--check] [--migrate]
- *                     [--allow-major] [--json] [--dir <ruta>]
+ *                     [--backup <archivo>|--allow-destructive] [--allow-major] [--json]
+ *                     [--dir <ruta>]
  *
- * Códigos: 0 correcto o ya al día, 1 uso o metadatos inválidos, 2 escritura fallida y revertida,
- * 3 conflictos (sin sobrescribir), 4 salto de versión mayor sin `--allow-major`, 5 migración fallida.
+ * Códigos: 0 correcto o ya al día, 1 uso o metadatos inválidos, 2 escritura fallida y revertida
+ * (o paso posterior fallido), 3 conflictos (sin sobrescribir), 4 salto de versión mayor sin
+ * `--allow-major`, 5 migración fallida o esquema desalineado, 6 migración destructiva sin copia.
  */
 
 const USAGE = [
@@ -26,7 +28,8 @@ const USAGE = [
   "     saint333 outdated [--json] [--offline] [--dir <ruta>]",
   "     saint333 diff     [--to <X.Y.Z>] [--json] [--dir <ruta>]",
   "     saint333 upgrade  [--to <X.Y.Z>] [--module <id>]... [--dry-run|--check] [--migrate]",
-  "                       [--allow-major] [--json] [--dir <ruta>]",
+  "                       [--backup <archivo>|--allow-destructive] [--allow-major] [--json]",
+  "                       [--dir <ruta>]",
   "",
   "Comandos de ciclo de vida de una aplicación generada.",
   "  doctor     Estado de metadatos, integridad, migraciones y problemas.",
@@ -52,6 +55,8 @@ function main(argv: string[]): number {
     "dry-run": boolean;
     check: boolean;
     "allow-major": boolean;
+    backup?: string;
+    "allow-destructive": boolean;
   };
   try {
     const parsed = parseArgs({
@@ -68,6 +73,8 @@ function main(argv: string[]): number {
         "dry-run": { type: "boolean", default: false },
         check: { type: "boolean", default: false },
         "allow-major": { type: "boolean", default: false },
+        backup: { type: "string" },
+        "allow-destructive": { type: "boolean", default: false },
       },
     });
     values = {
@@ -80,6 +87,8 @@ function main(argv: string[]): number {
       "dry-run": parsed.values["dry-run"],
       check: parsed.values.check,
       "allow-major": parsed.values["allow-major"],
+      backup: parsed.values.backup,
+      "allow-destructive": parsed.values["allow-destructive"],
     };
   } catch (error) {
     process.stderr.write(
@@ -148,6 +157,8 @@ function main(argv: string[]): number {
         extraModules: values.module,
         migrate: values.migrate,
         allowMajor: values["allow-major"],
+        backup: values.backup,
+        allowDestructive: values["allow-destructive"],
       });
       process.stdout.write(
         values.json ? `${JSON.stringify(result, null, 2)}\n` : formatUpgradeResult(result),
@@ -157,6 +168,7 @@ function main(argv: string[]): number {
         case "applied":
           return 0;
         case "rolled-back":
+        case "post-step-failed":
           return 2;
         case "conflicts":
           return 3;
@@ -164,6 +176,8 @@ function main(argv: string[]): number {
           return 4;
         case "migration-failed":
           return 5;
+        case "destructive-blocked":
+          return 6;
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

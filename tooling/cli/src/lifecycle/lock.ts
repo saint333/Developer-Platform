@@ -83,6 +83,26 @@ export function isMetadataPath(path: string): boolean {
 }
 
 /**
+ * Artefactos derivados: los produce una herramienta (Prisma, Next, TypeScript, Turborepo) y no
+ * son código fuente de la aplicación. Nunca entran en el lock ni en la línea base: si entraran,
+ * un `prisma generate` o un build aparecerían como cambios del desarrollador y el siguiente
+ * `upgrade` los trataría como archivos gestionados (F3/F4, ADR 037).
+ */
+const DERIVED_DIRECTORIES: readonly string[] = [
+  "apps/api/src/infrastructure/prisma/generated",
+  ".turbo",
+];
+
+const DERIVED_FILES: ReadonlySet<string> = new Set(["apps/web/next-env.d.ts", ".eslintcache"]);
+
+export function isDerivedPath(path: string): boolean {
+  if (DERIVED_FILES.has(path) || path.endsWith(".tsbuildinfo")) {
+    return true;
+  }
+  return DERIVED_DIRECTORIES.some((dir) => path === dir || path.startsWith(`${dir}/`));
+}
+
+/**
  * Construye el lock y la línea base a partir del proyecto ya compuesto en memoria.
  *
  * El orden es determinista (archivos y blobs ordenados por ruta y por hash), de modo que dos
@@ -92,7 +112,7 @@ export function buildLock(input: BuildLockInput): BuiltLock {
   const files: Record<string, LockedFile> = {};
   const blobs = new Map<string, string>();
   for (const file of [...input.files].sort((left, right) => left.path.localeCompare(right.path))) {
-    if (isMetadataPath(file.path)) {
+    if (isMetadataPath(file.path) || isDerivedPath(file.path)) {
       continue;
     }
     const digest = sha256(file.content);

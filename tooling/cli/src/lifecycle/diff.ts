@@ -1,8 +1,9 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { planProjectTree } from "../generate.js";
+import { splitSqlStatements } from "../generation/migrations.js";
 import { GenerationError, findRepoRoot } from "../generation/paths.js";
 import { listProjectFiles, readApp, type AppConfig } from "./detect.js";
 import { BASELINE_DIR, LOCK_FILE, isMetadataPath, parsePlatformLock, type PlatformLock } from "./lock.js";
@@ -31,6 +32,8 @@ export interface CollectedPlan {
   readonly lock: PlatformLock;
   /** Lock que produciría la generación del destino: versiones, módulos y migraciones. */
   readonly targetLock: PlatformLock;
+  /** Migraciones que la aplicación ya tiene y que la plataforma no reescribe (ADR 037). */
+  readonly preservedMigrations: readonly string[];
 }
 
 export interface DiffOptions {
@@ -54,6 +57,52 @@ function readBlob(root: string, sha: string): string | null {
 
 export function platformRepoRoot(): string {
   return findRepoRoot(dirname(fileURLToPath(import.meta.url)));
+}
+
+const MIGRATION_PATH = /^apps\/api\/prisma\/migrations\/([^/]+)\/migration\.sql$/;
+
+/**
+ * Sentencias que cambian el esquema de una migración. Los bloques `DO` son comprobaciones de
+ * integridad: no cuentan para decidir si una migración ya está cubierta por el historial local.
+ */
+export function schemaStatements(sql: string): string[] {
+  return splitSqlStatements(sql)
+    .filter((chunk) => chunk.terminated && !/\bDO\s+\$/.test(chunk.text))
+    .map((chunk) =>
+      chunk.text
+        .replace(/^\s*(?:--[^\n]*\n\s*)+/, "")
+        .replace(/\s+/g, " ")
+        .trim(),
+    )
+    .filter((statement) => statement.length > 0);
+}
+
+/**
+ * Migraciones que la aplicación ya tiene. Nunca se reescriben ni se eliminan: Prisma ya las
+ * registró como aplicadas y cambiar su contenido deja la base desalineada con el esquema.
+ */
+function localMigrations(appRoot: string): {
+  readonly names: readonly string[];
+  readonly statements: ReadonlySet<string>;
+} {
+  const dir = join(appRoot, "apps/api/prisma/migrations");
+  if (!existsSync(dir)) {
+    return { names: [], statements: new Set() };
+  }
+  const names = readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort();
+  const statements = new Set<string>();
+  for (const name of names) {
+    const file = join(dir, name, "migration.sql");
+    if (existsSync(file)) {
+      for (const statement of schemaStatements(lf(readFileSync(file, "utf8")) ?? "")) {
+        statements.add(statement);
+      }
+    }
+  }
+  return { names, statements };
 }
 
 export function collectPlan(appRoot: string, options: DiffOptions = {}): CollectedPlan {
@@ -105,6 +154,22 @@ export function collectPlan(appRoot: string, options: DiffOptions = {}): Collect
       }
     }
 
+    const local = localMigrations(appRoot);
+    const localNames = new Set(local.names);
+
+    // Una migración nueva cuyas sentencias ya están en el historial local no se añade: la
+    // aplicación antigua ya tiene ese esquema y volver a ejecutarla fallaría (ADR 037).
+    for (const [path, content] of [...latest]) {
+      const match = MIGRATION_PATH.exec(path);
+      if (!match?.[1] || localNames.has(match[1])) {
+        continue;
+      }
+      const statements = schemaStatements(content);
+      if (statements.length > 0 && statements.every((statement) => local.statements.has(statement))) {
+        latest.delete(path);
+      }
+    }
+
     const paths = new Set<string>([
       ...Object.keys(state.lock.files),
       ...latest.keys(),
@@ -112,15 +177,36 @@ export function collectPlan(appRoot: string, options: DiffOptions = {}): Collect
     ]);
 
     const entries: DiffEntry[] = [];
+    const preservedMigrations: string[] = [];
     for (const path of [...paths].sort()) {
       const localPath = join(appRoot, path);
       const ours = existsSync(localPath) ? lf(readFileSync(localPath, "utf8")) : null;
       const next = latest.get(path) ?? null;
       const recorded = state.lock.files[path];
       const base = recorded ? readBlob(appRoot, recorded.sha256) : null;
-      // Sin blob no hay ancestro: solo se puede comparar el resultado.
-      const kind =
-        recorded && base === null ? classifyWithoutBase(ours, next) : classifyMerge(base, ours, next);
+
+      let kind: MergeKind;
+      if (MIGRATION_PATH.test(path) && ours !== null) {
+        // Migración ya presente: inmutable. Ni se reescribe ni se elimina.
+        kind = ours === next ? "unchanged" : "keep-local";
+        if (ours !== next && next !== null) {
+          preservedMigrations.push(path);
+        }
+      } else if (recorded?.owner === "user-owned") {
+        // Código del desarrollador: nunca se sobrescribe ni se borra automáticamente.
+        kind =
+          ours !== null
+            ? "keep-local"
+            : base !== null
+              ? "keep-deleted"
+              : classifyMerge(base, ours, next);
+      } else {
+        // Sin blob no hay ancestro: solo se puede comparar el resultado.
+        kind =
+          recorded && base === null
+            ? classifyWithoutBase(ours, next)
+            : classifyMerge(base, ours, next);
+      }
       if (kind !== "unchanged") {
         entries.push({ path, kind });
       }
@@ -133,6 +219,7 @@ export function collectPlan(appRoot: string, options: DiffOptions = {}): Collect
       config: state.config,
       lock: state.lock,
       targetLock,
+      preservedMigrations,
     };
   } finally {
     target.cleanup();

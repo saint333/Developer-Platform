@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { listProjectFiles } from "./detect.js";
 import type { CollectedPlan, DiffEntry } from "./diff.js";
+import { sha256 } from "./hash.js";
 import { LOCK_FILE, buildLock, parsePlatformLock, serializeLock } from "./lock.js";
 import { HISTORY_FILE, applyUpgrade } from "./upgrade.js";
 
@@ -66,13 +67,21 @@ function planFor(
     readonly latest: Readonly<Record<string, string>>;
     readonly targetVersion?: string;
     readonly targetMigrations?: readonly string[];
+    readonly migrationSql?: Readonly<Record<string, string>>;
   },
 ): CollectedPlan {
   const lock = parsePlatformLock(readFileSync(join(root, LOCK_FILE), "utf8"));
+  const latest = new Map(Object.entries(input.latest));
+  for (const name of input.targetMigrations ?? []) {
+    latest.set(
+      `apps/api/prisma/migrations/${name}/migration.sql`,
+      input.migrationSql?.[name] ?? 'ALTER TABLE "Demo" ADD COLUMN "x" INTEGER;\n',
+    );
+  }
   return {
     targetVersion: input.targetVersion ?? "0.1.0",
     entries: input.entries,
-    latest: new Map(Object.entries(input.latest)),
+    latest,
     config: { name: "demo", template: "app", modules: ["auth"], tenancyMode: "multi" },
     lock,
     targetLock: {
@@ -84,6 +93,7 @@ function planFor(
         migrations: [...lock.database.migrations, ...(input.targetMigrations ?? [])],
       },
     },
+    preservedMigrations: [],
   };
 }
 
@@ -121,6 +131,24 @@ describe("applyUpgrade", () => {
     const blob = join(root, ".platform/baseline", lock.files["src/new.ts"]?.sha256 ?? "");
     expect(existsSync(blob)).toBe(true);
     expect(readFileSync(join(root, HISTORY_FILE), "utf8")).toContain("aplicados=1 eliminados=1");
+  });
+
+  it("guarda como ancestro la versión de la plataforma, no la modificación local (F4/F6)", () => {
+    const root = makeApp();
+    writeFileSync(join(root, "src/old.ts"), "export const tocado = 9;\n");
+    const target = "export const plataforma = 3;\n";
+    const plan = planFor(root, {
+      entries: [{ path: "src/old.ts", kind: "keep-local" }],
+      latest: { "src/old.ts": target },
+    });
+
+    applyUpgrade(root, plan);
+
+    // El archivo local no se toca y el siguiente merge compara contra el contenido del destino.
+    expect(readFileSync(join(root, "src/old.ts"), "utf8")).toBe("export const tocado = 9;\n");
+    const lock = parsePlatformLock(readFileSync(join(root, LOCK_FILE), "utf8"));
+    expect(lock.files["src/old.ts"]?.sha256).toBe(sha256(target));
+    expect(readFileSync(join(root, ".platform/baseline", sha256(target)), "utf8")).toBe(target);
   });
 
   it("no toca un conflicto y deja la versión de la plataforma al lado", () => {
@@ -166,7 +194,7 @@ describe("applyUpgrade", () => {
     expect(existsSync(join(root, ".platform/journal.json"))).toBe(false);
   });
 
-  it("rechaza un salto de versión mayor sin escribir", () => {
+  it("rechaza un salto de versión mayor sin escribir ni contar archivos (F11)", () => {
     const root = makeApp();
     const before = snapshot(root);
     const plan = planFor(root, {
@@ -178,7 +206,115 @@ describe("applyUpgrade", () => {
     const result = applyUpgrade(root, plan);
 
     expect(result.outcome).toBe("incompatible");
+    expect(result.applied).toEqual([]);
+    expect(result.deleted).toEqual([]);
     expect(snapshot(root)).toEqual(before);
+  });
+
+  it("bloquea una migración destructiva sin copia de seguridad (F5)", () => {
+    const root = makeApp();
+    const before = snapshot(root);
+    const plan = planFor(root, {
+      entries: [{ path: "src/old.ts", kind: "apply" }],
+      latest: { "src/old.ts": "export const x = 1;\n" },
+      targetMigrations: ["20260202000000_drop_demo"],
+      migrationSql: {
+        "20260202000000_drop_demo": 'DROP TABLE "Demo";\n',
+      },
+    });
+
+    let ran = false;
+    const result = applyUpgrade(root, plan, {
+      migrate: true,
+      runMigrations: () => {
+        ran = true;
+      },
+    });
+
+    expect(result.outcome).toBe("destructive-blocked");
+    expect(ran).toBe(false);
+    expect(snapshot(root)).toEqual(before);
+    expect(result.message).toContain("--backup");
+  });
+
+  it("acepta una migración destructiva con copia de seguridad existente (F5)", () => {
+    const root = makeApp();
+    const backup = join(root, "copia.dump");
+    writeFileSync(backup, "dump");
+    const plan = planFor(root, {
+      entries: [{ path: "src/old.ts", kind: "apply" }],
+      latest: { "src/old.ts": "export const x = 1;\n" },
+      targetMigrations: ["20260202000000_drop_demo"],
+      migrationSql: { "20260202000000_drop_demo": 'DROP TABLE "Demo";\n' },
+    });
+
+    const result = applyUpgrade(root, plan, {
+      migrate: true,
+      backup,
+      runMigrations: () => undefined,
+      runSchemaCheck: () => undefined,
+    });
+
+    expect(result.outcome).toBe("applied");
+    expect(result.migrated).toBe(true);
+    expect(result.warnings.join(" ")).toContain("destructivas autorizadas");
+  });
+
+  it("no declara éxito si la base no coincide con el esquema", () => {
+    const root = makeApp();
+    const plan = planFor(root, {
+      entries: [{ path: "src/old.ts", kind: "apply" }],
+      latest: { "src/old.ts": "export const x = 1;\n" },
+      targetMigrations: ["20260202000000_add_demo"],
+    });
+
+    const result = applyUpgrade(root, plan, {
+      migrate: true,
+      runMigrations: () => undefined,
+      runSchemaCheck: () => {
+        throw new Error("la base no coincide");
+      },
+    });
+
+    expect(result.outcome).toBe("migration-failed");
+    expect(result.message).toContain("no coincide con el esquema");
+  });
+
+  it("regenera el cliente Prisma cuando hay dependencias instaladas (F2)", () => {
+    const root = makeApp();
+    mkdirSync(join(root, "node_modules"), { recursive: true });
+    const plan = planFor(root, {
+      entries: [{ path: "src/old.ts", kind: "apply" }],
+      latest: { "src/old.ts": "export const x = 1;\n" },
+      targetMigrations: ["20260202000000_add_demo"],
+    });
+
+    let generated = 0;
+    const result = applyUpgrade(root, plan, {
+      migrate: true,
+      runMigrations: () => undefined,
+      runSchemaCheck: () => undefined,
+      runGenerate: () => {
+        generated += 1;
+      },
+    });
+
+    expect(result.outcome).toBe("applied");
+    expect(generated).toBe(1);
+    expect(result.warnings.join(" ")).toContain("Cliente Prisma regenerado");
+  });
+
+  it("avisa si no hay dependencias y no puede regenerar Prisma", () => {
+    const root = makeApp();
+    const plan = planFor(root, {
+      entries: [{ path: "src/old.ts", kind: "apply" }],
+      latest: { "src/old.ts": "export const x = 1;\n" },
+      targetMigrations: ["20260202000000_add_demo"],
+    });
+
+    const result = applyUpgrade(root, plan);
+    expect(result.outcome).toBe("applied");
+    expect(result.warnings.join(" ")).toContain("pnpm install");
   });
 
   it("anota las migraciones pendientes y falla con código de migración", () => {
