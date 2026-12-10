@@ -169,10 +169,16 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Construir CLI y catálogo
+      - name: Construir CLI, catálogo y paquetes publicables
         run: |
           pnpm --filter @saint333/module-catalog run build
           pnpm --filter @saint333/create-app run build
+          # Los .tgz se empaquetan en este mismo job: cada paquete debe tener su dist antes,
+          # porque no se compila al instalarse en la aplicación.
+          pnpm --filter @saint333/ui --filter @saint333/layouts --filter @saint333/api-client run build
+          for pkg in ui layouts api-client; do
+            test -f "packages/$pkg/dist/index.d.ts" || { echo "falta packages/$pkg/dist/index.d.ts"; exit 1; }
+          done
 
       # La versión destino es la propia etiqueta del commit: el plan compara contra el árbol
       # etiquetado, igual que hará el desarrollador contra una versión publicada. La etiqueta es
