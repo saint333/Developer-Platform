@@ -185,9 +185,10 @@ modelos, 29 migraciones): `docker compose -f docker-compose.prod.yml build` cons
 healthchecks en verde; las migraciones se aplicaron al arrancar; `db:seed` creó el administrador;
 login (200), `GET /products` (200), `POST /products` (201), `GET /reports/overview` (200) y
 `GET /sales` (200) funcionaron; tras `docker compose restart api` la sesión y el producto seguían
-existiendo. La imagen resultante es grande (~1,6 GB por servicio porque el runtime conserva el
-`node_modules` del monorepo y las dependencias de build); reducirla con `pnpm deploy` queda
-pendiente.
+existiendo. Las imágenes se redujeron con `pnpm deploy --prod --legacy` en la API y
+`output: "standalone"` en Next: 796 MB y 301 MB respectivamente, verificadas con el stack completo,
+reinicio y persistencia. La API conserva `prisma` y `tsx` en producción para migrar y sembrar desde
+el contenedor.
 
 Los paquetes `@saint333/*` se resolvieron con `.tgz` locales en `vendor/` y overrides de
 `pnpm-workspace.yaml` (`file:vendor/...`), sin credenciales de GitHub Packages.
@@ -214,6 +215,13 @@ resueltos y no se ocultan:
    completas ni en CI. Si vuelve a aparecer, conserva el log completo.
 5. **Directorio temporal de `diff`.** Resuelto: usa `mkdtempSync` y limpia en `finally`, por lo que
    dos `diff` concurrentes no comparten rutas.
+6. **Lifecycle desde npm.** `saint333 diff/upgrade` busca etiquetas `platform-v*` en la raíz de la
+   plataforma; una instalación npm no es un repositorio. El lifecycle se ejecuta desde el monorepo
+   (ADR 038). Además, `diff` falla si la etiqueta objetivo no contiene archivos nuevos del árbol
+   actual, como `common/metrics`; para comparar hay que crear una etiqueta nueva.
+7. **Observabilidad.** Las apps nuevas incluyen `GET /health/metrics` y `X-Request-Id`; las reglas de
+   alerta y el dashboard están versionados en `docs/development/observability/`, pero no se despliega
+   Prometheus/Alertmanager/Grafana ni hay trazas.
 
 ## Añadir o quitar módulos después
 

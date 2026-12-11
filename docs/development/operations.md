@@ -22,21 +22,22 @@ no necesita el monorepo en runtime.
 Estos SLO no incluyen frontend ni base de datos. No hay backend de trazas: la correlación se hace
 con `X-Request-Id` en logs (ADR 041).
 
-## Alertas mínimas (reglas de ejemplo, requieren Prometheus/Alertmanager externos)
+## Alertas y dashboard
 
-```yaml
-- alert: Api5xx
-  expr: sum(rate(http_requests_total{status=~"5.."}[5m])) / sum(rate(http_requests_total[5m])) > 0.02
-  for: 10m
-- alert: ApiLatenciaP95
-  expr: histogram_quantile(0.95, sum(rate(http_request_duration_ms_bucket[5m])) by (le)) > 0.5
-  for: 10m
-- alert: ApiNoLista
-  expr: up{job="api"} == 0
-  for: 2m
+Reglas versionadas y validadas con `promtool`:
+[`observability/prometheus-rules.yml`](observability/prometheus-rules.yml). Dashboard RED listo para
+importar: [`observability/grafana-dashboard.json`](observability/grafana-dashboard.json).
+
+```bash
+MSYS_NO_PATHCONV=1 docker run --rm --entrypoint promtool \
+  -v "$(pwd -W)/docs/development/observability:/rules:ro" \
+  prom/prometheus:v3.5.0 check rules /rules/prometheus-rules.yml
+# SUCCESS: 3 rules found
 ```
 
-No están desplegadas en el repositorio; son la configuración a llevar al sistema de monitorización.
+Las reglas y el dashboard viven en el repositorio, pero no se despliega Prometheus/Alertmanager ni
+Grafana: la plataforma expone las métricas y entrega la configuración; el scrape y las notificaciones
+son responsabilidad de la infraestructura de cada aplicación.
 
 ## Backup y restauración
 
