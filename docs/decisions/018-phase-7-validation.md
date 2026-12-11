@@ -35,3 +35,11 @@ La aplicación A necesita `warehouses` además de `inventory`, porque el catálo
 - La plantilla `app` sigue siendo un esqueleto mínimo: no incluye todavía componentes de los paquetes. Las apps de validación añaden ese código solo para comprobar los contratos. Enriquecer la plantilla queda para una fase posterior, si se decide.
 - Los módulos de negocio no están implementados en el backend. FASE 7 valida la configuración y el consumo de paquetes, no la lógica de negocio de cada módulo.
 - Las apps generadas no se publican ni se despliegan.
+
+## Adenda de cierre (2026-12-10)
+
+Esta fase sigue **completada** tal como se registró: no se renombra, no se reabre y sus criterios no
+cambian. El cierre formal de la Fase 6 (`docs/audits/2026-12-cierre-formal-fase-6.md`) solo deja
+constancia de que **no hay una fase siguiente definida**: cualquier incremento posterior debe tener
+nombre y alcance propios, y reabrir esta fase o reutilizar su nombre exige un ADR nuevo con criterios
+de aceptación actualizados. Esta adenda no inicia ningún trabajo nuevo.

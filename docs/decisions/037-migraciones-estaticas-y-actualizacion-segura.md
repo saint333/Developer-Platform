@@ -48,6 +48,15 @@ destino cuyas sentencias ya están en el historial local (comparadas por sentenc
 bloques `DO` de verificación), se descarta para no reaplicar columnas. El lock se reconstruye con las
 migraciones **reales** del proyecto.
 
+### 2.1 Excepción registrada
+
+La propia Fase 6.1 necesitó editar `20261204120000_add_multi_tenancy/migration.sql` para dividir su
+bloque `DO` de verificación en uno por tabla, porque el divisor atribuye sentencias por tabla. Fue un
+cambio de forma, no de semántica, y ya estaba aplicado en la base de desarrollo de la plataforma. La
+excepción, su efecto en `migrate dev` frente a `migrate deploy` y qué deben hacer las aplicaciones
+anteriores a Fase 6.1 están en ADR 035 §7. **No se autoriza ninguna otra edición de migraciones
+ya aplicadas.**
+
 ### 3. Los artefactos derivados quedan fuera del ownership
 
 `isDerivedPath` excluye del lock y de la línea base, en generación y en actualización:

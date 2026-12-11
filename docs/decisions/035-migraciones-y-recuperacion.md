@@ -29,8 +29,12 @@ el que Prisma ya usa; no se define un orden propio.
 
 - Pendientes: comparar `platform.lock.json → database.migrations` con las carpetas presentes y con
   `_prisma_migrations` en la base.
-- Deriva local: si el desarrollador editó `schema.prisma`, lo detecta el merge de tres vías (ADR 034);
-  si editó una migración aplicada, Prisma falla por checksum. No se reimplementa esa comprobación.
+- Deriva local: si el desarrollador editó `schema.prisma`, lo detecta el merge de tres vías (ADR 034).
+  Una migración ya aplicada que se edita no se detecta al aplicar: `prisma migrate deploy` no
+  reejecuta ni revalida el contenido de las migraciones registradas, mientras que `prisma migrate dev`
+  sí detecta la divergencia y puede pedir un reset del historial. Por eso la regla de §1 es una
+  política de la plataforma, no una comprobación delegada a Prisma, y el CLI trata cualquier migración
+  presente como inmutable (ADR 037 §2).
 - El plan de migraciones se calcula y se muestra; no se ejecuta durante `--dry-run`.
 
 ### 3. Aplicación
@@ -76,6 +80,33 @@ CLI (pendiente).
   modificó, no de la base de datos. Para la base se usa el archivo indicado con `--backup`.
 - No se implementa un comando `rollback`: la base se restaura con `pg_restore` desde una copia
   explícita, o se escribe una migración compensatoria.
+
+### 7. Excepción registrada: `20261204120000_add_multi_tenancy`
+
+La Fase 6.1 modificó una migración ya aplicada en la plataforma. Es la única excepción y queda
+registrada aquí y en ADR 037 §2.1.
+
+- **Qué se modificó:** `apps/api/prisma/migrations/20261204120000_add_multi_tenancy/migration.sql`.
+  El bloque `DO` único que sumaba las filas sin `organization_id` de doce tablas se dividió en un
+  bloque por tabla, cada uno con su propio `COUNT(*)` y su `RAISE EXCEPTION`.
+- **Por qué fue necesario:** el generador atribuye cada sentencia al módulo de la tabla que modifica
+  (ADR 037 §1). Un bloque con doce tablas no se puede atribuir a un módulo, y la migración debía poder
+  dividirse por composición sin cambiar su efecto.
+- **Alcance:** cambio de estructura y formato, no de semántica. Se comprueban las mismas filas con
+  las mismas condiciones y el mismo mensaje de error; no cambia el esquema ni los datos.
+- **Aplicaciones afectadas:** las generadas **antes de Fase 6.1** conservan el archivo anterior en su
+  repositorio; las generadas después reciben la versión dividida con nombres
+  `<origen>_<NN>_<módulo>`. `upgrade` no reescribe migraciones locales, así que una aplicación ya
+  desplegada no recibe este archivo.
+- **`migrate dev` frente a `migrate deploy`:** `deploy` no compara el contenido de las migraciones ya
+  registradas, así que el historial sigue siendo válido. `migrate dev` detecta que el archivo aplicado
+  cambió y puede pedir un reset; en una aplicación antigua, revisar el aviso antes de aceptarlo y usar
+  `migrate deploy` (lo que hace `saint333 upgrade --migrate`) para aplicar cambios.
+- **Qué deben hacer las aplicaciones anteriores a Fase 6.1:** seguir aplicando con `prisma migrate
+  deploy`, no editar la migración y, si necesitan el formato nuevo, esperar a una versión de la
+  plataforma que lo entregue con otro nombre, nunca una edición local.
+- **Esta excepción no autoriza a modificar futuras migraciones aplicadas.** Cualquier cambio de
+  esquema se publica como migración nueva (§1 y ADR 037 §2).
 
 ## Alternativas descartadas
 

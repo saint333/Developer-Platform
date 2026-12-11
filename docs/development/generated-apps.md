@@ -126,6 +126,20 @@ crea la copia de la base de datos por ti: la generas con
 recuperarla se usa `pg_restore`. La copia de `.platform/backup/` es solo de los archivos de código
 que la actualización modificó.
 
+#### Aplicaciones generadas antes de la Fase 6.1
+
+Aquellas aplicaciones conservan `20261204120000_add_multi_tenancy/migration.sql` con el bloque `DO`
+único y las migraciones con el nombre anterior. No es un error y no hay que editarlas:
+
+- `prisma migrate deploy` (y `saint333 upgrade --migrate`) no revalida el contenido de una migración
+  ya registrada, así que el historial sigue siendo válido.
+- `prisma migrate dev` puede detectar la diferencia y pedir un reset del historial. No lo aceptes para
+  «arreglar» la migración: los cambios se aplican con `migrate deploy`.
+- Los módulos nuevos llegan con nombres `<origen>_<NN>_<módulo>`; la migración antigua se conserva y
+  `upgrade` no la reescribe.
+- La edición de esa migración fue una excepción única de la Fase 6.1, registrada en ADR 035 §7. No se
+  autoriza a editar otras migraciones aplicadas.
+
 ### Cliente Prisma y permisos
 
 Cuando el esquema o las migraciones cambian y hay dependencias instaladas, `upgrade` ejecuta
@@ -157,6 +171,28 @@ Prisma), `*.tsbuildinfo`, `apps/web/next-env.d.ts`, `.next/`, `dist/`, `node_mod
 | `4` | Salto de versión mayor sin `--allow-major` |
 | `5` | Migración fallida o esquema desalineado |
 | `6` | Migración destructiva sin copia ni autorización |
+
+## Riesgos conocidos
+
+Documentados en el cierre formal de la Fase 6 (`docs/audits/2026-12-cierre-formal-fase-6.md`); no están
+resueltos y no se ocultan:
+
+1. **Restauración de metadatos.** La copia y el journal cubren los archivos del proyecto. Si falla la
+   escritura posterior de `platform.lock.json`, la línea base o `.platform/history.log` (por ejemplo,
+   disco lleno), el árbol queda actualizado pero los metadatos no, y el comando puede salir con `1`.
+   Se corrige volviendo a ejecutar `saint333 doctor` y `saint333 upgrade` para recalcularlos.
+2. **`pg_restore` sin ensayar.** El bloqueo de migraciones destructivas está probado y la autorización
+   con copia válida en pruebas unitarias, pero no se ha restaurado una base real desde un `--backup`.
+   Ensáyalo en un entorno desechable antes de un cambio destructivo en producción.
+3. **Cobertura de `diff.js`.** La clasificación del plan (migraciones inmutables, `user-owned` y
+   deduplicación) no tiene pruebas unitarias propias; la cubren las de `merge`/`upgrade` y el job
+   `upgrade-app` de CI. Un cambio ahí puede tardar en detectarse.
+4. **Prueba inestable no identificada.** Una ejecución de `pnpm test` en la raíz falló una vez con 4
+   pruebas del CLI; no se registraron sus nombres y no se ha reproducido en siete ejecuciones
+   completas ni en CI. Si vuelve a aparecer, conserva el log completo.
+5. **Directorio temporal fijo en `diff`.** El plan usa `tmpdir()/saint333-plan`, aunque hoy compone en
+   memoria y no escribe. Si esa composición empezara a escribir, dos `diff` en paralelo podrían
+   colisionar.
 
 ## Añadir o quitar módulos después
 

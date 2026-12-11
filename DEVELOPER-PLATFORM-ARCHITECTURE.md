@@ -114,8 +114,8 @@ Cada módulo expone solo su `index.ts`. El acceso a tablas de otro módulo está
 | 3 | Backend Core: auth, usuarios, roles, permisos, auditoría, notificaciones, archivos, Swagger, health | **Completada** (ADR 010 y ADR 011) |
 | 4 | Módulos de negocio: productos, categorías, variantes, clientes, proveedores, almacenes, inventario, compras, ventas, reportes | **Completada (ADR 019)**: catálogo, almacenes, inventario, variantes, clientes, proveedores, compras, ventas y reportes entregados (ADR 015, ADR 020, ADR 021, ADR 022, ADR 023, ADR 024 y ADR 025) |
 | 5 | Calidad y publicación: E2E, OpenAPI, cliente API, Changesets, publicación privada, CI/CD | **Completada**: OpenAPI, cliente, Changesets, CI, E2E y publicación (ADR 013 y ADR 016) |
-| 6 | CLI generador de proyectos | **Completada**: plantilla y módulos seleccionables, validación de dependencias y configuración inicial (ADR 017) |
-| 7 | Dos aplicaciones de validación (tienda de ropa y almacén de fábrica) | **Completada**: ambas generadas con el CLI, instaladas desde GitHub Packages, con typecheck y build correctos (ADR 018) |
+| 6 | CLI generador y ciclo de vida de las aplicaciones generadas | **Completada**: generador por composición (ADR 017 y ADR 029) y ciclo de vida con `doctor`, `outdated`, `diff` y `upgrade` (ADR 033–037); cierre formal en `docs/audits/2026-12-cierre-formal-fase-6.md` |
+| 7 | Dos aplicaciones de validación (tienda de ropa y almacén de fábrica) | **Completada**: ambas generadas con el CLI, instaladas desde GitHub Packages, con typecheck y build correctos (ADR 018). No hay fase siguiente definida: cualquier incremento nuevo necesita nombre y alcance propios, y reabrir esta fase exige un ADR |
 
 ### Criterios de aceptación de FASE 1
 
@@ -306,6 +306,38 @@ un catálogo propio. El detalle está en
 Verificado con dos composiciones reales (144 y 250 archivos) instaladas, migradas en PostgreSQL 17,
 con seed, typecheck, tests y build en verde. Informe: `docs/audits/phase-4-application-generator.md`.
 
+### Ciclo de vida de las aplicaciones generadas (ADR 033–037)
+
+Una aplicación generada nace con los metadatos que permiten actualizarla sin sobrescribir trabajo:
+`platform.lock.json` (versiones, migraciones, hash y ownership de cada archivo),
+`.platform/baseline/` (contenido de la plataforma de la última sincronización, deduplicado por hash)
+y `.platform/history.log`.
+
+| Comando | Función | Decisión |
+|---|---|---|
+| `saint333 doctor` | Integridad de metadatos, archivos tocados y migraciones no declaradas | ADR 033 |
+| `saint333 outdated` | Paquetes del lock frente a GitHub Packages, con riesgo patch/minor/major | ADR 036 |
+| `saint333 diff` | Plan de tres vías contra `platform-v<X.Y.Z>`; no escribe | ADR 034 |
+| `saint333 upgrade` | Aplica altas, bajas y actualizaciones sin conflicto; conflictos con `*.platform-new` y código `3` | ADR 034 y ADR 035 |
+
+Reglas que sostienen la seguridad del ciclo:
+
+- **Ownership:** `managed` sigue a la plataforma, `mergeable` se fusiona con `git merge-file` y
+  `user-owned` (hoy `README.md`) nunca se sobrescribe ni se borra (ADR 034).
+- **Migraciones inmutables:** el generador divide cada migración por módulo propietario y
+  `collectPlan` conserva cualquier migración presente de la aplicación (`keep-local`); añadir un
+  módulo añade migraciones, no reescribe las aplicadas (ADR 037).
+- **Destructivas:** `DROP TABLE`, `DROP COLUMN`, `TRUNCATE`, `DELETE FROM` y los cambios de tipo se
+  rechazan antes de escribir (código `6`) sin `--backup` válido o `--allow-destructive` (ADR 035).
+- **Recuperación:** copia de archivos en `.platform/backup/<marca>/` y journal con restauración del
+  árbol; la base se recupera con `pg_restore` desde una copia que aporta el desarrollador (ADR 035).
+- **Base de datos:** `--migrate` aplica con `prisma migrate deploy`, verifica la deriva, regenera el
+  cliente Prisma y sincroniza permisos solo con upserts (ADR 037).
+
+La garantía de restauración cubre los archivos del proyecto; el lock, la línea base y el historial se
+escriben después del bloque restaurado (riesgo conocido documentado en
+`docs/development/generated-apps.md`).
+
 ## 8. Diagramas adicionales
 
 Los diagramas de módulos de negocio (inventario, compras, ventas) se crearán en la FASE 4, cuando existan los módulos.
@@ -346,6 +378,11 @@ Los diagramas de módulos de negocio (inventario, compras, ventas) se crearán e
 | [030](docs/decisions/030-esm-paquetes-publicados.md) | ESM normalizado en los paquetes publicados | Aceptado |
 | [031](docs/decisions/031-cierre-identidad-composiciones.md) | Grupo de identidad y cierre de modelos | Aceptado |
 | [032](docs/decisions/032-distribucion-cli.md) | Distribución del CLI desde el repositorio | Aceptado |
+| [033](docs/decisions/033-metadatos-ciclo-vida.md) | Metadatos y ciclo de vida de las aplicaciones generadas | Aceptado |
+| [034](docs/decisions/034-ownership-y-merge.md) | Ownership de archivos y merge de tres vías | Aceptado |
+| [035](docs/decisions/035-migraciones-y-recuperacion.md) | Migraciones incrementales y recuperación | Aceptado |
+| [036](docs/decisions/036-versionado-compatibilidad.md) | Versionado y compatibilidad de plataforma y módulos | Aceptado |
+| [037](docs/decisions/037-migraciones-estaticas-y-actualizacion-segura.md) | Migraciones estáticas y actualización segura | Aceptado |
 
 ## 10. Pendientes (no decididos)
 

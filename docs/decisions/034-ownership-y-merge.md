@@ -27,11 +27,15 @@ personalizado ni eliminar archivos modificados sin informar y obtener una decisi
 |---|---|---|
 | `managed` | Configuración e infraestructura que debe seguir a la plataforma (Docker, tsconfig, eslint, CI del proyecto) | Se actualiza si no fue modificado; si fue modificado → conflicto |
 | `mergeable` | Código generado que el desarrollador puede modificar (`schema.prisma`, `AppModule`, navegación, módulos de negocio, seed) | Merge de tres vías; conflicto si ambas partes cambiaron |
-| `user-owned` | Nace de la plataforma pero pasa a ser del desarrollador (README, `.env.example`) | Nunca se sobrescribe; solo se informa |
+| `user-owned` | Documentación que pasa a ser del desarrollador (hoy solo `README.md`) | Nunca se sobrescribe ni se borra; solo se informa |
 
-La clase se deriva del origen que ya conoce el generador (`plantilla:`, `transformado:`,
-`generado:`) más patrones de ruta, y se declara en `base.ts` y en los manifiestos. No se crea un
-archivo de configuración nuevo para esto.
+La clase se deriva de la ruta del archivo generado en `ownership.ts`: una lista explícita de archivos
+`managed`, un patrón para las migraciones y `mergeable` para el resto; `README.md` es el único
+`user-owned`. No se crea un archivo de configuración nuevo para esto.
+
+`.env.example` es `mergeable`, no `user-owned`: cada módulo nuevo añade variables y los secretos viven
+en `.env`, que no se versiona. Si el desarrollador lo modifica, el merge conserva sus cambios o marca
+conflicto, pero la plataforma puede añadir las variables nuevas.
 
 ### 2. Tabla de decisión
 

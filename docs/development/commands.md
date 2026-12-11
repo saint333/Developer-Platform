@@ -23,7 +23,7 @@ Todos los comandos se ejecutan desde la raíz del repositorio, salvo que se indi
 | `pnpm run dev` | Arranca `dev` de las apps y `tsc --watch` de `ui`, `layouts` y `api-client` (persistente) | Verificado: web en `:3000`, API en `:4000` (`GET /health` → 200) |
 | `pnpm run clean` | Limpia artefactos y `node_modules` | Definido; no ejecutado |
 | `pnpm --filter @saint333/create-app run build` | Compila el CLI generador a `tooling/cli/dist` | Verificado (ADR 017) |
-| `pnpm --filter @saint333/create-app run test` | Pruebas del generador (composición Prisma, migraciones, seed, `AppModule`, navegación, rutas seguras, escritura atómica, pruebas condicionales, matriz Tier 1 y ciclo de vida) | Verificado: 135 pruebas en 17 archivos |
+| `pnpm --filter @saint333/create-app run test` | Pruebas del generador (composición Prisma, migraciones, seed, `AppModule`, navegación, rutas seguras, escritura atómica, pruebas condicionales, matriz Tier 1 y ciclo de vida) | Verificado: 145 pruebas en 17 archivos |
 | `pnpm --filter @saint333/module-catalog run test` | Contrato, catálogo, resolver y verificación de manifiestos contra el repositorio | Verificado: 51 pruebas en 6 archivos |
 | `pnpm run test:scripts` | Pruebas de los scripts de empaquetado (`fix-esm-imports`) | Verificado: 4 pruebas |
 | `pnpm run check:esm` | Importa `ui`, `layouts` y `api-client` como ESM desde el workspace; `--packed` verifica también los `.tgz` (usar `node scripts/check-esm.mjs --packed`) | Verificado: 3 paquetes en workspace y empaquetados |
@@ -117,6 +117,7 @@ Para validar el artefacto sin publicar: `pnpm --filter @saint333/ui pack --pack-
 | `pnpm --filter @saint333/api run db:deploy` | Aplica migraciones pendientes sin generar nuevas (CI y despliegue) | Verificado |
 | `pnpm --filter @saint333/api run db:seed` | Crea permisos, rol `SUPER_ADMIN` y administrador | Verificado con `SEED_ADMIN_PASSWORD` definida; idempotente |
 | `pnpm --filter @saint333/api run db:seed:e2e` | Datos de las E2E del selector: segunda organización, membresía y almacén propio | Verificado; idempotente; requiere el seed previo |
+| `pnpm --filter @saint333/api run db:sync-permissions` | Solo upserts de permisos y de su asignación a `SUPER_ADMIN` (sin usuarios ni datos de negocio); lo usa `saint333 upgrade --migrate` | Verificado (ADR 037) |
 
 Los tests se separan por nombre de archivo (fase 1):
 
@@ -155,7 +156,7 @@ conforme al valor vigente de ADR 026.
 | Comando | Qué hace | Estado |
 |---|---|---|
 | `pnpm --filter @saint333/module-catalog run build` | Compila el paquete a `dist` | Verificado |
-| `pnpm --filter @saint333/module-catalog run test` | Contrato, validación, resolver, configuración, modos de tenancy e integridad de artefactos | Verificado: 5 archivos, 44 pruebas |
+| `pnpm --filter @saint333/module-catalog run test` | Contrato, validación, resolver, configuración, modos de tenancy e integridad de artefactos | Verificado: 6 archivos, 51 pruebas |
 | `pnpm --filter @saint333/module-catalog run typecheck` | Typecheck del paquete | Verificado |
 
 ## Contrato y cliente API

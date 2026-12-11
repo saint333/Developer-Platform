@@ -58,6 +58,24 @@ con formato inválido o sin ningún módulo con migraciones se rechaza antes de 
 - Un destino existente con contenido nunca se sobrescribe; uno vacío se publica de forma atómica.
 - `--validate-config` comprueba que la plantilla exista en `tooling/templates`.
 
+## Ciclo de vida (`saint333`)
+
+El binario `saint333` (mismo paquete, `tooling/cli/dist/saint333.js`) opera sobre una aplicación ya
+generada. No modifica nada del monorepo y se ejecuta dentro del proyecto:
+
+| Comando | Efecto |
+|---|---|
+| `saint333 doctor [--json] [--dir <ruta>]` | Estado de metadatos e integridad frente al lock; sale con `1` si hay problemas. |
+| `saint333 outdated [--offline]` | Compara los paquetes del lock con GitHub Packages y clasifica el riesgo. |
+| `saint333 diff [--to <X.Y.Z>]` | Plan de tres vías contra la etiqueta `platform-v<X.Y.Z>`; no escribe. |
+| `saint333 upgrade [--module <id>]... [--dry-run\|--check] [--migrate] [--backup <archivo>\|--allow-destructive] [--allow-major]` | Aplica el plan con copia previa, journal y restauración; con `--migrate` aplica migraciones, verifica el esquema, regenera Prisma y sincroniza permisos. |
+
+Códigos de salida: `0` correcto o al día, `1` uso o metadatos inválidos, `2` escritura fallida y
+revertida o paso posterior fallido, `3` conflictos, `4` major sin `--allow-major`, `5` migración
+o esquema desalineado, `6` migración destructiva sin copia ni autorización. El detalle del flujo,
+el ownership, las migraciones y los riesgos conocidos está en
+[Aplicaciones generadas](./generated-apps.md).
+
 ## Documentación relacionada
 
 - [Aplicaciones generadas](./generated-apps.md)
