@@ -5,8 +5,10 @@ import { afterEach, describe, expect, it } from "vitest";
 import { listProjectFiles } from "./detect.js";
 import type { CollectedPlan, DiffEntry } from "./diff.js";
 import { sha256 } from "./hash.js";
+import { JOURNAL_FILE } from "./journal.js";
 import { LOCK_FILE, buildLock, parsePlatformLock, serializeLock } from "./lock.js";
-import { HISTORY_FILE, applyUpgrade } from "./upgrade.js";
+import { PROJECT_LOCK_FILE } from "./project-lock.js";
+import { HISTORY_FILE, applyUpgrade, recoverInterruptedUpgrade } from "./upgrade.js";
 
 const created: string[] = [];
 
@@ -239,8 +241,8 @@ describe("applyUpgrade", () => {
 
   it("acepta una migración destructiva con copia de seguridad existente (F5)", () => {
     const root = makeApp();
-    const backup = join(root, "copia.dump");
-    writeFileSync(backup, "dump");
+    const backup = join(root, "copia.sql");
+    writeFileSync(backup, "-- PostgreSQL database dump\nCREATE TABLE \"Demo\" ();\n");
     const plan = planFor(root, {
       entries: [{ path: "src/old.ts", kind: "apply" }],
       latest: { "src/old.ts": "export const x = 1;\n" },
@@ -251,6 +253,12 @@ describe("applyUpgrade", () => {
     const result = applyUpgrade(root, plan, {
       migrate: true,
       backup,
+      verifyBackup: () => ({
+        ok: true,
+        format: "plain-sql",
+        restoreVerified: true,
+        detail: "restauración comprobada en base temporal",
+      }),
       runMigrations: () => undefined,
       runSchemaCheck: () => undefined,
     });
@@ -258,6 +266,38 @@ describe("applyUpgrade", () => {
     expect(result.outcome).toBe("applied");
     expect(result.migrated).toBe(true);
     expect(result.warnings.join(" ")).toContain("destructivas autorizadas");
+  });
+
+  it("no autoriza una copia legible sin restauración verificada (AUD-005)", () => {
+    const root = makeApp();
+    const backup = join(root, "copia.sql");
+    writeFileSync(backup, "-- PostgreSQL database dump\nCREATE TABLE \"Demo\" ();\n");
+    const plan = planFor(root, {
+      entries: [{ path: "src/old.ts", kind: "apply" }],
+      latest: { "src/old.ts": "export const x = 1;\n" },
+      targetMigrations: ["20260202000000_drop_demo"],
+      migrationSql: { "20260202000000_drop_demo": 'DROP TABLE "Demo";\n' },
+    });
+    const before = snapshot(root);
+
+    const blocked = applyUpgrade(root, plan, {
+      migrate: true,
+      backup,
+      runMigrations: () => undefined,
+    });
+    expect(blocked.outcome).toBe("destructive-blocked");
+    expect(blocked.message).toContain("no se verificó una restauración");
+    expect(snapshot(root)).toEqual(before);
+
+    const explicit = applyUpgrade(root, plan, {
+      migrate: true,
+      backup,
+      allowDestructive: true,
+      runMigrations: () => undefined,
+      runSchemaCheck: () => undefined,
+    });
+    expect(explicit.outcome).toBe("applied");
+    expect(explicit.warnings.join(" ")).toContain("--allow-destructive");
   });
 
   it("no declara éxito si la base no coincide con el esquema", () => {
@@ -329,6 +369,9 @@ describe("applyUpgrade", () => {
     expect(pending.pendingMigrations).toEqual(["20260202000000_add_demo"]);
     expect(pending.migrated).toBe(false);
     expect(pending.message).toMatch(/--migrate/);
+    // El lock no declara aplicada una migración que no se ejecutó.
+    const lockAfterPending = parsePlatformLock(readFileSync(join(root, LOCK_FILE), "utf8"));
+    expect(lockAfterPending.database.migrations).toEqual([MIGRATION]);
 
     const failed = applyUpgrade(root, plan, {
       migrate: true,
@@ -338,6 +381,148 @@ describe("applyUpgrade", () => {
     });
     expect(failed.outcome).toBe("migration-failed");
     expect(failed.migrated).toBe(false);
+    expect(existsSync(join(root, JOURNAL_FILE))).toBe(true);
+    expect(parsePlatformLock(readFileSync(join(root, LOCK_FILE), "utf8")).database.migrations).toEqual([
+      MIGRATION,
+    ]);
+
+    const blocked = applyUpgrade(root, plan, { migrate: true });
+    expect(blocked.outcome).toBe("pending-recovery");
+    expect(blocked.applied).toEqual([]);
+  });
+
+  it("distingue una migración pendiente del lock y la aplica al reintentar con --migrate (AUD-001)", () => {
+    const root = makeApp();
+    const targetMigration = "20260202000000_add_demo";
+    let appliedInDatabase = [MIGRATION];
+    const readState = () => ({
+      known: true,
+      applied: appliedInDatabase,
+      pending: [targetMigration].filter((name) => !appliedInDatabase.includes(name)),
+      error: null,
+    });
+    const plan = planFor(root, {
+      entries: [{ path: "src/old.ts", kind: "apply" }],
+      latest: { "src/old.ts": "export const x = 1;\n" },
+      targetMigrations: [targetMigration],
+    });
+
+    const first = applyUpgrade(root, plan, { readMigrationState: readState });
+    expect(first.pendingMigrations).toEqual([targetMigration]);
+    expect(first.migrated).toBe(false);
+    const lockAfterFirst = parsePlatformLock(readFileSync(join(root, LOCK_FILE), "utf8"));
+    expect(lockAfterFirst.database.migrations).toEqual([MIGRATION]);
+
+    let ran = 0;
+    const second = applyUpgrade(root, plan, {
+      migrate: true,
+      readMigrationState: readState,
+      runMigrations: () => {
+        ran += 1;
+        appliedInDatabase = [...appliedInDatabase, targetMigration];
+      },
+      runSchemaCheck: () => undefined,
+    });
+
+    expect(ran).toBe(1);
+    expect(second.outcome).toBe("applied");
+    expect(second.pendingMigrations).toEqual([targetMigration]);
+    expect(second.migrated).toBe(true);
+    const lockAfterSecond = parsePlatformLock(readFileSync(join(root, LOCK_FILE), "utf8"));
+    expect(lockAfterSecond.database.migrations).toEqual([MIGRATION, targetMigration]);
+
+    const third = applyUpgrade(
+      root,
+      planFor(root, { entries: [], latest: {}, targetMigrations: [] }),
+      { readMigrationState: readState },
+    );
+    expect(third.outcome).toBe("up-to-date");
+  });
+
+  it("no inicia una actualización si otra mantiene el lock (AUD-003)", () => {
+    const root = makeApp();
+    mkdirSync(join(root, ".platform"), { recursive: true });
+    writeFileSync(
+      join(root, PROJECT_LOCK_FILE),
+      `${JSON.stringify({
+        schemaVersion: 1,
+        pid: process.pid,
+        host: "test-host",
+        createdAt: new Date().toISOString(),
+        root,
+        operationId: "other-operation",
+        generatorVersion: "0.0.0",
+      })}\n`,
+    );
+    const before = snapshot(root);
+    const plan = planFor(root, {
+      entries: [{ path: "src/old.ts", kind: "apply" }],
+      latest: { "src/old.ts": "export const x = 1;\n" },
+    });
+
+    const result = applyUpgrade(root, plan);
+
+    expect(result.outcome).toBe("locked");
+    expect(snapshot(root)).toEqual(before);
+  });
+
+  it("detecta un journal pendiente y restaura archivos antes de migrar (AUD-002/AUD-003)", () => {
+    const root = makeApp();
+    const backup = ".platform/backup/interrupted";
+    mkdirSync(join(root, backup, "src"), { recursive: true });
+    writeFileSync(join(root, backup, "src/old.ts"), "export const old = 1;\n");
+    writeFileSync(join(root, "src/old.ts"), "export const new = 2;\n");
+    mkdirSync(join(root, ".platform"), { recursive: true });
+    writeFileSync(
+      join(root, JOURNAL_FILE),
+      `${JSON.stringify({
+        schemaVersion: 2,
+        operationId: "interrupted",
+        fromVersion: "0.1.0",
+        toVersion: "0.2.0",
+        phase: "files-applied",
+        backup,
+        entries: [{ path: "src/old.ts", existed: true }],
+        pendingMigrations: [],
+        error: null,
+        updatedAt: new Date().toISOString(),
+      })}\n`,
+    );
+
+    const blocked = applyUpgrade(root, planFor(root, { entries: [], latest: {} }));
+    expect(blocked.outcome).toBe("pending-recovery");
+
+    const recovery = recoverInterruptedUpgrade(root);
+    expect(recovery.status).toBe("files-restored");
+    expect(readFileSync(join(root, "src/old.ts"), "utf8")).toBe("export const old = 1;\n");
+    expect(existsSync(join(root, JOURNAL_FILE))).toBe(false);
+  });
+
+  it("no revierte archivos si la base pudo migrar (recuperación manual)", () => {
+    const root = makeApp();
+    mkdirSync(join(root, ".platform"), { recursive: true });
+    writeFileSync(
+      join(root, JOURNAL_FILE),
+      `${JSON.stringify({
+        schemaVersion: 2,
+        operationId: "migration-failed",
+        fromVersion: "0.1.0",
+        toVersion: "0.2.0",
+        phase: "migration-failed",
+        backup: ".platform/backup/interrupted",
+        entries: [{ path: "src/old.ts", existed: true }],
+        pendingMigrations: ["20260202000000_add_demo"],
+        error: "P3018",
+        updatedAt: new Date().toISOString(),
+      })}\n`,
+    );
+    writeFileSync(join(root, "src/old.ts"), "export const migrated = 3;\n");
+
+    const recovery = recoverInterruptedUpgrade(root);
+
+    expect(recovery.status).toBe("manual-required");
+    expect(readFileSync(join(root, "src/old.ts"), "utf8")).toBe("export const migrated = 3;\n");
+    expect(existsSync(join(root, JOURNAL_FILE))).toBe(true);
   });
 
   it("no hace nada si no hay cambios", () => {

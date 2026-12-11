@@ -172,6 +172,14 @@ Prisma), `*.tsbuildinfo`, `apps/web/next-env.d.ts`, `.next/`, `dist/`, `node_mod
 | `5` | Migración fallida o esquema desalineado |
 | `6` | Migración destructiva sin copia ni autorización |
 
+## Perfil de producción generado
+
+El proyecto incluye `docker/Dockerfile.api`, `docker/Dockerfile.web` (multi-stage),
+`docker-compose.prod.yml`, `.dockerignore`, `.github/workflows/ci.yml`, healthchecks de API y
+frontend, scripts de migración/inicio, `.env.example` con `COOKIE_SECURE`/`TRUST_PROXY` y un README
+con el procedimiento. Las imágenes no se han construido ni arrancado en esta validación (requieren
+credenciales para los paquetes `@saint333/*`); no se afirma que el despliegue esté probado.
+
 ## Riesgos conocidos
 
 Documentados en el cierre formal de la Fase 6 (`docs/audits/2026-12-cierre-formal-fase-6.md`); no están
@@ -181,22 +189,24 @@ resueltos y no se ocultan:
    escritura posterior de `platform.lock.json`, la línea base o `.platform/history.log` (por ejemplo,
    disco lleno), el árbol queda actualizado pero los metadatos no, y el comando puede salir con `1`.
    Se corrige volviendo a ejecutar `saint333 doctor` y `saint333 upgrade` para recalcularlos.
-2. **`pg_restore` sin ensayar.** El bloqueo de migraciones destructivas está probado y la autorización
-   con copia válida en pruebas unitarias, pero no se ha restaurado una base real desde un `--backup`.
-   Ensáyalo en un entorno desechable antes de un cambio destructivo en producción.
+2. **Restauración automática pendiente.** El CLI valida el formato y, para custom/tar/directorio,
+   pide el índice a `pg_restore --list`; una copia sin restauración comprobada se rechaza salvo
+   `--allow-destructive`. Se restauró manualmente un `pg_dump -Fc` en una base temporal aislada
+   (1 organización, 11 migraciones), pero el CLI todavía no ejecuta esa restauración como paso
+   automático portable.
 3. **Cobertura de `diff.js`.** La clasificación del plan (migraciones inmutables, `user-owned` y
    deduplicación) no tiene pruebas unitarias propias; la cubren las de `merge`/`upgrade` y el job
    `upgrade-app` de CI. Un cambio ahí puede tardar en detectarse.
 4. **Prueba inestable no identificada.** Una ejecución de `pnpm test` en la raíz falló una vez con 4
    pruebas del CLI; no se registraron sus nombres y no se ha reproducido en siete ejecuciones
    completas ni en CI. Si vuelve a aparecer, conserva el log completo.
-5. **Directorio temporal fijo en `diff`.** El plan usa `tmpdir()/saint333-plan`, aunque hoy compone en
-   memoria y no escribe. Si esa composición empezara a escribir, dos `diff` en paralelo podrían
-   colisionar.
+5. **Directorio temporal de `diff`.** Resuelto: usa `mkdtempSync` y limpia en `finally`, por lo que
+   dos `diff` concurrentes no comparten rutas.
 
 ## Añadir o quitar módulos después
 
 Añadir es un caso de `upgrade`: `saint333 upgrade --module=products --migrate` copia los artefactos
 del módulo (según el manifiesto), actualiza el esquema compuesto, el seed, el `AppModule`, la
 navegación y `platform.config.json`, aplica las migraciones nuevas y regenera el cliente Prisma.
-Quitar un módulo no está soportado en esta fase (ADR 036).
+Quitar un módulo no está soportado por `upgrade`; el procedimiento manual y sus límites están en
+`docs/development/module-removal.md`.

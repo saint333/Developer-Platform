@@ -20,6 +20,7 @@
     "db:sync-permissions": "tsx prisma/seed.ts --permissions-only",
     "db:seed:e2e": "tsx prisma/e2e-organizations.ts",
     "db:check": "tsx scripts/check-db.ts",
+    "db:check-drift": "node -e \"if(!process.env.SHADOW_DATABASE_URL){console.error('SHADOW_DATABASE_URL es obligatoria para comprobar el drift de Prisma');process.exit(1)}\" && prisma migrate diff --from-migrations prisma/migrations --to-schema prisma/schema.prisma --exit-code",
     "openapi:export": "nest build && node dist/openapi/export.js"
   },
   "dependencies": {
@@ -36,6 +37,7 @@
     "argon2": "0.45.2",
     "cookie-parser": "^1.4.7",
     "dotenv": "17.2.3",
+    "helmet": "9.0.0",
     "nestjs-pino": "5.3.2",
     "passport": "0.7.0",
     "passport-jwt": "4.0.1",
@@ -46,10 +48,10 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@saint333/config-eslint": "workspace:*",
-    "@saint333/config-typescript": "workspace:*",
     "@nestjs/cli": "12.0.15",
     "@nestjs/testing": "12.6.3",
+    "@saint333/config-eslint": "workspace:*",
+    "@saint333/config-typescript": "workspace:*",
     "@types/cookie-parser": "^1.4.10",
     "@types/express": "5.0.6",
     "@types/jest": "^30.0.0",

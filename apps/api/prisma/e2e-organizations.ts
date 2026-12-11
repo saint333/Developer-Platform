@@ -27,7 +27,9 @@ async function main(): Promise<void> {
   const adminEmail = process.env["SEED_ADMIN_EMAIL"] ?? "admin@example.com";
   try {
     const user = await prisma.user.findUniqueOrThrow({ where: { email: adminEmail } });
-    const role = await prisma.role.findUniqueOrThrow({ where: { name: "SUPER_ADMIN" } });
+    const role = await prisma.role.findFirstOrThrow({
+      where: { name: "SUPER_ADMIN", isSystem: true },
+    });
 
     await prisma.organization.upsert({
       where: { id: NORTH_ORGANIZATION_ID },

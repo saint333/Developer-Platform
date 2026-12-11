@@ -11,6 +11,9 @@ const DEFAULT_ORGANIZATION_ID = "00000000-0000-4000-8000-000000000001";
 
 /** Permisos base `recurso.acción` (AGENTS §11). Los roles se configuran en datos. */
 const PERMISSIONS = [
+  { code: "organizations.read", description: "Ver la organización activa y sus miembros" },
+  { code: "organizations.manage", description: "Editar la organización y gestionar sus miembros" },
+  { code: "organizations.admin", description: "Crear, listar y suspender organizaciones (plataforma)" },
   { code: "users.read", description: "Listar y ver usuarios" },
   { code: "users.create", description: "Crear usuarios" },
   { code: "users.update", description: "Editar usuarios" },
@@ -45,6 +48,7 @@ const PERMISSIONS = [
   { code: "inventory.create_movement", description: "Registrar movimientos de inventario" },
   { code: "roles.read", description: "Ver roles y permisos" },
   { code: "roles.manage", description: "Crear roles y asignar permisos" },
+  { code: "permissions.create", description: "Crear permisos en el catálogo de plataforma" },
   { code: "audit.read", description: "Consultar auditoría" },
   { code: "files.upload", description: "Subir archivos" },
   { code: "files.read", description: "Ver archivos de cualquier usuario" },
@@ -62,11 +66,17 @@ async function syncPermissions(prisma: PrismaClient): Promise<{ id: string }> {
       prisma.permission.upsert({ where: { code: p.code }, update: {}, create: p }),
     ),
   );
-  const role = await prisma.role.upsert({
-    where: { name: "SUPER_ADMIN" },
-    update: {},
-    create: { name: "SUPER_ADMIN", description: "Acceso completo" },
+  // El nombre no es único global desde AUD-006: el rol de sistema se busca por su marca.
+  const existing = await prisma.role.findFirst({
+    where: { name: "SUPER_ADMIN", isSystem: true },
+    select: { id: true },
   });
+  const role =
+    existing ??
+    (await prisma.role.create({
+      data: { name: "SUPER_ADMIN", description: "Acceso completo", isSystem: true },
+      select: { id: true },
+    }));
   for (const permission of permissions) {
     await prisma.rolePermission.upsert({
       where: { roleId_permissionId: { roleId: role.id, permissionId: permission.id } },

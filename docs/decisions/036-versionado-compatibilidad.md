@@ -77,8 +77,16 @@ módulo de minor o major aplica sus migraciones; un patch no introduce migracion
   que lo modifica, no un paso opcional.
 - Las migraciones quedan ligadas a versiones de módulo, lo que permite planificar la actualización
   antes de aplicarla.
-- La versión de plataforma depende de un tag del repositorio (ADR 032); publicar el CLI eliminaría esa
-  dependencia y requeriría un ADR nuevo.
+- La versión de plataforma depende de un tag del repositorio (ADR 032); el lifecycle sigue
+  necesitando ese tag aunque el CLI se distribuya como paquete (ADR 038).
 - Las aplicaciones generadas no incluyen `pnpm-lock.yaml` (decisión de §12 del plan de Fase 6): la
   generación no instala dependencias. Las versiones exactas de framework y paquetes compartidos quedan
   fijadas en `package.json` y en `platform.lock.json`, y `doctor` advierte si falta el lockfile.
+
+## Addendum (2026-12-10)
+
+La línea base pasa a `0.1.0` en `PLATFORM_VERSION`, `GENERATOR_VERSION` y
+`tooling/cli/package.json`; la generación se distribuye como `@saint333/create-app` (ADR 038). Las
+reglas de este ADR no cambian: `diff` y `upgrade` siguen resolviendo `platform-vX.Y.Z` desde el
+repositorio hasta que exista un mecanismo de descarga de versiones empaquetadas. No se crea ninguna
+etiqueta ni release en este cambio.

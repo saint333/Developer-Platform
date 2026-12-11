@@ -3,7 +3,7 @@
 import { Button, ThemeToggle } from "@saint333/ui";
 import { DashboardLayout, type NavItem, type RenderLink } from "@saint333/layouts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BarChart3, LogOut, Receipt, ShoppingCart, Truck, Users } from "lucide-react";
+import { BarChart3, LogOut, Receipt, Settings, ShoppingCart, Truck, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -39,40 +39,55 @@ export function CommerceShell({ children }: { children: ReactNode }) {
 
 function CommerceFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { status, signOut } = useAuth();
+  const { status, signOut, can } = useAuth();
 
-  const navItems: NavItem[] = [
+  const entries: (NavItem & { permission: string })[] = [
     {
       label: "Clientes",
       href: "/customers",
       icon: Users,
       active: pathname.startsWith("/customers"),
+      permission: "customers.read",
     },
     {
       label: "Proveedores",
       href: "/suppliers",
       icon: Truck,
       active: pathname.startsWith("/suppliers"),
+      permission: "suppliers.read",
     },
     {
       label: "Compras",
       href: "/purchases",
       icon: ShoppingCart,
       active: pathname.startsWith("/purchases"),
+      permission: "purchases.read",
     },
     {
       label: "Ventas",
       href: "/sales",
       icon: Receipt,
       active: pathname.startsWith("/sales"),
+      permission: "sales.read",
     },
     {
       label: "Reportes",
       href: "/reports",
       icon: BarChart3,
       active: pathname.startsWith("/reports"),
+      permission: "reports.read",
+    },
+    {
+      label: "Organización",
+      href: "/settings/organization",
+      icon: Settings,
+      active: pathname.startsWith("/settings/organization"),
+      permission: "organizations.read",
     },
   ];
+  const navItems = entries.filter(
+    (item) => status !== "authenticated" || can(item.permission),
+  );
 
   const renderLink: RenderLink = (item, className) => {
     const Icon = item.icon;

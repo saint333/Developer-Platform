@@ -89,17 +89,33 @@ describe("FilesService acceso a archivos", () => {
   };
 
   function build() {
-    const prisma = {
+    const prisma: {
+      storedFile: {
+        findFirst: jest.Mock;
+        create: jest.Mock;
+        delete: jest.Mock;
+        findMany: jest.Mock;
+        count: jest.Mock;
+      };
+      $transaction: jest.Mock;
+    } = {
       storedFile: {
         findFirst: jest.fn().mockResolvedValue(file),
+        create: jest.fn().mockResolvedValue(file),
         delete: jest.fn().mockResolvedValue(file),
         findMany: jest.fn().mockResolvedValue([file]),
         count: jest.fn().mockResolvedValue(1),
       },
-      $transaction: jest.fn().mockResolvedValue([[file], 1]),
+      $transaction: jest.fn(),
     };
+    prisma.$transaction.mockImplementation((operation: unknown): Promise<unknown> => {
+      if (typeof operation !== "function") {
+        return Promise.resolve([[file], 1]);
+      }
+      return (operation as (client: typeof prisma) => Promise<unknown>)(prisma);
+    });
     const storage = {
-      save: jest.fn(),
+      save: jest.fn().mockResolvedValue(undefined),
       read: jest.fn().mockResolvedValue(Buffer.from("data")),
       delete: jest.fn().mockResolvedValue(undefined),
     };
@@ -137,6 +153,38 @@ describe("FilesService acceso a archivos", () => {
     await service.deleteForUser({ id: "other", organizationId: ORG, permissions: ["files.delete"] }, "f1");
     expect(storage.delete).toHaveBeenCalledWith("key-1");
     expect(prisma.storedFile.delete).toHaveBeenCalledWith({ where: { id: "f1" } });
-    expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: "file.deleted", organizationId: ORG }));
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "file.deleted", organizationId: ORG }),
+      expect.anything(),
+    );
+  });
+
+  it("compensa el archivo si falla la transacción de metadatos al subir", async () => {
+    const { service, prisma, storage } = build();
+    prisma.storedFile.create.mockRejectedValueOnce(new Error("db caída"));
+
+    await expect(
+      service.upload(ORG, "owner", {
+        originalName: "factura.pdf",
+        mimeType: "application/pdf",
+        sizeBytes: 11,
+        content: Buffer.from("%PDF-1.7 ok"),
+      }),
+    ).rejects.toThrow("db caída");
+
+    expect(storage.save).toHaveBeenCalledTimes(1);
+    expect(storage.delete).toHaveBeenCalledWith(expect.any(String));
+  });
+
+  it("restaura el contenido si falla el borrado en base de datos", async () => {
+    const { service, prisma, storage } = build();
+    prisma.storedFile.delete.mockRejectedValueOnce(new Error("db caída"));
+
+    await expect(
+      service.deleteForUser({ id: "other", organizationId: ORG, permissions: ["files.delete"] }, "f1"),
+    ).rejects.toThrow("db caída");
+
+    expect(storage.delete).toHaveBeenCalledWith("key-1");
+    expect(storage.save).toHaveBeenLastCalledWith({ key: "key-1", content: Buffer.from("data") });
   });
 });

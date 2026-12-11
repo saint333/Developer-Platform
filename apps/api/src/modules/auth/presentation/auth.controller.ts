@@ -37,6 +37,7 @@ import { TokenResponseDto } from "./dto/token-response.dto";
 import { LoginDto, LoginInput, loginSchema } from "./dto/login.dto";
 import { changePasswordSchema, type ChangePasswordInput } from "./dto/change-password.dto";
 import { SessionResponseDto } from "./dto/session-response.dto";
+import { SessionContextDto } from "./dto/session-context.dto";
 import { ZodValidationPipe } from "../../../common/pipes/zod-validation.pipe";
 
 export const REFRESH_COOKIE = "refresh_token";
@@ -89,6 +90,19 @@ export class AuthController {
     }
     res.clearCookie(REFRESH_COOKIE, { path: "/auth" });
     res.clearCookie(CSRF_COOKIE, { path: "/" });
+  }
+
+  @Get("session")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOkResponse({ type: SessionContextDto })
+  @ApiUnauthorizedResponse({ description: "Token ausente o no válido" })
+  session(@CurrentUser() user: AuthenticatedUser): SessionContextDto {
+    return Object.assign(new SessionContextDto(), {
+      userId: user.id,
+      organizationId: user.organizationId,
+      permissions: user.permissions,
+    });
   }
 
   @Get("sessions")

@@ -51,6 +51,10 @@ describe("PurchasesService", () => {
         update: jest.fn().mockResolvedValue(draft),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
+      purchaseLine: {
+        deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+        createMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
     };
     const prisma = {
       ...client,
@@ -119,13 +123,14 @@ describe("PurchasesService", () => {
 
   it("rechaza editar una compra que no está en borrador", async () => {
     const { service, prisma } = build();
-    prisma.purchase.findFirst.mockResolvedValue({ ...draft, status: "RECEIVED" });
+    prisma.purchase.updateMany.mockResolvedValue({ count: 0 });
     await expect(service.update(ORG, "pu1", { notes: "x" }, "admin")).rejects.toBeInstanceOf(
       ConflictException,
     );
+    expect(prisma.purchaseLine.deleteMany).not.toHaveBeenCalled();
   });
 
-  it("reemplaza las líneas al actualizar un borrador", async () => {
+  it("reemplaza las líneas de un borrador solo tras reclamarlo con estado DRAFT", async () => {
     const { service, prisma, audit } = build();
     await service.update(
       ORG,
@@ -133,25 +138,34 @@ describe("PurchasesService", () => {
       { lines: [{ productId: "p2", quantity: 2, unitCost: 3 }] },
       "admin",
     );
-    expect(prisma.purchase.update).toHaveBeenCalledWith(
+    expect(prisma.purchase.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { organizationId_id: { organizationId: ORG, id: "pu1" } },
-        data: expect.objectContaining({
-          lines: {
-            deleteMany: {},
-            create: [{ productId: "p2", quantity: 2, unitCost: new Prisma.Decimal(3) }],
-          },
-        }) as unknown,
+        where: { id: "pu1", organizationId: ORG, status: "DRAFT" },
       }),
     );
+    expect(prisma.purchaseLine.deleteMany).toHaveBeenCalledWith({
+      where: { organizationId: ORG, purchaseId: "pu1" },
+    });
+    expect(prisma.purchaseLine.createMany).toHaveBeenCalledWith({
+      data: [
+        {
+          organizationId: ORG,
+          purchaseId: "pu1",
+          productId: "p2",
+          quantity: 2,
+          unitCost: new Prisma.Decimal(3),
+        },
+      ],
+    });
     expect(audit.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: "purchase.updated", organizationId: ORG }),
+      expect.anything(),
     );
   });
 
   it("recibe la compra con una entrada de inventario por línea", async () => {
     const { service, prisma, inventory, audit } = build();
-    prisma.purchase.findFirstOrThrow.mockResolvedValue({ ...draft, status: "RECEIVED" });
+    prisma.purchase.findFirst.mockResolvedValue({ ...draft, status: "RECEIVED" });
     await service.receive(ORG, "pu1", "admin");
     expect(inventory.createMovementBatch).toHaveBeenCalledWith(
       ORG,
@@ -184,7 +198,7 @@ describe("PurchasesService", () => {
   it("no vuelve a generar inventario si la compra ya está recibida", async () => {
     const { service, prisma, inventory } = build();
     prisma.purchase.updateMany.mockResolvedValue({ count: 0 });
-    prisma.purchase.findFirstOrThrow.mockResolvedValue({ ...draft, status: "RECEIVED" });
+    prisma.purchase.findFirst.mockResolvedValue({ ...draft, status: "RECEIVED" });
     await service.receive(ORG, "pu1", "admin");
     expect(inventory.createMovementBatch).not.toHaveBeenCalled();
   });
@@ -192,9 +206,9 @@ describe("PurchasesService", () => {
   it("no recibe ni cancela compras en estados inválidos", async () => {
     const { service, prisma } = build();
     prisma.purchase.updateMany.mockResolvedValue({ count: 0 });
-    prisma.purchase.findFirstOrThrow.mockResolvedValue({ ...draft, status: "CANCELLED" });
+    prisma.purchase.findFirst.mockResolvedValue({ ...draft, status: "CANCELLED" });
     await expect(service.receive(ORG, "pu1", "admin")).rejects.toBeInstanceOf(ConflictException);
-    prisma.purchase.findFirstOrThrow.mockResolvedValue({ ...draft, status: "RECEIVED" });
+    prisma.purchase.findFirst.mockResolvedValue({ ...draft, status: "RECEIVED" });
     await expect(service.cancel(ORG, "pu1", "admin")).rejects.toBeInstanceOf(ConflictException);
   });
 

@@ -1,6 +1,6 @@
 # ADR 032 — Distribución del CLI durante la Fase 5
 
-- **Estado:** Aceptado
+- **Estado:** Sustituido por ADR 038 (distribución pública)
 - **Fecha:** 2026-12-08
 - **Fase:** FASE 5 (distribución)
 - **Relacionado:** ADR 017 (CLI y plantillas), ADR 028 (catálogo), ADR 029 (generador)

@@ -1,19 +1,22 @@
-# CLI `create-saint333-app`
+# CLI `@saint333/create-app`
 
 Genera un proyecto independiente a partir de una selección de módulos del catálogo. La fuente
 única de módulos es `@saint333/module-catalog` (ADR 028); el CLI no declara módulos propios.
 
 ## Requisitos
 
-- Node 24 y pnpm 11.24.0.
-- Repositorio de la plataforma con dependencias instaladas y construido:
+- Node `>=20.19`; pnpm 11.24.0 si se instalan dependencias.
+- Instalado desde npm (`npm create @saint333/app`) o desde el repositorio con
   `pnpm install && pnpm --filter @saint333/create-app build`.
 - Git y pnpm disponibles en el `PATH` si se usan la inicialización y la instalación automáticas.
-- El CLI se ejecuta desde el repositorio (ADR 032); no se publica como paquete.
+- La distribución pública está implementada (ADR 038); el lifecycle (`diff`/`upgrade`) sigue
+  ejecutándose desde el repositorio porque necesita etiquetas Git de la plataforma.
 
 ## Comandos
 
 ```bash
+npm create @saint333/app mi-tienda -- --modules=core,products
+npx @saint333/create-app@latest mi-tienda
 node tooling/cli/dist/index.js --list-modules
 node tooling/cli/dist/index.js --plan --modules=inventory,sales
 node tooling/cli/dist/index.js --plan --modules=users # expande el grupo de identidad

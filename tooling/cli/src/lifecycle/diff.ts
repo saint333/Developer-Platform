@@ -1,10 +1,10 @@
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { planProjectTree } from "../generate.js";
 import { splitSqlStatements } from "../generation/migrations.js";
-import { GenerationError, findRepoRoot } from "../generation/paths.js";
+import { GenerationError, findPlatformRoot } from "../generation/paths.js";
 import { listProjectFiles, readApp, type AppConfig } from "./detect.js";
 import { BASELINE_DIR, LOCK_FILE, isMetadataPath, parsePlatformLock, type PlatformLock } from "./lock.js";
 import { classifyMerge, classifyWithoutBase, type MergeKind } from "./merge.js";
@@ -56,7 +56,7 @@ function readBlob(root: string, sha: string): string | null {
 }
 
 export function platformRepoRoot(): string {
-  return findRepoRoot(dirname(fileURLToPath(import.meta.url)));
+  return findPlatformRoot(dirname(fileURLToPath(import.meta.url)));
 }
 
 const MIGRATION_PATH = /^apps\/api\/prisma\/migrations\/([^/]+)\/migration\.sql$/;
@@ -128,10 +128,13 @@ export function collectPlan(appRoot: string, options: DiffOptions = {}): Collect
     version: options.version,
   });
 
+  // Directorio único por plan (AUD-003): dos `diff` simultáneos no comparten rutas. Aunque
+  // `planProjectTree` compone en memoria, se limpia siempre para no dejar residuos.
+  const scratch = mkdtempSync(join(tmpdir(), "saint333-plan-"));
   try {
     const theirs = planProjectTree({
       // `targetDir` no se escribe: `planProjectTree` solo compone en memoria.
-      targetDir: join(tmpdir(), "saint333-plan"),
+      targetDir: scratch,
       projectName: state.config.name,
       modules,
       tenancyMode: state.config.tenancyMode,
@@ -222,6 +225,7 @@ export function collectPlan(appRoot: string, options: DiffOptions = {}): Collect
       preservedMigrations,
     };
   } finally {
+    rmSync(scratch, { recursive: true, force: true });
     target.cleanup();
   }
 }

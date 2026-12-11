@@ -29,6 +29,7 @@ export const authManifest = defineModule({
       "apps/api/src/modules/auth/presentation/auth.controller.ts",
       "apps/api/src/modules/auth/presentation/dto/change-password.dto.ts",
       "apps/api/src/modules/auth/presentation/dto/login.dto.ts",
+      "apps/api/src/modules/auth/presentation/dto/session-context.dto.ts",
       "apps/api/src/modules/auth/presentation/dto/session-response.dto.ts",
       "apps/api/src/modules/auth/presentation/dto/token-response.dto.ts",
     ],
@@ -42,12 +43,13 @@ export const authManifest = defineModule({
     files: [
       "apps/web/features/auth/api.ts",
       "apps/web/features/auth/auth-provider.tsx",
+      "apps/web/features/auth/can.tsx",
       "apps/web/features/auth/login-form.tsx",
       "apps/web/features/auth/organization-selector.test.tsx",
       "apps/web/features/auth/organization-selector.tsx",
       "apps/web/features/auth/require-auth.tsx",
     ],
-    components: ["AuthProvider", "LoginForm", "RequireAuth", "OrganizationSelector"],
+    components: ["AuthProvider", "Can", "LoginForm", "RequireAuth", "OrganizationSelector"],
     services: ["apps/web/features/auth/api.ts"],
   },
   database: {

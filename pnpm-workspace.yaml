@@ -3,6 +3,10 @@ packages:
   - "packages/*"
   - "tooling/*"
 
+# GHSA-7589-6fvf-x4pw: 3.22.1 corrige el ReDoS de effect; prisma lo fija a 3.20.0.
+overrides:
+  effect: 3.22.1
+
 # Scripts de instalación permitidos: motores de Prisma y binario de esbuild (toolchain de tsx/Prisma).
 allowBuilds:
   '@parcel/watcher': false

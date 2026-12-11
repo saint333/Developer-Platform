@@ -108,25 +108,37 @@ export class FilesService {
     const storageKey = `${randomUUID()}${extname(input.originalName).toLowerCase().replace(/[^a-z0-9.]/g, "")}`;
     await this.storage.save({ key: storageKey, content: input.content });
 
-    const file = await this.prisma.storedFile.create({
-      data: {
-        organizationId,
-        ownerId,
-        originalName: input.originalName,
-        mimeType: input.mimeType,
-        sizeBytes: input.sizeBytes,
-        storageKey,
-      },
-    });
-    await this.audit.record({
-      organizationId,
-      actorId: ownerId,
-      action: "file.uploaded",
-      entityType: "file",
-      entityId: file.id,
-      metadata: { mimeType: input.mimeType, sizeBytes: input.sizeBytes },
-    });
-    return file;
+    try {
+      // Metadatos y auditoría comparten transacción; si falla, se compensa el archivo ya escrito.
+      return await this.prisma.$transaction(async (tx) => {
+        const file = await tx.storedFile.create({
+          data: {
+            organizationId,
+            ownerId,
+            originalName: input.originalName,
+            mimeType: input.mimeType,
+            sizeBytes: input.sizeBytes,
+            storageKey,
+          },
+        });
+        await this.audit.record(
+          {
+            organizationId,
+            actorId: ownerId,
+            action: "file.uploaded",
+            entityType: "file",
+            entityId: file.id,
+            metadata: { mimeType: input.mimeType, sizeBytes: input.sizeBytes },
+          },
+          tx,
+        );
+        return file;
+      });
+    } catch (error) {
+      // PostgreSQL y el sistema de archivos no comparten transacción: se elimina el huérfano.
+      await this.storage.delete(storageKey).catch(() => undefined);
+      throw error;
+    }
   }
 
   async listForUser(actor: FileActor, query: ListFilesQuery): Promise<{ items: StoredFile[]; total: number }> {
@@ -161,16 +173,30 @@ export class FilesService {
   async deleteForUser(actor: FileActor, id: string): Promise<void> {
     const file = await this.findOrThrow(actor.organizationId, id);
     this.assertAccess(actor, file, "files.delete");
+
+    // Se lee antes de borrar para poder restaurar el contenido si la base de datos falla.
+    const content = await this.storage.read(file.storageKey);
     await this.storage.delete(file.storageKey);
-    await this.prisma.storedFile.delete({ where: { id } });
-    await this.audit.record({
-      organizationId: actor.organizationId,
-      actorId: actor.id,
-      action: "file.deleted",
-      entityType: "file",
-      entityId: id,
-      metadata: { ownerId: file.ownerId },
-    });
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.storedFile.delete({ where: { id } });
+        await this.audit.record(
+          {
+            organizationId: actor.organizationId,
+            actorId: actor.id,
+            action: "file.deleted",
+            entityType: "file",
+            entityId: id,
+            metadata: { ownerId: file.ownerId },
+          },
+          tx,
+        );
+      });
+    } catch (error) {
+      // La fila sigue existiendo: se devuelve el contenido para no dejar una referencia rota.
+      await this.storage.save({ key: file.storageKey, content }).catch(() => undefined);
+      throw error;
+    }
   }
 
   /** Un archivo de otra organización no existe para esta: se responde 404, no 403. */

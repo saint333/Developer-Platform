@@ -47,6 +47,7 @@ export const PLATFORM_SHARED_FILES: readonly BaseFile[] = [
   { file: "apps/api/src/common/guards/permissions.guard.spec.ts", requires: "auth" },
   { file: "apps/api/src/common/pipes/zod-validation.pipe.ts" },
   { file: "apps/api/src/common/pipes/zod-validation.pipe.spec.ts" },
+  { file: "apps/api/src/common/utils/slug.ts" },
   // SecurityModule lo importa siempre AppModule; solo los guards dependen de auth.
   { file: "apps/api/src/common/security/password.service.ts" },
   { file: "apps/api/src/common/security/security.module.ts" },

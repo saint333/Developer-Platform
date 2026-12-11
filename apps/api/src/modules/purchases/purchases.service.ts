@@ -159,72 +159,97 @@ export class PurchasesService {
     input: UpdatePurchaseInput,
     actorId: string,
   ): Promise<PurchaseRow> {
-    const current = await this.getById(organizationId, id);
-    this.assertDraft(current);
+    // Solo se validan referencias que el cliente envía: las que se conservan ya existen.
     await this.validateReferences(
       organizationId,
-      input.supplierId ?? current.supplier.id,
-      input.warehouseId ?? current.warehouse.id,
+      input.supplierId,
+      input.warehouseId,
       input.lines,
     );
-    const purchase = await this.prisma.purchase.update({
-      where: { organizationId_id: { organizationId, id } },
-      data: {
-        supplierId: input.supplierId,
-        warehouseId: input.warehouseId,
-        notes: input.notes,
-        ...(input.lines
-          ? {
-              lines: {
-                deleteMany: {},
-                create: input.lines.map((line) => ({
-                  productId: line.productId,
-                  quantity: line.quantity,
-                  unitCost: new Prisma.Decimal(line.unitCost),
-                })),
-              },
-            }
-          : {}),
-      },
-      select: purchaseSelect,
+
+    return runSerializable(this.prisma, async (tx) => {
+      // El cambio de estado y la edición compiten por la misma fila. `updateMany` condicionado
+      // por DRAFT es la reclamación: si la compra se recibió/canceló en paralelo, no cambia nada
+      // y no se reemplazan líneas de un documento que ya no es editable.
+      const claimed = await tx.purchase.updateMany({
+        where: { id, organizationId, status: "DRAFT" },
+        data: {
+          updatedAt: new Date(),
+          ...(input.supplierId ? { supplierId: input.supplierId } : {}),
+          ...(input.warehouseId ? { warehouseId: input.warehouseId } : {}),
+          ...(input.notes !== undefined ? { notes: input.notes } : {}),
+        },
+      });
+      if (claimed.count === 0) {
+        const exists = await tx.purchase.findFirst({
+          where: { id, organizationId },
+          select: { id: true },
+        });
+        if (!exists) {
+          throw new NotFoundException("Compra no encontrada");
+        }
+        throw new ConflictException("Solo se pueden modificar compras en borrador");
+      }
+
+      if (input.lines) {
+        await tx.purchaseLine.deleteMany({ where: { organizationId, purchaseId: id } });
+        await tx.purchaseLine.createMany({
+          data: input.lines.map((line) => ({
+            organizationId,
+            purchaseId: id,
+            productId: line.productId,
+            quantity: line.quantity,
+            unitCost: new Prisma.Decimal(line.unitCost),
+          })),
+        });
+      }
+
+      const purchase = await tx.purchase.findFirstOrThrow({
+        where: { id, organizationId },
+        select: purchaseSelect,
+      });
+      await this.audit.record(
+        {
+          organizationId,
+          actorId,
+          action: "purchase.updated",
+          entityType: "purchase",
+          entityId: id,
+          metadata: { fields: Object.keys(input) },
+        },
+        tx,
+      );
+      return purchase;
     });
-    await this.audit.record({
-      organizationId,
-      actorId,
-      action: "purchase.updated",
-      entityType: "purchase",
-      entityId: id,
-      metadata: { fields: Object.keys(input) },
-    });
-    return purchase;
   }
 
   /** Recibe la compra: una entrada de inventario por línea, en lote atómico e idempotente. */
   async receive(organizationId: string, id: string, actorId: string): Promise<PurchaseRow> {
-    const purchase = await this.getById(organizationId, id);
-    if (purchase.status === "CANCELLED") {
-      throw new ConflictException("Una compra cancelada no se puede recibir");
-    }
-    if (purchase.status === "RECEIVED") {
-      return purchase;
-    }
-    // Estado condicional, entradas de stock y auditoría en una única transacción Serializable.
-    // Si otra recepción o una cancelación ganó la carrera, el `updateMany` no cambia
-    // ninguna fila y la transacción se revierte: no puede quedar stock recibido sin compra recibida.
+    // Todo se lee y se escribe dentro de la misma transacción Serializable: líneas, almacén,
+    // estado, movimientos y auditoría pertenecen a una única visión del documento (AUD-007).
     return runSerializable(this.prisma, async (tx) => {
       const claimed = await tx.purchase.updateMany({
         where: { id, organizationId, status: "DRAFT" },
         data: { status: "RECEIVED", receivedAt: new Date() },
       });
       if (claimed.count === 0) {
-        // Lectura posterior dentro de la transacción: distingue "ya recibida" de "cancelada".
-        const latest = await tx.purchase.findFirstOrThrow({
+        // Lectura posterior dentro de la transacción: distingue "ya recibida" de "cancelada" y de
+        // una compra de otra organización, que no debe revelarse.
+        const latest = await tx.purchase.findFirst({
           where: { id, organizationId },
           select: purchaseSelect,
         });
+        if (!latest) throw new NotFoundException("Compra no encontrada");
         if (latest.status === "RECEIVED") return latest;
         throw new ConflictException("Una compra cancelada no se puede recibir");
       }
+
+      // La fila ya está reclamada: una edición o cancelación concurrente espera y, al reintentar,
+      // encuentra el estado RECEIVED. Las líneas leídas aquí son las definitivas de la recepción.
+      const purchase = await tx.purchase.findFirstOrThrow({
+        where: { id, organizationId },
+        select: purchaseSelect,
+      });
       await this.inventory.createMovementBatch(
         organizationId,
         purchase.lines.map((line) => ({
@@ -263,16 +288,17 @@ export class PurchasesService {
    */
   async cancel(organizationId: string, id: string, actorId: string): Promise<PurchaseRow> {
     return runSerializable(this.prisma, async (tx) => {
-      const current = await tx.purchase.findFirstOrThrow({
-        where: { id, organizationId },
-        select: purchaseSelect,
-      });
-      this.assertDraft(current);
       const changed = await tx.purchase.updateMany({
         where: { id, organizationId, status: "DRAFT" },
         data: { status: "CANCELLED" },
       });
       if (changed.count === 0) {
+        const latest = await tx.purchase.findFirst({
+          where: { id, organizationId },
+          select: purchaseSelect,
+        });
+        if (!latest) throw new NotFoundException("Compra no encontrada");
+        this.assertDraft(latest);
         throw new ConflictException("Solo se pueden modificar compras en borrador");
       }
       const cancelled = await tx.purchase.findFirstOrThrow({
@@ -301,12 +327,16 @@ export class PurchasesService {
 
   private async validateReferences(
     organizationId: string,
-    supplierId: string,
-    warehouseId: string,
+    supplierId: string | undefined,
+    warehouseId: string | undefined,
     lines: Array<{ productId: string }> | undefined,
   ): Promise<void> {
-    await this.suppliers.getById(organizationId, supplierId);
-    await this.warehouses.ensureExists(organizationId, warehouseId);
+    if (supplierId) {
+      await this.suppliers.getById(organizationId, supplierId);
+    }
+    if (warehouseId) {
+      await this.warehouses.ensureExists(organizationId, warehouseId);
+    }
     for (const line of lines ?? []) {
       await this.products.getById(organizationId, line.productId);
     }

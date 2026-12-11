@@ -16,6 +16,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { useState } from "react";
 
 import { errorMessage } from "../api/client";
+import { Can } from "../auth/can";
 import { useAuth } from "../auth/auth-provider";
 import { createCustomer, listCustomers, updateCustomer, updateCustomerStatus } from "./api";
 import { CustomerForm } from "./customer-form";
@@ -24,7 +25,7 @@ import type { Customer, CustomerInput } from "./types";
 const PAGE_SIZE = 10;
 
 export function CustomerManager() {
-  const { request } = useAuth();
+  const { request, can } = useAuth();
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [searchInput, setSearchInput] = useState("");
@@ -111,25 +112,27 @@ export function CustomerManager() {
       enableSorting: false,
       cell: ({ row }) => (
         <div className="flex justify-end gap-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setEditing(row.original);
-            }}
-          >
-            Editar
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            isLoading={statusMutation.isPending && statusMutation.variables.id === row.original.id}
-            onClick={() => {
-              statusMutation.mutate({ id: row.original.id, isActive: !row.original.isActive });
-            }}
-          >
-            {row.original.isActive ? "Desactivar" : "Activar"}
-          </Button>
+          <Can permission="customers.update">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setEditing(row.original);
+              }}
+            >
+              Editar
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              isLoading={statusMutation.isPending && statusMutation.variables.id === row.original.id}
+              onClick={() => {
+                statusMutation.mutate({ id: row.original.id, isActive: !row.original.isActive });
+              }}
+            >
+              {row.original.isActive ? "Desactivar" : "Activar"}
+            </Button>
+          </Can>
         </div>
       ),
     },
@@ -141,17 +144,19 @@ export function CustomerManager() {
 
   return (
     <div className="flex flex-col gap-6">
-      <CustomerForm
-        initial={editing}
-        onSubmit={submit}
-        onCancel={
-          editing
-            ? () => {
-                setEditing(null);
-              }
-            : undefined
-        }
-      />
+      {can(editing ? "customers.update" : "customers.create") ? (
+        <CustomerForm
+          initial={editing}
+          onSubmit={submit}
+          onCancel={
+            editing
+              ? () => {
+                  setEditing(null);
+                }
+              : undefined
+          }
+        />
+      ) : null}
 
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-end justify-between gap-3">

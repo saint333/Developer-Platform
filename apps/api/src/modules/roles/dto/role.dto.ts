@@ -60,5 +60,9 @@ export class RoleResponseDto {
   @ApiProperty({ nullable: true, type: String }) description!: string | null;
   @ApiProperty({ type: [String] }) permissionCodes!: string[];
   @ApiProperty() userCount!: number;
+  @ApiProperty({ description: "Rol de sistema inmutable, administrado solo por la plataforma" })
+  isSystem!: boolean;
+  @ApiProperty({ nullable: true, type: String, description: "Nulo en roles de sistema" })
+  organizationId!: string | null;
   @ApiProperty({ format: "date-time" }) createdAt!: string;
 }

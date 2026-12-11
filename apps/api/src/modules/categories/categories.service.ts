@@ -1,6 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "../../infrastructure/prisma/generated/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.module";
+import { slugify } from "../../common/utils/slug";
 import { AuditService } from "../audit";
 import type {
   CreateCategoryInput,
@@ -165,16 +166,6 @@ export class CategoriesService {
     });
     return category;
   }
-}
-
-function slugify(value: string): string {
-  return value
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
 }
 
 function mapUniqueSlug(error: unknown): unknown {

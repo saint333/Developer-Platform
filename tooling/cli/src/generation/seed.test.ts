@@ -10,8 +10,14 @@ describe("parseSeedPermissions", () => {
   it("lee los permisos reales del seed con su descripción", () => {
     const permissions = parseSeedPermissions(seed);
     expect(permissions.length).toBeGreaterThan(30);
-    expect(permissions[0]).toEqual(
+    expect(permissions).toContainEqual(
       expect.objectContaining({ code: "users.read", description: "Listar y ver usuarios" }),
+    );
+    expect(permissions).toContainEqual(
+      expect.objectContaining({
+        code: "organizations.manage",
+        description: "Editar la organización y gestionar sus miembros",
+      }),
     );
   });
 });

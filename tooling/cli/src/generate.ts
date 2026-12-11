@@ -19,15 +19,20 @@ import { planModules } from "./modules.js";
 import { nestModuleImportPath, transformAppModule } from "./generation/app-module.js";
 import {
   PUBLISHED_VERSIONS,
+  buildApiDockerfile,
+  buildAppCi,
   buildDockerCompose,
+  buildDockerIgnore,
   buildEnvExample,
+  buildProductionCompose,
+  buildWebDockerfile,
   buildReadme,
   transformApiPackage,
   transformWebPackage,
 } from "./generation/config-files.js";
 import { FileSet } from "./generation/files.js";
 import { composeMigrations, type ComposedMigration } from "./generation/migrations.js";
-import { GenerationError, findRepoRoot, normalizeRelativePath } from "./generation/paths.js";
+import { GenerationError, findPlatformRoot, normalizeRelativePath } from "./generation/paths.js";
 import { composePrismaSchema, parsePrismaSchema } from "./generation/schema.js";
 import { LOCK_FILE, buildLock, serializeLock } from "./lifecycle/lock.js";
 export { PUBLISHED_VERSIONS } from "./generation/config-files.js";
@@ -128,7 +133,7 @@ export interface GenerationResult extends GenerationPreview {
 }
 
 function defaultRepoRoot(): string {
-  return findRepoRoot(dirname(fileURLToPath(import.meta.url)));
+  return findPlatformRoot(dirname(fileURLToPath(import.meta.url)));
 }
 
 /**
@@ -166,6 +171,13 @@ function globalModuleOrder(): string[] {
   return order;
 }
 
+/** npm ignora `.gitignore` y `.npmrc`; el paquete los guarda como `_gitignore` y `_npmrc`. */
+function templateName(path: string): string {
+  return path
+    .replace(/(^|\/)_gitignore$/, "$1.gitignore")
+    .replace(/(^|\/)_npmrc$/, "$1.npmrc");
+}
+
 function listTemplateFiles(dir: string, base = dir): string[] {
   const out: string[] = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -173,7 +185,7 @@ function listTemplateFiles(dir: string, base = dir): string[] {
     if (entry.isDirectory()) {
       out.push(...listTemplateFiles(full, base));
     } else {
-      out.push(normalizeRelativePath(relative(base, full)));
+      out.push(templateName(normalizeRelativePath(relative(base, full))));
     }
   }
   return out.sort();
@@ -191,7 +203,16 @@ function unknownTemplateFiles(templatesRoot: string, templateName: string): void
 }
 
 function readRepo(repoRoot: string, path: string): string {
-  const absolute = resolve(repoRoot, normalizeRelativePath(path));
+  const normalized = normalizeRelativePath(path);
+  let absolute = resolve(repoRoot, normalized);
+  if (!existsSync(absolute) || !statSync(absolute).isFile()) {
+    // En la copia empaquetada los dotfiles que npm ignora viven con prefijo `_`.
+    const aliased = normalized.replace(/\.(gitignore|npmrc)$/, "_$1");
+    const candidate = resolve(repoRoot, aliased);
+    if (aliased !== normalized && existsSync(candidate) && statSync(candidate).isFile()) {
+      absolute = candidate;
+    }
+  }
   if (!existsSync(absolute) || !statSync(absolute).isFile()) {
     throw new GenerationError([`Archivo declarado inexistente: ${path}`]);
   }
@@ -505,6 +526,11 @@ function buildProject(options: GenerateOptions): BuiltProject {
     "generado:.env.example",
   );
   files.add("docker-compose.yml", buildDockerCompose(options.projectName), "generado:docker-compose");
+  files.add("docker-compose.prod.yml", buildProductionCompose(options.projectName), "generado:docker-compose-prod");
+  files.add("docker/Dockerfile.api", buildApiDockerfile(), "generado:Dockerfile.api");
+  files.add("docker/Dockerfile.web", buildWebDockerfile(), "generado:Dockerfile.web");
+  files.add(".dockerignore", buildDockerIgnore(), "generado:.dockerignore");
+  files.add(".github/workflows/ci.yml", buildAppCi(), "generado:CI de la aplicación");
   files.add(
     "README.md",
     buildReadme({

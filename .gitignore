@@ -33,3 +33,7 @@ apps/api/storage/
 # Graphify (artefactos locales generados)
 .graphify-venv/
 graphify-out/
+
+# Copia de fuentes para el paquete npm (@saint333/create-app); se regenera en build.
+tooling/cli/platform/
+*.tgz

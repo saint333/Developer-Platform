@@ -8,16 +8,27 @@ export const organizationsManifest = defineModule({
   version: "0.1.0",
   category: "core",
   status: "stable",
-  dependencies: {},
+  dependencies: {
+    required: [{ id: "audit" }],
+  },
   backend: {
     nestModule: "OrganizationsModule",
     files: [
+      "apps/api/src/modules/organizations/dto/organization.dto.ts",
       "apps/api/src/modules/organizations/organization-context.service.ts",
       "apps/api/src/modules/organizations/organizations.controller.ts",
       "apps/api/src/modules/organizations/organizations.module.ts",
+      "apps/api/src/modules/organizations/organizations.service.ts",
     ],
     controllers: ["OrganizationsController"],
-    services: ["OrganizationContextService"],
+    services: ["OrganizationContextService", "OrganizationsService"],
+    dtos: [
+      "CreateOrganizationDto",
+      "UpdateOrganizationDto",
+      "AddOrganizationMemberDto",
+      "OrganizationResponseDto",
+      "OrganizationMemberResponseDto",
+    ],
   },
   frontend: {},
   database: {
@@ -26,9 +37,12 @@ export const organizationsManifest = defineModule({
     migrations: ["20261204120000_add_multi_tenancy"],
   },
   security: {
+    permissions: ["organizations.read", "organizations.manage", "organizations.admin"],
     policies: [
       "X-Organization-Id validada contra membresía ACTIVE",
       "identidad sin organización solo para descubrimiento",
+      "organizations.admin reservado a la plataforma",
+      "no se suspende la propia membresía ni se retira el último miembro activo",
     ],
     protectedResources: ["organizaciones y membresías"],
     authentication: "required",

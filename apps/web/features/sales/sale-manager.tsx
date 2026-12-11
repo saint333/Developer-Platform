@@ -20,6 +20,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { useState } from "react";
 
 import { errorMessage } from "../api/client";
+import { Can } from "../auth/can";
 import { useAuth } from "../auth/auth-provider";
 import { listProducts } from "../catalog/api";
 import { listCustomers } from "../customers/api";
@@ -46,7 +47,7 @@ const statusVariants: Record<SaleStatus, "secondary" | "success" | "destructive"
 const amount = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" });
 
 export function SaleManager() {
-  const { request } = useAuth();
+  const { request, can } = useAuth();
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState<string>(ALL);
@@ -151,35 +152,41 @@ export function SaleManager() {
         }
         return (
           <div className="flex flex-wrap justify-end gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setEditing(sale);
-              }}
-            >
-              Editar
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              isLoading={pending && actionMutation.variables.action === "confirm"}
-              onClick={() => {
-                actionMutation.mutate({ id: sale.id, action: "confirm" });
-              }}
-            >
-              Confirmar
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              isLoading={pending && actionMutation.variables.action === "cancel"}
-              onClick={() => {
-                actionMutation.mutate({ id: sale.id, action: "cancel" });
-              }}
-            >
-              Cancelar
-            </Button>
+            <Can permission="sales.update">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setEditing(sale);
+                }}
+              >
+                Editar
+              </Button>
+            </Can>
+            <Can permission="sales.confirm">
+              <Button
+                variant="outline"
+                size="sm"
+                isLoading={pending && actionMutation.variables.action === "confirm"}
+                onClick={() => {
+                  actionMutation.mutate({ id: sale.id, action: "confirm" });
+                }}
+              >
+                Confirmar
+              </Button>
+            </Can>
+            <Can permission="sales.cancel">
+              <Button
+                variant="ghost"
+                size="sm"
+                isLoading={pending && actionMutation.variables.action === "cancel"}
+                onClick={() => {
+                  actionMutation.mutate({ id: sale.id, action: "cancel" });
+                }}
+              >
+                Cancelar
+              </Button>
+            </Can>
           </div>
         );
       },
@@ -198,6 +205,7 @@ export function SaleManager() {
           <AlertDescription>{errorMessage(referencesQuery.error)}</AlertDescription>
         </Alert>
       ) : references ? (
+        can(editing ? "sales.update" : "sales.create") ? (
         <SaleForm
           customers={references.customers}
           warehouses={references.warehouses}
@@ -219,6 +227,7 @@ export function SaleManager() {
               : undefined
           }
         />
+        ) : null
       ) : (
         <LoadingState label="Cargando clientes, almacenes y productos" />
       )}

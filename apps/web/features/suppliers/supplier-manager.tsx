@@ -16,6 +16,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { useState } from "react";
 
 import { errorMessage } from "../api/client";
+import { Can } from "../auth/can";
 import { useAuth } from "../auth/auth-provider";
 import { createSupplier, listSuppliers, updateSupplier, updateSupplierStatus } from "./api";
 import { SupplierForm } from "./supplier-form";
@@ -24,7 +25,7 @@ import type { Supplier, SupplierInput } from "./types";
 const PAGE_SIZE = 10;
 
 export function SupplierManager() {
-  const { request } = useAuth();
+  const { request, can } = useAuth();
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [searchInput, setSearchInput] = useState("");
@@ -113,25 +114,27 @@ export function SupplierManager() {
       enableSorting: false,
       cell: ({ row }) => (
         <div className="flex justify-end gap-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setEditing(row.original);
-            }}
-          >
-            Editar
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            isLoading={statusMutation.isPending && statusMutation.variables.id === row.original.id}
-            onClick={() => {
-              statusMutation.mutate({ id: row.original.id, isActive: !row.original.isActive });
-            }}
-          >
-            {row.original.isActive ? "Desactivar" : "Activar"}
-          </Button>
+          <Can permission="suppliers.update">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setEditing(row.original);
+              }}
+            >
+              Editar
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              isLoading={statusMutation.isPending && statusMutation.variables.id === row.original.id}
+              onClick={() => {
+                statusMutation.mutate({ id: row.original.id, isActive: !row.original.isActive });
+              }}
+            >
+              {row.original.isActive ? "Desactivar" : "Activar"}
+            </Button>
+          </Can>
         </div>
       ),
     },
@@ -143,17 +146,19 @@ export function SupplierManager() {
 
   return (
     <div className="flex flex-col gap-6">
-      <SupplierForm
-        initial={editing}
-        onSubmit={submit}
-        onCancel={
-          editing
-            ? () => {
-                setEditing(null);
-              }
-            : undefined
-        }
-      />
+      {can(editing ? "suppliers.update" : "suppliers.create") ? (
+        <SupplierForm
+          initial={editing}
+          onSubmit={submit}
+          onCancel={
+            editing
+              ? () => {
+                  setEditing(null);
+                }
+              : undefined
+          }
+        />
+      ) : null}
 
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-end justify-between gap-3">

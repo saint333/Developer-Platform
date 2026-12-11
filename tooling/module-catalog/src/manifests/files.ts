@@ -29,8 +29,12 @@ export const filesManifest = defineModule({
   },
   database: {
     models: ["StoredFile"],
-    relations: ["StoredFile → Organization"],
-    migrations: ["20261130004323_init_core", "20261204120000_add_multi_tenancy"],
+    relations: ["StoredFile → Organization", "StoredFile → User"],
+    migrations: [
+      "20261130004323_init_core",
+      "20261204120000_add_multi_tenancy",
+      "20261211130000_file_ownership_integrity",
+    ],
   },
   security: {
     permissions: ["files.upload", "files.read", "files.delete"],

@@ -22,12 +22,15 @@ type AuthContextValue = {
   signOut: () => Promise<void>;
   request: ApiRequest;
   organizationId: string | null;
+  permissions: string[];
+  can: (permission: string) => boolean;
   selectOrganization: (organizationId: string) => void;
 };
 
 const ORGANIZATION_STORAGE_KEY = "active-organization-id";
 
 type OrganizationList = { items: { id: string }[] };
+type SessionContext = { userId: string; organizationId: string; permissions: string[] };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
@@ -38,7 +41,22 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>("loading");
   const [organizationId, setOrganizationId] = useState<string | null>(null);
+  const [permissions, setPermissions] = useState<string[]>([]);
   const tokenRef = useRef<string | null>(null);
+
+  /** Carga los permisos efectivos de la organización activa; sin ellos la UI no ofrece acciones. */
+  const loadPermissions = useCallback(async (token: string, next: string): Promise<string[]> => {
+    try {
+      const session = await apiRequest<SessionContext>(
+        "/auth/session",
+        { headers: { "X-Organization-Id": next } },
+        token,
+      );
+      return session.permissions;
+    } catch {
+      return [];
+    }
+  }, []);
 
   /**
    * Fija la organización activa antes de dar la sesión por autenticada (ADR 027): así ninguna consulta
@@ -52,19 +70,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const next = stored && ids.includes(stored) ? stored : (ids[0] ?? null);
       if (next) {
         window.sessionStorage.setItem(ORGANIZATION_STORAGE_KEY, next);
+        setPermissions(await loadPermissions(token, next));
       } else {
         window.sessionStorage.removeItem(ORGANIZATION_STORAGE_KEY);
+        setPermissions([]);
       }
       return next;
     } catch {
       return window.sessionStorage.getItem(ORGANIZATION_STORAGE_KEY);
     }
-  }, []);
+  }, [loadPermissions]);
 
-  const selectOrganization = useCallback((next: string) => {
-    window.sessionStorage.setItem(ORGANIZATION_STORAGE_KEY, next);
-    setOrganizationId(next);
-  }, []);
+  const selectOrganization = useCallback(
+    (next: string) => {
+      window.sessionStorage.setItem(ORGANIZATION_STORAGE_KEY, next);
+      setOrganizationId(next);
+      const token = tokenRef.current;
+      if (token) {
+        void loadPermissions(token, next).then(setPermissions);
+      }
+    },
+    [loadPermissions],
+  );
   const refreshPromiseRef = useRef<Promise<string | null> | null>(null);
 
   const ensureToken = useCallback(async (): Promise<string | null> => {
@@ -118,6 +145,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       tokenRef.current = null;
       setOrganizationId(null);
+      setPermissions([]);
       setStatus("anonymous");
     }
   }, []);
@@ -153,9 +181,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [ensureToken, organizationId],
   );
 
+  const can = useCallback(
+    (permission: string) => permissions.includes(permission),
+    [permissions],
+  );
+
   const value = useMemo<AuthContextValue>(
-    () => ({ status, signIn, signOut, request, organizationId, selectOrganization }),
-    [status, signIn, signOut, request, organizationId, selectOrganization],
+    () => ({
+      status,
+      signIn,
+      signOut,
+      request,
+      organizationId,
+      permissions,
+      can,
+      selectOrganization,
+    }),
+    [status, signIn, signOut, request, organizationId, permissions, can, selectOrganization],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

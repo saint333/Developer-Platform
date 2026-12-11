@@ -26,6 +26,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { errorMessage } from "../api/client";
+import { Can } from "../auth/can";
 import { useAuth } from "../auth/auth-provider";
 import { createWarehouse, listWarehouses, updateWarehouseStatus } from "./api";
 import type { Warehouse } from "./types";
@@ -44,7 +45,7 @@ const warehouseSchema = z.object({
 type WarehouseFormValues = z.infer<typeof warehouseSchema>;
 
 export function WarehouseManager() {
-  const { request } = useAuth();
+  const { request, can } = useAuth();
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [searchInput, setSearchInput] = useState("");
@@ -93,16 +94,18 @@ export function WarehouseManager() {
       id: "actions",
       header: "Acciones",
       cell: ({ row }) => (
-        <Button
-          variant="ghost"
-          size="sm"
-          isLoading={statusMutation.isPending}
-          onClick={() =>
-            void statusMutation.mutateAsync({ id: row.original.id, isActive: !row.original.isActive })
-          }
-        >
-          {row.original.isActive ? "Desactivar" : "Activar"}
-        </Button>
+        <Can permission="warehouses.update">
+          <Button
+            variant="ghost"
+            size="sm"
+            isLoading={statusMutation.isPending}
+            onClick={() =>
+              void statusMutation.mutateAsync({ id: row.original.id, isActive: !row.original.isActive })
+            }
+          >
+            {row.original.isActive ? "Desactivar" : "Activar"}
+          </Button>
+        </Can>
       ),
     },
   ];
@@ -124,34 +127,36 @@ export function WarehouseManager() {
 
   return (
     <div className="flex flex-col gap-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Nuevo almacén</CardTitle>
-          <CardDescription>El código es único y se guarda en mayúsculas.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form className="flex flex-col gap-4" onSubmit={(event) => void submit(event)} noValidate>
-            {form.formState.errors.root?.message ? (
-              <Alert variant="destructive">
-                <AlertDescription>{form.formState.errors.root.message}</AlertDescription>
-              </Alert>
-            ) : null}
-            <div className="grid gap-4 sm:grid-cols-2">
-              <FormField id="warehouse-code" label="Código" required error={form.formState.errors.code?.message}>
-                <Input placeholder="CEN" {...form.register("code")} />
-              </FormField>
-              <FormField id="warehouse-name" label="Nombre" required error={form.formState.errors.name?.message}>
-                <Input placeholder="Almacén central" {...form.register("name")} />
-              </FormField>
-            </div>
-            <div>
-              <Button type="submit" isLoading={form.formState.isSubmitting}>
-                Crear almacén
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
+      {can("warehouses.create") ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Nuevo almacén</CardTitle>
+            <CardDescription>El código es único y se guarda en mayúsculas.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form className="flex flex-col gap-4" onSubmit={(event) => void submit(event)} noValidate>
+              {form.formState.errors.root?.message ? (
+                <Alert variant="destructive">
+                  <AlertDescription>{form.formState.errors.root.message}</AlertDescription>
+                </Alert>
+              ) : null}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormField id="warehouse-code" label="Código" required error={form.formState.errors.code?.message}>
+                  <Input placeholder="CEN" {...form.register("code")} />
+                </FormField>
+                <FormField id="warehouse-name" label="Nombre" required error={form.formState.errors.name?.message}>
+                  <Input placeholder="Almacén central" {...form.register("name")} />
+                </FormField>
+              </div>
+              <div>
+                <Button type="submit" isLoading={form.formState.isSubmitting}>
+                  Crear almacén
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <SearchBar
         value={searchInput}

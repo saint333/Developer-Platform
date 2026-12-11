@@ -3,7 +3,7 @@
 import { Button, ThemeToggle } from "@saint333/ui";
 import { DashboardLayout, type NavItem, type RenderLink } from "@saint333/layouts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Boxes, Layers, LogOut, Tags } from "lucide-react";
+import { Boxes, Layers, LogOut, Settings, Tags } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -39,28 +39,42 @@ export function CatalogShell({ children }: { children: ReactNode }) {
 
 function CatalogFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { status, signOut } = useAuth();
+  const { status, signOut, can } = useAuth();
 
-  const navItems: NavItem[] = [
+  const entries: (NavItem & { permission: string })[] = [
     {
       label: "Categorías",
       href: "/catalog/categories",
       icon: Tags,
       active: pathname.startsWith("/catalog/categories"),
+      permission: "categories.read",
     },
     {
       label: "Productos",
       href: "/catalog/products",
       icon: Boxes,
       active: pathname.startsWith("/catalog/products"),
+      permission: "products.read",
     },
     {
       label: "Variantes",
       href: "/catalog/variants",
       icon: Layers,
       active: pathname.startsWith("/catalog/variants"),
+      permission: "variants.read",
+    },
+    {
+      label: "Organización",
+      href: "/settings/organization",
+      icon: Settings,
+      active: pathname.startsWith("/settings/organization"),
+      permission: "organizations.read",
     },
   ];
+  // Mientras carga la sesión se conserva la navegación; luego solo se ofrecen módulos legibles.
+  const navItems = entries.filter(
+    (item) => status !== "authenticated" || can(item.permission),
+  );
 
   const renderLink: RenderLink = (item, className) => {
     const Icon = item.icon;

@@ -15,6 +15,7 @@
     "test": "turbo run test",
     "test:scripts": "node --test scripts/*.test.mjs",
     "check:esm": "node scripts/check-esm.mjs",
+    "check:prisma-drift": "node scripts/check-prisma-drift.mjs",
     "test:e2e": "playwright test",
     "storybook": "storybook dev -p 6006 --no-open",
     "build:storybook": "storybook build --quiet",

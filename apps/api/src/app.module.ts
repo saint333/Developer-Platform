@@ -17,6 +17,7 @@ import { CustomersModule } from "./modules/customers";
 import { SuppliersModule } from "./modules/suppliers";
 import { PurchasesModule } from "./modules/purchases";
 import { SalesModule } from "./modules/sales";
+import { randomUUID } from "node:crypto";
 import { ReportsModule } from "./modules/reports";
 import { WarehousesModule } from "./modules/warehouses";
 import { InventoryModule } from "./modules/inventory";
@@ -27,6 +28,17 @@ import { SecurityModule } from "./common/security/security.module";
   imports: [
     LoggerModule.forRoot({
       pinoHttp: {
+        // El identificador viaja al log y a la respuesta para correlacionar incidencias (AUD-024).
+        genReqId: (req) => {
+          const assigned = (req as { id?: unknown }).id;
+          if (typeof assigned === "string") {
+            return assigned;
+          }
+          const header = req.headers["x-request-id"];
+          return typeof header === "string" && /^[A-Za-z0-9._-]{1,128}$/.test(header)
+            ? header
+            : randomUUID();
+        },
         // Nunca registrar credenciales, tokens ni cookies (AGENTS §6 y §10).
         redact: {
           paths: ["req.headers.authorization", "req.headers.cookie", "req.body.password"],

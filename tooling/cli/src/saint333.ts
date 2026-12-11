@@ -5,7 +5,11 @@ import { APP_CONFIG_FILE, findAppRoot, readApp } from "./lifecycle/detect.js";
 import { buildDiffPlan, formatDiffPlan } from "./lifecycle/diff.js";
 import { buildDoctorReport, formatDoctorReport } from "./lifecycle/doctor.js";
 import { checkOutdated, formatOutdated } from "./lifecycle/outdated.js";
-import { formatUpgradeResult, upgradeApp } from "./lifecycle/upgrade.js";
+import {
+  formatUpgradeResult,
+  recoverInterruptedUpgrade,
+  upgradeApp,
+} from "./lifecycle/upgrade.js";
 
 /**
  * CLI de ciclo de vida de una aplicación generada (FASE 6, ADR 033–036).
@@ -15,12 +19,13 @@ import { formatUpgradeResult, upgradeApp } from "./lifecycle/upgrade.js";
  *   saint333 outdated [--json] [--offline] [--dir <ruta>]
  *   saint333 diff     [--to <X.Y.Z>] [--json] [--dir <ruta>]
  *   saint333 upgrade  [--to <X.Y.Z>] [--module <id>]... [--dry-run|--check] [--migrate]
- *                     [--backup <archivo>|--allow-destructive] [--allow-major] [--json]
- *                     [--dir <ruta>]
+ *                     [--backup <archivo>|--allow-destructive] [--allow-major]
+ *                     [--recover-files] [--json] [--dir <ruta>]
  *
  * Códigos: 0 correcto o ya al día, 1 uso o metadatos inválidos, 2 escritura fallida y revertida
  * (o paso posterior fallido), 3 conflictos (sin sobrescribir), 4 salto de versión mayor sin
- * `--allow-major`, 5 migración fallida o esquema desalineado, 6 migración destructiva sin copia.
+ * `--allow-major`, 5 migración fallida o esquema desalineado, 6 migración destructiva sin copia,
+ * 7 otra actualización en curso, 8 actualización interrumpida pendiente de recuperación.
  */
 
 const USAGE = [
@@ -28,14 +33,15 @@ const USAGE = [
   "     saint333 outdated [--json] [--offline] [--dir <ruta>]",
   "     saint333 diff     [--to <X.Y.Z>] [--json] [--dir <ruta>]",
   "     saint333 upgrade  [--to <X.Y.Z>] [--module <id>]... [--dry-run|--check] [--migrate]",
-  "                       [--backup <archivo>|--allow-destructive] [--allow-major] [--json]",
-  "                       [--dir <ruta>]",
+  "                       [--backup <archivo>|--allow-destructive] [--allow-major]",
+  "                       [--recover-files] [--json] [--dir <ruta>]",
   "",
   "Comandos de ciclo de vida de una aplicación generada.",
   "  doctor     Estado de metadatos, integridad, migraciones y problemas.",
   "  outdated   Paquetes de plataforma con actualización disponible y su riesgo.",
   "  diff       Plan de tres vías contra una versión de la plataforma, sin escribir.",
   "  upgrade    Aplica el plan: conserva tus cambios y deja los conflictos al lado.",
+  "             Con --recover-files restaura una actualización interrumpida antes de migrar.",
 ].join("\n");
 
 function main(argv: string[]): number {
@@ -57,6 +63,7 @@ function main(argv: string[]): number {
     "allow-major": boolean;
     backup?: string;
     "allow-destructive": boolean;
+    "recover-files": boolean;
   };
   try {
     const parsed = parseArgs({
@@ -75,6 +82,7 @@ function main(argv: string[]): number {
         "allow-major": { type: "boolean", default: false },
         backup: { type: "string" },
         "allow-destructive": { type: "boolean", default: false },
+        "recover-files": { type: "boolean", default: false },
       },
     });
     values = {
@@ -89,6 +97,7 @@ function main(argv: string[]): number {
       "allow-major": parsed.values["allow-major"],
       backup: parsed.values.backup,
       "allow-destructive": parsed.values["allow-destructive"],
+      "recover-files": parsed.values["recover-files"],
     };
   } catch (error) {
     process.stderr.write(
@@ -145,6 +154,13 @@ function main(argv: string[]): number {
 
   if (command === "upgrade") {
     try {
+      if (values["recover-files"]) {
+        const recovery = recoverInterruptedUpgrade(root);
+        process.stdout.write(
+          values.json ? `${JSON.stringify(recovery, null, 2)}\n` : `${recovery.message}\n`,
+        );
+        return recovery.status === "manual-required" ? 8 : 0;
+      }
       if (values["dry-run"] || values.check) {
         const plan = buildDiffPlan(root, { version: values.to, extraModules: values.module });
         process.stdout.write(
@@ -178,6 +194,10 @@ function main(argv: string[]): number {
           return 5;
         case "destructive-blocked":
           return 6;
+        case "locked":
+          return 7;
+        case "pending-recovery":
+          return 8;
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

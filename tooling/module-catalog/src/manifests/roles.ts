@@ -26,8 +26,8 @@ export const rolesManifest = defineModule({
   },
   database: {
     models: ["Role", "RolePermission"],
-    relations: ["Role → RolePermission", "Role → UserRole"],
-    migrations: ["20261130004323_init_core"],
+    relations: ["Role → RolePermission", "Role → UserRole", "Role → Organization"],
+    migrations: ["20261130004323_init_core", "20261211120000_org_scoped_roles"],
   },
   security: {
     permissions: ["roles.read", "roles.manage"],

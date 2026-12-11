@@ -114,6 +114,9 @@ const INFRASTRUCTURE_ENV = [
       ["API_CORS_ORIGIN", "http://localhost:3000"],
       ["FILES_STORAGE_DIR", "./storage"],
       ["FILES_MAX_SIZE_BYTES", "5242880"],
+      // En producción COOKIE_SECURE debe ser true y TRUST_PROXY debe describir el proxy real.
+      ["COOKIE_SECURE", "false"],
+      ["TRUST_PROXY", "false"],
     ] as const,
   },
   {
@@ -234,6 +237,207 @@ volumes:
 `;
 }
 
+/**
+ * Imagen de la API. Multi-stage, sin herramientas de desarrollo en la etapa final y con
+ * migraciones aplicadas antes de arrancar. El token de GitHub Packages se pasa como secreto
+ * de BuildKit (`--secret id=npmrc,src=...`), nunca como capa de la imagen (AUD-009).
+ */
+export function buildApiDockerfile(): string {
+  return `# syntax=docker/dockerfile:1.7
+FROM node:24-alpine AS build
+RUN corepack enable
+WORKDIR /app
+COPY . .
+RUN --mount=type=secret,id=npmrc,target=/root/.npmrc pnpm install --no-frozen-lockfile
+RUN pnpm --filter ./apps/api db:generate && pnpm --filter ./apps/api build
+
+FROM node:24-alpine AS runtime
+ENV NODE_ENV=production
+RUN corepack enable
+WORKDIR /app
+COPY --from=build /app /app
+RUN mkdir -p /app/storage && chown -R node:node /app/storage
+USER node
+EXPOSE 4000
+CMD ["sh", "-c", "pnpm --filter ./apps/api db:deploy && node apps/api/dist/main.js"]
+`;
+}
+
+/** Imagen del frontend. `NEXT_PUBLIC_API_URL` se fija en build porque Next la incrusta. */
+export function buildWebDockerfile(): string {
+  return `# syntax=docker/dockerfile:1.7
+FROM node:24-alpine AS build
+RUN corepack enable
+WORKDIR /app
+ARG NEXT_PUBLIC_API_URL=http://localhost:4000
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+COPY . .
+RUN --mount=type=secret,id=npmrc,target=/root/.npmrc pnpm install --no-frozen-lockfile
+RUN pnpm --filter ./apps/web build
+
+FROM node:24-alpine AS runtime
+ENV NODE_ENV=production
+RUN corepack enable
+WORKDIR /app
+COPY --from=build /app /app
+USER node
+EXPOSE 3000
+CMD ["pnpm", "--filter", "./apps/web", "start"]
+`;
+}
+
+/** `.dockerignore`: ni secretos ni artefactos locales dentro de la imagen. */
+export function buildDockerIgnore(): string {
+  return `node_modules
+**/node_modules
+.next
+**/.next
+dist
+**/dist
+coverage
+**/coverage
+.git
+.env
+.env.*
+!.env.example
+storage
+.platform
+*.log
+`;
+}
+
+/** Compose de producción: base privada, API y web con healthchecks y reinicio controlado. */
+export function buildProductionCompose(projectName: string): string {
+  return `name: ${projectName}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: \${POSTGRES_USER}
+      POSTGRES_PASSWORD: \${POSTGRES_PASSWORD}
+      POSTGRES_DB: \${POSTGRES_DB}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \${POSTGRES_USER} -d \${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.api
+      secrets:
+        - npmrc
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      COOKIE_SECURE: "true"
+      API_PORT: "4000"
+      DATABASE_URL: postgresql://\${POSTGRES_USER}:\${POSTGRES_PASSWORD}@postgres:5432/\${POSTGRES_DB}?schema=public
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "4000:4000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.web
+      args:
+        NEXT_PUBLIC_API_URL: \${NEXT_PUBLIC_API_URL:-http://localhost:4000}
+      secrets:
+        - npmrc
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_API_URL: \${NEXT_PUBLIC_API_URL:-http://localhost:4000}
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+secrets:
+  npmrc:
+    file: \${NPMRC_FILE:-./.npmrc}
+
+volumes:
+  postgres-data:
+`;
+}
+
+/** CI propio de la aplicación generada: no depende del monorepo de la plataforma. */
+export function buildAppCi(): string {
+  return `name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: app_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/app_ci?schema=public
+      JWT_SECRET: ci-secret-with-at-least-32-characters
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 11.24.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: pnpm
+          registry-url: https://npm.pkg.github.com
+          scope: "@saint333"
+      - run: pnpm install --no-frozen-lockfile
+        env:
+          NODE_AUTH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+      - run: pnpm db:deploy
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+`;
+}
+
 export interface ReadmeOptions {
   readonly projectName: string;
   readonly tenancyMode: TenancyMode;
@@ -299,6 +503,22 @@ pnpm typecheck
 pnpm test
 pnpm build
 \`\`\`
+
+## Producción
+
+\`\`\`bash
+# El .npmrc del host debe poder leer @saint333 desde GitHub Packages.
+export NPMRC_FILE="$HOME/.npmrc"
+docker compose -f docker-compose.prod.yml up -d --build
+\`\`\`
+
+La API aplica las migraciones al arrancar y exige \`COOKIE_SECURE=true\`. Los secretos se pasan
+como secreto de BuildKit, no se copian dentro de la imagen. Antes de exponer el servicio, cambia
+\`POSTGRES_PASSWORD\` y \`JWT_SECRET\`, y sirve la web por HTTPS (el proxy debe confiar en
+\`X-Forwarded-For\` mediante \`TRUST_PROXY\`).
+
+El repositorio incluye un workflow de CI propio (\`.github/workflows/ci.yml\`) con PostgreSQL,
+migraciones, typecheck, pruebas y build.
 
 ## Dependencias
 

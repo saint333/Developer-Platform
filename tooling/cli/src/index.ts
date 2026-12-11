@@ -20,6 +20,7 @@ import {
   type GenerateOptions,
   type GenerationPreview,
 } from "./generate.js";
+import { findPlatformRoot } from "./generation/paths.js";
 import { parseModuleList, planModules } from "./modules.js";
 
 /**
@@ -49,7 +50,7 @@ function installDependencies(cwd: string): void {
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
-const repoRoot = resolve(here, "../../..");
+const repoRoot = findPlatformRoot(here);
 const TEMPLATE_NAME_PATTERN = /^[a-z][a-z0-9-]*$/;
 
 function printModules(): void {

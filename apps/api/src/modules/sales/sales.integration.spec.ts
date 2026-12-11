@@ -194,6 +194,80 @@ describeIfDb("SalesService (integración con PostgreSQL)", () => {
     expect((await service.getById(ORG, sale.id)).status).toBe("CONFIRMED");
   });
 
+  it("editar mientras se confirma: la edición pierde la carrera y no descuenta cantidades nuevas", async () => {
+    const sale = await service.create(ORG,
+      { number: `${tag}-EDIT`, warehouseId, lines: [{ productId, quantity: 1, unitPrice: 19.9 }] },
+      actorId,
+    );
+    const before = await inventory.getStock(ORG, { productId, warehouseId });
+
+    // Barrera real con PostgreSQL: la edición se pausa justo antes de reclamar la fila,
+    // la confirmación completa su transacción y solo entonces la edición intenta escribir.
+    let releaseEdit!: () => void;
+    const editGate = new Promise<void>((resolve) => {
+      releaseEdit = resolve;
+    });
+    let editPaused!: () => void;
+    const paused = new Promise<void>((resolve) => {
+      editPaused = resolve;
+    });
+    const extended = prisma.$extends({
+      query: {
+        sale: {
+          async updateMany({ args, query }) {
+            const where = args.where as { status?: string };
+            const data = args.data as { updatedAt?: unknown };
+            if (where.status === "DRAFT" && data.updatedAt) {
+              editPaused();
+              await editGate;
+            }
+            return query(args);
+          },
+        },
+      },
+    });
+    const audit = { record: jest.fn().mockResolvedValue(undefined) } as unknown as AuditService;
+    const db = extended as unknown as PrismaService;
+    const products = new ProductsService(db, audit, {
+      ensureExists: jest.fn().mockResolvedValue(undefined),
+    } as unknown as CategoriesService);
+    const warehouses = new WarehousesService(db, audit);
+    const editing = new SalesService(
+      db,
+      audit,
+      new CustomersService(db, audit),
+      warehouses,
+      products,
+      new InventoryService(db, audit, products, warehouses),
+    );
+
+    const edit = editing.update(
+      ORG,
+      sale.id,
+      { lines: [{ productId, quantity: 5, unitPrice: 1 }] },
+      actorId,
+    );
+    await paused;
+    const confirmed = await service.confirm(ORG, sale.id, actorId);
+    releaseEdit();
+    await expect(edit).rejects.toBeInstanceOf(ConflictException);
+
+    expect(confirmed.status).toBe("CONFIRMED");
+    const stored = await prisma.sale.findFirstOrThrow({
+      where: { id: sale.id, organizationId: ORG },
+      include: { lines: true },
+    });
+    expect(stored.lines).toHaveLength(1);
+    expect(stored.lines[0]?.quantity).toBe(1);
+    const stock = await inventory.getStock(ORG, { productId, warehouseId });
+    expect(stock[0]?.quantity).toBe((before[0]?.quantity ?? 0) - 1);
+    expect(
+      await prisma.inventoryMovement.count({
+        where: { idempotencyKey: { startsWith: `sale:${sale.id}:` } },
+      }),
+    ).toBe(1);
+  });
+
   it("confirmación y cancelación simultáneas: el resultado final es coherente con el stock", async () => {
     const sale = await service.create(ORG, 
       { number: `${tag}-4`, warehouseId, lines: [{ productId, quantity: 1, unitPrice: 19.9 }] },

@@ -29,7 +29,7 @@ export const permissionsManifest = defineModule({
     migrations: ["20261130004323_init_core"],
   },
   security: {
-    permissions: ["roles.read", "roles.manage"],
+    permissions: ["roles.read", "roles.manage", "permissions.create"],
     protectedResources: ["catálogo de permisos"],
     authentication: "required",
     organizationContext: "required",

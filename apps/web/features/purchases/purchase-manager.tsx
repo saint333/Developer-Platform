@@ -20,6 +20,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { useState } from "react";
 
 import { errorMessage } from "../api/client";
+import { Can } from "../auth/can";
 import { useAuth } from "../auth/auth-provider";
 import { listProducts } from "../catalog/api";
 import { listWarehouses } from "../inventory/api";
@@ -52,7 +53,7 @@ const statusVariants: Record<PurchaseStatus, "secondary" | "success" | "destruct
 const amount = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" });
 
 export function PurchaseManager() {
-  const { request } = useAuth();
+  const { request, can } = useAuth();
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState<string>(ALL);
@@ -155,35 +156,41 @@ export function PurchaseManager() {
         }
         return (
           <div className="flex flex-wrap justify-end gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setEditing(purchase);
-              }}
-            >
-              Editar
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              isLoading={pending && actionMutation.variables.action === "receive"}
-              onClick={() => {
-                actionMutation.mutate({ id: purchase.id, action: "receive" });
-              }}
-            >
-              Recibir
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              isLoading={pending && actionMutation.variables.action === "cancel"}
-              onClick={() => {
-                actionMutation.mutate({ id: purchase.id, action: "cancel" });
-              }}
-            >
-              Cancelar
-            </Button>
+            <Can permission="purchases.update">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setEditing(purchase);
+                }}
+              >
+                Editar
+              </Button>
+            </Can>
+            <Can permission="purchases.receive">
+              <Button
+                variant="outline"
+                size="sm"
+                isLoading={pending && actionMutation.variables.action === "receive"}
+                onClick={() => {
+                  actionMutation.mutate({ id: purchase.id, action: "receive" });
+                }}
+              >
+                Recibir
+              </Button>
+            </Can>
+            <Can permission="purchases.cancel">
+              <Button
+                variant="ghost"
+                size="sm"
+                isLoading={pending && actionMutation.variables.action === "cancel"}
+                onClick={() => {
+                  actionMutation.mutate({ id: purchase.id, action: "cancel" });
+                }}
+              >
+                Cancelar
+              </Button>
+            </Can>
           </div>
         );
       },
@@ -202,6 +209,7 @@ export function PurchaseManager() {
           <AlertDescription>{errorMessage(referencesQuery.error)}</AlertDescription>
         </Alert>
       ) : references ? (
+        can(editing ? "purchases.update" : "purchases.create") ? (
         <PurchaseForm
           suppliers={references.suppliers}
           warehouses={references.warehouses}
@@ -223,6 +231,7 @@ export function PurchaseManager() {
               : undefined
           }
         />
+        ) : null
       ) : (
         <LoadingState label="Cargando proveedores, almacenes y productos" />
       )}

@@ -64,7 +64,7 @@ export class RolesController {
     @CurrentUser() actor: AuthenticatedUser,
     @Body(new ZodValidationPipe(createRoleSchema)) body: CreateRoleInput,
   ): Promise<RoleResponseDto> {
-    return toDto(await this.roles.create(actor.organizationId, body, actor.id));
+    return toDto(await this.roles.create(actor.organizationId, body, actor.id, actor.permissions));
   }
 
   @Patch(":id")
@@ -76,7 +76,7 @@ export class RolesController {
     @CurrentUser() actor: AuthenticatedUser,
     @Body(new ZodValidationPipe(updateRoleSchema)) body: UpdateRoleInput,
   ): Promise<RoleResponseDto> {
-    return toDto(await this.roles.update(actor.organizationId, id, body, actor.id));
+    return toDto(await this.roles.update(actor.organizationId, id, body, actor.id, actor.permissions));
   }
 
   @Put(":id/permissions")
@@ -88,7 +88,9 @@ export class RolesController {
     @CurrentUser() actor: AuthenticatedUser,
     @Body(new ZodValidationPipe(setPermissionsSchema)) body: SetPermissionsInput,
   ): Promise<RoleResponseDto> {
-    return toDto(await this.roles.setPermissions(actor.organizationId, id, body, actor.id));
+    return toDto(
+      await this.roles.setPermissions(actor.organizationId, id, body, actor.id, actor.permissions),
+    );
   }
 
   @Post(":id/users/:userId")
@@ -100,7 +102,7 @@ export class RolesController {
     @Param("userId") userId: string,
     @CurrentUser() actor: AuthenticatedUser,
   ): Promise<void> {
-    await this.roles.assignToUser(actor.organizationId, id, userId, actor.id);
+    await this.roles.assignToUser(actor.organizationId, id, userId, actor.id, actor.permissions);
   }
 
   @Delete(":id/users/:userId")
@@ -112,7 +114,7 @@ export class RolesController {
     @Param("userId") userId: string,
     @CurrentUser() actor: AuthenticatedUser,
   ): Promise<void> {
-    await this.roles.removeFromUser(actor.organizationId, id, userId, actor.id);
+    await this.roles.removeFromUser(actor.organizationId, id, userId, actor.id, actor.permissions);
   }
 }
 
@@ -123,6 +125,8 @@ function toDto(row: RoleRow): RoleResponseDto {
     description: row.description,
     permissionCodes: row.permissions.map((entry) => entry.permission.code),
     userCount: row._count.users,
+    isSystem: row.isSystem,
+    organizationId: row.organizationId,
     createdAt: row.createdAt.toISOString(),
   });
 }

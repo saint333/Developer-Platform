@@ -20,18 +20,25 @@ model User {
   sessions            Session[]
   notifications       Notification[]
   organizationMembers OrganizationMember[]
+  files               StoredFile[]
 
   @@map("users")
 }
 
+// Roles de sistema (organizationId null, solo plataforma) y roles personalizados por organización.
 model Role {
-  id          String           @id @default(uuid())
-  name        String           @unique
-  description String?
-  createdAt   DateTime         @default(now()) @map("created_at")
-  users       UserRole[]
-  permissions RolePermission[]
+  id             String           @id @default(uuid())
+  name           String
+  description    String?
+  organizationId String?          @map("organization_id")
+  isSystem       Boolean          @default(false) @map("is_system")
+  createdAt      DateTime         @default(now()) @map("created_at")
+  organization   Organization?    @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  users          UserRole[]
+  permissions    RolePermission[]
 
+  @@unique([organizationId, name])
+  @@index([organizationId])
   @@map("roles")
 }
 
@@ -67,6 +74,7 @@ model Organization {
   createdAt          DateTime             @default(now()) @map("created_at")
   updatedAt          DateTime             @updatedAt @map("updated_at")
   members            OrganizationMember[]
+  roles              Role[]
   userRoles          UserRole[]
   auditLogs          AuditLog[]
   storedFiles        StoredFile[]
@@ -285,12 +293,13 @@ enum MovementType {
 }
 
 model StoredFile {
-  id             String        @id @default(uuid())
-  // Archivos de usuario: se asocian a la organización en la que se subieron.
-  organizationId String?       @map("organization_id")
-  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  ownerId        String?       @map("owner_id")
-  originalName   String        @map("original_name")
+  id             String       @id @default(uuid())
+  // Todo archivo pertenece a una organización y a un usuario; nunca queda huérfano.
+  organizationId String       @map("organization_id")
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  ownerId        String       @map("owner_id")
+  owner          User         @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  originalName   String       @map("original_name")
   mimeType       String        @map("mime_type")
   sizeBytes      Int           @map("size_bytes")
   storageKey     String        @unique @map("storage_key")

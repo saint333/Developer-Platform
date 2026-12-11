@@ -6,21 +6,55 @@ import { z } from "zod";
 // leen la configuración al importar módulos. Las variables del entorno tienen prioridad.
 config({ path: resolve(__dirname, "../../../../.env"), quiet: true });
 
-const envSchema = z.object({
-  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-  API_PORT: z.coerce.number().int().positive().default(4000),
-  API_CORS_ORIGIN: z.string().min(1).default("http://localhost:3000"),
-  DATABASE_URL: z.string().startsWith("postgresql://"),
-  JWT_SECRET: z.string().min(32, "JWT_SECRET debe tener al menos 32 caracteres"),
-  JWT_ACCESS_TTL_SECONDS: z.coerce.number().int().positive().default(900),
-  REFRESH_TTL_DAYS: z.coerce.number().int().positive().default(14),
-  COOKIE_SECURE: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
-  LOGIN_THROTTLE_LIMIT: z.coerce.number().int().positive().default(5),
-  FILES_STORAGE_DIR: z.string().min(1).default("./storage"),
-  FILES_MAX_SIZE_BYTES: z.coerce.number().int().positive().default(5 * 1024 * 1024),
-  /** single: una organización predeterminada sin selector. multi: X-Organization-Id validado (ADR 026). */
-  TENANCY_MODE: z.enum(["single", "multi"]).default("multi"),
-});
+/**
+ * Valor para `app.set("trust proxy")` de Express. Solo se acepta una configuración explícita:
+ * false (sin proxy), true (confiar en el primero), un número de saltos, o subredes/nombres de
+ * confianza (`loopback`, `linklocal`, `uniquelocal`, IP/CIDR). Así `req.ip` no se puede falsificar
+ * con X-Forwarded-For cuando no hay proxy delante.
+ */
+const trustProxy = z
+  .string()
+  .default("false")
+  .transform((value): boolean | number | string => {
+    if (value === "false") return false;
+    if (value === "true") return true;
+    if (/^\d+$/.test(value)) return Number(value);
+    return value;
+  });
+
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    API_PORT: z.coerce.number().int().positive().default(4000),
+    API_CORS_ORIGIN: z.string().min(1).default("http://localhost:3000"),
+    DATABASE_URL: z.string().startsWith("postgresql://"),
+    JWT_SECRET: z.string().min(32, "JWT_SECRET debe tener al menos 32 caracteres"),
+    JWT_ACCESS_TTL_SECONDS: z.coerce.number().int().positive().default(900),
+    REFRESH_TTL_DAYS: z.coerce.number().int().positive().default(14),
+    COOKIE_SECURE: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
+    LOGIN_THROTTLE_LIMIT: z.coerce.number().int().positive().default(5),
+    FILES_STORAGE_DIR: z.string().min(1).default("./storage"),
+    FILES_MAX_SIZE_BYTES: z.coerce.number().int().positive().default(5 * 1024 * 1024),
+    /** single: una organización predeterminada sin selector. multi: X-Organization-Id validado (ADR 026). */
+    TENANCY_MODE: z.enum(["single", "multi"]).default("multi"),
+    TRUST_PROXY: trustProxy,
+  })
+  .superRefine((value, context) => {
+    if (value.NODE_ENV === "production" && !value.COOKIE_SECURE) {
+      context.addIssue({
+        code: "custom",
+        path: ["COOKIE_SECURE"],
+        message: "COOKIE_SECURE debe ser true en producción",
+      });
+    }
+    if (value.NODE_ENV === "production" && value.API_CORS_ORIGIN.includes("*")) {
+      context.addIssue({
+        code: "custom",
+        path: ["API_CORS_ORIGIN"],
+        message: "API_CORS_ORIGIN no puede contener comodines en producción",
+      });
+    }
+  });
 
 export type Env = z.infer<typeof envSchema>;
 

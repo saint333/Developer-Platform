@@ -21,6 +21,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { useState } from "react";
 
 import { errorMessage } from "../api/client";
+import { Can } from "../auth/can";
 import { useAuth } from "../auth/auth-provider";
 import { listProducts } from "./api";
 import { VariantForm } from "./variant-form";
@@ -34,7 +35,7 @@ const amount = new Intl.NumberFormat("es-ES", {
 });
 
 export function VariantManager() {
-  const { request } = useAuth();
+  const { request, can } = useAuth();
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [productFilter, setProductFilter] = useState<string>("all");
@@ -134,25 +135,27 @@ export function VariantManager() {
       enableSorting: false,
       cell: ({ row }) => (
         <div className="flex justify-end gap-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setEditing(row.original);
-            }}
-          >
-            Editar
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            isLoading={statusMutation.isPending && statusMutation.variables.id === row.original.id}
-            onClick={() => {
-              statusMutation.mutate({ id: row.original.id, isActive: !row.original.isActive });
-            }}
-          >
-            {row.original.isActive ? "Desactivar" : "Activar"}
-          </Button>
+          <Can permission="variants.update">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setEditing(row.original);
+              }}
+            >
+              Editar
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              isLoading={statusMutation.isPending && statusMutation.variables.id === row.original.id}
+              onClick={() => {
+                statusMutation.mutate({ id: row.original.id, isActive: !row.original.isActive });
+              }}
+            >
+              {row.original.isActive ? "Desactivar" : "Activar"}
+            </Button>
+          </Can>
         </div>
       ),
     },
@@ -164,18 +167,20 @@ export function VariantManager() {
 
   return (
     <div className="flex flex-col gap-6">
-      <VariantForm
-        products={products}
-        initial={editing}
-        onSubmit={submit}
-        onCancel={
-          editing
-            ? () => {
-                setEditing(null);
-              }
-            : undefined
-        }
-      />
+      {can(editing ? "variants.update" : "variants.create") ? (
+        <VariantForm
+          products={products}
+          initial={editing}
+          onSubmit={submit}
+          onCancel={
+            editing
+              ? () => {
+                  setEditing(null);
+                }
+              : undefined
+          }
+        />
+      ) : null}
 
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-end justify-between gap-3">

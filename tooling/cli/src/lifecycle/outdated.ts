@@ -49,11 +49,16 @@ export function latestPublishedVersion(name: string): string | null {
 
 export function checkOutdated(
   lock: PlatformLock,
-  options: { readonly offline?: boolean } = {},
+  options: {
+    readonly offline?: boolean;
+    /** Inyectable en pruebas: evita depender de npm o de la red. */
+    readonly lookup?: (name: string) => string | null;
+  } = {},
 ): OutdatedEntry[] {
+  const lookup = options.lookup ?? latestPublishedVersion;
   return Object.entries(lock.packages)
     .map(([name, current]) => {
-      const latest = options.offline ? null : latestPublishedVersion(name);
+      const latest = options.offline ? null : lookup(name);
       return {
         name,
         current,

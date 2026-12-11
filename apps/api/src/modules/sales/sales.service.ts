@@ -156,72 +156,99 @@ export class SalesService {
     input: UpdateSaleInput,
     actorId: string,
   ): Promise<SaleRow> {
-    const current = await this.getById(organizationId, id);
-    this.assertDraft(current);
-    await this.validateReferences(
-      organizationId,
-      input.customerId !== undefined ? input.customerId : (current.customer?.id ?? null),
-      input.warehouseId ?? current.warehouse.id,
-      input.lines,
-    );
-    const sale = await this.prisma.sale.update({
-      where: { organizationId_id: { organizationId, id } },
-      data: {
-        customerId: input.customerId,
-        warehouseId: input.warehouseId,
-        notes: input.notes,
-        ...(input.lines
-          ? {
-              lines: {
-                deleteMany: {},
-                create: input.lines.map((line) => ({
-                  productId: line.productId,
-                  quantity: line.quantity,
-                  unitPrice: new Prisma.Decimal(line.unitPrice),
-                })),
-              },
-            }
-          : {}),
-      },
-      select: saleSelect,
+    // Solo se validan referencias que el cliente envía: las que se conservan ya existen.
+    if (input.customerId) {
+      await this.customers.getById(organizationId, input.customerId);
+    }
+    if (input.warehouseId) {
+      await this.warehouses.ensureExists(organizationId, input.warehouseId);
+    }
+    for (const line of input.lines ?? []) {
+      await this.products.getById(organizationId, line.productId);
+    }
+
+    return runSerializable(this.prisma, async (tx) => {
+      // Reclamación condicionada por DRAFT: una confirmación o cancelación concurrente gana la
+      // fila y esta edición no reemplaza las líneas de un documento ya no editable (AUD-007).
+      const claimed = await tx.sale.updateMany({
+        where: { id, organizationId, status: "DRAFT" },
+        data: {
+          updatedAt: new Date(),
+          ...(input.customerId !== undefined ? { customerId: input.customerId } : {}),
+          ...(input.warehouseId ? { warehouseId: input.warehouseId } : {}),
+          ...(input.notes !== undefined ? { notes: input.notes } : {}),
+        },
+      });
+      if (claimed.count === 0) {
+        const exists = await tx.sale.findFirst({
+          where: { id, organizationId },
+          select: { id: true },
+        });
+        if (!exists) {
+          throw new NotFoundException("Venta no encontrada");
+        }
+        throw new ConflictException("Solo se pueden modificar ventas en borrador");
+      }
+
+      if (input.lines) {
+        await tx.saleLine.deleteMany({ where: { organizationId, saleId: id } });
+        await tx.saleLine.createMany({
+          data: input.lines.map((line) => ({
+            organizationId,
+            saleId: id,
+            productId: line.productId,
+            quantity: line.quantity,
+            unitPrice: new Prisma.Decimal(line.unitPrice),
+          })),
+        });
+      }
+
+      const sale = await tx.sale.findFirstOrThrow({
+        where: { id, organizationId },
+        select: saleSelect,
+      });
+      await this.audit.record(
+        {
+          organizationId,
+          actorId,
+          action: "sale.updated",
+          entityType: "sale",
+          entityId: id,
+          metadata: { fields: Object.keys(input) },
+        },
+        tx,
+      );
+      return sale;
     });
-    await this.audit.record({
-      organizationId,
-      actorId,
-      action: "sale.updated",
-      entityType: "sale",
-      entityId: id,
-      metadata: { fields: Object.keys(input) },
-    });
-    return sale;
   }
 
   /** Confirma la venta: una salida de inventario por línea, en lote atómico e idempotente. */
   async confirm(organizationId: string, id: string, actorId: string): Promise<SaleRow> {
-    const sale = await this.getById(organizationId, id);
-    if (sale.status === "CANCELLED") {
-      throw new ConflictException("Una venta cancelada no se puede confirmar");
-    }
-    if (sale.status === "CONFIRMED") {
-      return sale;
-    }
-    // Estado condicional, salidas de stock y auditoría en una única transacción Serializable.
-    // Si otra confirmación o una cancelación ganó la carrera, el `updateMany` no cambia
-    // ninguna fila y la transacción se revierte: no puede quedar stock descontado sin venta confirmada.
+    // Todo se lee y se escribe dentro de la misma transacción Serializable: líneas, almacén,
+    // estado, movimientos y auditoría pertenecen a una única visión del documento (AUD-007).
     return runSerializable(this.prisma, async (tx) => {
       const claimed = await tx.sale.updateMany({
         where: { id, organizationId, status: "DRAFT" },
         data: { status: "CONFIRMED", confirmedAt: new Date() },
       });
       if (claimed.count === 0) {
-        // Lectura dentro de la transacción: distingue "ya confirmada" de "cancelada".
-        const latest = await tx.sale.findFirstOrThrow({
+        // Lectura dentro de la transacción: distingue "ya confirmada" de "cancelada" y de
+        // una venta de otra organización, que no debe revelarse.
+        const latest = await tx.sale.findFirst({
           where: { id, organizationId },
           select: saleSelect,
         });
+        if (!latest) throw new NotFoundException("Venta no encontrada");
         if (latest.status === "CONFIRMED") return latest;
         throw new ConflictException("Una venta cancelada no se puede confirmar");
       }
+
+      // La fila ya está reclamada: una edición o cancelación concurrente espera y, al reintentar,
+      // encuentra el estado CONFIRMED. Las líneas leídas aquí son las definitivas de la venta.
+      const sale = await tx.sale.findFirstOrThrow({
+        where: { id, organizationId },
+        select: saleSelect,
+      });
       await this.inventory.createMovementBatch(
         organizationId,
         sale.lines.map((line) => ({
@@ -260,16 +287,17 @@ export class SalesService {
    */
   async cancel(organizationId: string, id: string, actorId: string): Promise<SaleRow> {
     return runSerializable(this.prisma, async (tx) => {
-      const current = await tx.sale.findFirstOrThrow({
-        where: { id, organizationId },
-        select: saleSelect,
-      });
-      this.assertDraft(current);
       const changed = await tx.sale.updateMany({
         where: { id, organizationId, status: "DRAFT" },
         data: { status: "CANCELLED" },
       });
       if (changed.count === 0) {
+        const latest = await tx.sale.findFirst({
+          where: { id, organizationId },
+          select: saleSelect,
+        });
+        if (!latest) throw new NotFoundException("Venta no encontrada");
+        this.assertDraft(latest);
         throw new ConflictException("Solo se pueden modificar ventas en borrador");
       }
       const cancelled = await tx.sale.findFirstOrThrow({

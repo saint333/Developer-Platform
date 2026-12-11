@@ -3,7 +3,7 @@
 import { Button, ThemeToggle } from "@saint333/ui";
 import { DashboardLayout, type NavItem, type RenderLink } from "@saint333/layouts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Boxes, LogOut, Warehouse, ArrowLeftRight } from "lucide-react";
+import { Boxes, LogOut, Settings, Warehouse, ArrowLeftRight } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -39,22 +39,34 @@ export function InventoryShell({ children }: { children: ReactNode }) {
 
 function InventoryFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { status, signOut } = useAuth();
+  const { status, signOut, can } = useAuth();
 
-  const navItems: NavItem[] = [
+  const entries: (NavItem & { permission: string })[] = [
     {
       label: "Almacenes",
       href: "/inventory/warehouses",
       icon: Warehouse,
       active: pathname.startsWith("/inventory/warehouses"),
+      permission: "warehouses.read",
     },
     {
       label: "Movimientos",
       href: "/inventory/movements",
       icon: ArrowLeftRight,
       active: pathname.startsWith("/inventory/movements"),
+      permission: "inventory.read",
+    },
+    {
+      label: "Organización",
+      href: "/settings/organization",
+      icon: Settings,
+      active: pathname.startsWith("/settings/organization"),
+      permission: "organizations.read",
     },
   ];
+  const navItems = entries.filter(
+    (item) => status !== "authenticated" || can(item.permission),
+  );
 
   const renderLink: RenderLink = (item, className) => {
     const Icon = item.icon;

@@ -31,10 +31,10 @@ export class PermissionsController {
   }
 
   @Post()
-  @RequirePermissions("roles.manage")
+  @RequirePermissions("permissions.create")
   @ApiBody({ type: CreatePermissionDto })
   @ApiCreatedResponse({ type: PermissionResponseDto })
-  @ApiForbiddenResponse({ description: "Falta el permiso roles.manage" })
+  @ApiForbiddenResponse({ description: "Falta el permiso permissions.create" })
   async create(
     @CurrentUser() actor: AuthenticatedUser,
     @Body(new ZodValidationPipe(createPermissionSchema)) body: CreatePermissionInput,

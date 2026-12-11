@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { GenerationError } from "./generation/paths.js";
 import { PUBLISHED_VERSIONS, generateProject, planGeneration, validateProjectName } from "./generate.js";
+import { buildApiDockerfile, buildProductionCompose, buildWebDockerfile } from "./generation/config-files.js";
 import { sha256 } from "./lifecycle/hash.js";
 import { LOCK_FILE, parsePlatformLock } from "./lifecycle/lock.js";
 
@@ -74,6 +75,33 @@ describe("planGeneration", () => {
     expect(byPath.get("apps/api/src/modules/products/products.service.ts")).toBe(
       "apps/api/src/modules/products/products.service.ts",
     );
+  });
+
+  it("genera un perfil de producción con imágenes, healthchecks y CI propio (AUD-009)", () => {
+    const preview = planGeneration({
+      targetDir: join(tempDir(), "produccion"),
+      projectName: "produccion",
+      modules: ["core"],
+      repoRoot,
+    });
+    const paths = new Set(preview.files.map((file) => file.path));
+    for (const path of [
+      "docker/Dockerfile.api",
+      "docker/Dockerfile.web",
+      "docker-compose.prod.yml",
+      ".dockerignore",
+      ".github/workflows/ci.yml",
+    ]) {
+      expect(paths.has(path)).toBe(true);
+    }
+    const api = buildApiDockerfile();
+    expect(api).toContain("AS build");
+    expect(api).toContain("db:deploy");
+    expect(api).not.toContain("NODE_AUTH_TOKEN");
+    expect(buildWebDockerfile()).toContain("NEXT_PUBLIC_API_URL");
+    const compose = buildProductionCompose("produccion");
+    expect(compose).toContain('COOKIE_SECURE: "true"');
+    expect(compose).toContain("healthcheck");
   });
 
   it("no cambia el contenido de las migraciones de core al añadir módulos (F1)", () => {

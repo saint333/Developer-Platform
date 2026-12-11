@@ -47,6 +47,39 @@ export function assertInsideRoot(root: string, child: string): string {
   return resolved;
 }
 
+/**
+ * Raíz de las fuentes que necesita la generación. En el monorepo es el repositorio; en el paquete
+ * publicado es la copia `platform/` incluida junto a `dist` (ADR 038).
+ */
+export function findPlatformRoot(start: string): string {
+  try {
+    const repo = findRepoRoot(start);
+    // La copia empaquetada no debe tapar las fuentes vivas mientras se desarrolla.
+    if (existsSync(join(repo, "tooling/module-catalog/src"))) {
+      return repo;
+    }
+  } catch {
+    // Instalado desde npm no hay repositorio: se busca la copia incluida en el paquete.
+  }
+  let current = resolve(start);
+  for (let depth = 0; depth < 6; depth += 1) {
+    const bundled = join(current, "platform");
+    if (
+      existsSync(join(bundled, "apps/api/prisma/schema.prisma")) &&
+      existsSync(join(bundled, "tooling/templates"))
+    ) {
+      return bundled;
+    }
+    const parent = resolve(current, "..");
+    if (parent === current) break;
+    current = parent;
+  }
+  throw new GenerationError([
+    "No se encontraron las fuentes de la plataforma (ni repositorio ni copia empaquetada). " +
+      `Ejecuta el CLI desde una instalación completa. Buscado desde ${start}.`,
+  ]);
+}
+
 /** Directorio raíz del repositorio, localizado desde el CLI compilado o desde las pruebas. */
 export function findRepoRoot(start: string): string {
   let current = resolve(start);
