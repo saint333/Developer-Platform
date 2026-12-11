@@ -79,26 +79,32 @@ export class CustomersService {
     actorId: string,
   ): Promise<CustomerRow> {
     try {
-      const customer = await this.prisma.customer.create({
-        data: {
-          organizationId,
-          code: input.code,
-          name: input.name,
-          taxId: input.taxId ?? null,
-          email: input.email ?? null,
-          phone: input.phone ?? null,
-          address: input.address ?? null,
-        },
-        select: customerSelect,
+      // Cliente y auditoría en la misma transacción (AUD-022).
+      return await this.prisma.$transaction(async (tx) => {
+        const customer = await tx.customer.create({
+          data: {
+            organizationId,
+            code: input.code,
+            name: input.name,
+            taxId: input.taxId ?? null,
+            email: input.email ?? null,
+            phone: input.phone ?? null,
+            address: input.address ?? null,
+          },
+          select: customerSelect,
+        });
+        await this.audit.record(
+          {
+            actorId,
+            organizationId,
+            action: "customer.created",
+            entityType: "customer",
+            entityId: customer.id,
+          },
+          tx,
+        );
+        return customer;
       });
-      await this.audit.record({
-        actorId,
-        organizationId,
-        action: "customer.created",
-        entityType: "customer",
-        entityId: customer.id,
-      });
-      return customer;
     } catch (error) {
       throw mapUniqueCode(error);
     }
@@ -112,27 +118,32 @@ export class CustomersService {
   ): Promise<CustomerRow> {
     await this.getById(organizationId, id);
     try {
-      const customer = await this.prisma.customer.update({
-        where: { id, organizationId },
-        data: {
-          code: input.code,
-          name: input.name,
-          taxId: input.taxId,
-          email: input.email,
-          phone: input.phone,
-          address: input.address,
-        },
-        select: customerSelect,
+      return await this.prisma.$transaction(async (tx) => {
+        const customer = await tx.customer.update({
+          where: { id, organizationId },
+          data: {
+            code: input.code,
+            name: input.name,
+            taxId: input.taxId,
+            email: input.email,
+            phone: input.phone,
+            address: input.address,
+          },
+          select: customerSelect,
+        });
+        await this.audit.record(
+          {
+            actorId,
+            organizationId,
+            action: "customer.updated",
+            entityType: "customer",
+            entityId: id,
+            metadata: { fields: Object.keys(input) },
+          },
+          tx,
+        );
+        return customer;
       });
-      await this.audit.record({
-        actorId,
-        organizationId,
-        action: "customer.updated",
-        entityType: "customer",
-        entityId: id,
-        metadata: { fields: Object.keys(input) },
-      });
-      return customer;
     } catch (error) {
       throw mapUniqueCode(error);
     }
@@ -145,19 +156,24 @@ export class CustomersService {
     actorId: string,
   ): Promise<CustomerRow> {
     await this.getById(organizationId, id);
-    const customer = await this.prisma.customer.update({
-      where: { id, organizationId },
-      data: { isActive: input.isActive },
-      select: customerSelect,
+    return await this.prisma.$transaction(async (tx) => {
+      const customer = await tx.customer.update({
+        where: { id, organizationId },
+        data: { isActive: input.isActive },
+        select: customerSelect,
+      });
+      await this.audit.record(
+        {
+          actorId,
+          organizationId,
+          action: input.isActive ? "customer.activated" : "customer.deactivated",
+          entityType: "customer",
+          entityId: id,
+        },
+        tx,
+      );
+      return customer;
     });
-    await this.audit.record({
-      actorId,
-      organizationId,
-      action: input.isActive ? "customer.activated" : "customer.deactivated",
-      entityType: "customer",
-      entityId: id,
-    });
-    return customer;
   }
 }
 

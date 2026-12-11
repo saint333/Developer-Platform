@@ -80,27 +80,33 @@ export class SuppliersService {
     actorId: string,
   ): Promise<SupplierRow> {
     try {
-      const supplier = await this.prisma.supplier.create({
-        data: {
-          organizationId,
-          code: input.code,
-          name: input.name,
-          taxId: input.taxId ?? null,
-          contactName: input.contactName ?? null,
-          email: input.email ?? null,
-          phone: input.phone ?? null,
-          address: input.address ?? null,
-        },
-        select: supplierSelect,
+      // Proveedor y auditoría en la misma transacción (AUD-022).
+      return await this.prisma.$transaction(async (tx) => {
+        const supplier = await tx.supplier.create({
+          data: {
+            organizationId,
+            code: input.code,
+            name: input.name,
+            taxId: input.taxId ?? null,
+            contactName: input.contactName ?? null,
+            email: input.email ?? null,
+            phone: input.phone ?? null,
+            address: input.address ?? null,
+          },
+          select: supplierSelect,
+        });
+        await this.audit.record(
+          {
+            actorId,
+            organizationId,
+            action: "supplier.created",
+            entityType: "supplier",
+            entityId: supplier.id,
+          },
+          tx,
+        );
+        return supplier;
       });
-      await this.audit.record({
-        actorId,
-        organizationId,
-        action: "supplier.created",
-        entityType: "supplier",
-        entityId: supplier.id,
-      });
-      return supplier;
     } catch (error) {
       throw mapUniqueCode(error);
     }
@@ -114,28 +120,33 @@ export class SuppliersService {
   ): Promise<SupplierRow> {
     await this.getById(organizationId, id);
     try {
-      const supplier = await this.prisma.supplier.update({
-        where: { id, organizationId },
-        data: {
-          code: input.code,
-          name: input.name,
-          taxId: input.taxId,
-          contactName: input.contactName,
-          email: input.email,
-          phone: input.phone,
-          address: input.address,
-        },
-        select: supplierSelect,
+      return await this.prisma.$transaction(async (tx) => {
+        const supplier = await tx.supplier.update({
+          where: { id, organizationId },
+          data: {
+            code: input.code,
+            name: input.name,
+            taxId: input.taxId,
+            contactName: input.contactName,
+            email: input.email,
+            phone: input.phone,
+            address: input.address,
+          },
+          select: supplierSelect,
+        });
+        await this.audit.record(
+          {
+            actorId,
+            organizationId,
+            action: "supplier.updated",
+            entityType: "supplier",
+            entityId: id,
+            metadata: { fields: Object.keys(input) },
+          },
+          tx,
+        );
+        return supplier;
       });
-      await this.audit.record({
-        actorId,
-        organizationId,
-        action: "supplier.updated",
-        entityType: "supplier",
-        entityId: id,
-        metadata: { fields: Object.keys(input) },
-      });
-      return supplier;
     } catch (error) {
       throw mapUniqueCode(error);
     }
@@ -148,19 +159,24 @@ export class SuppliersService {
     actorId: string,
   ): Promise<SupplierRow> {
     await this.getById(organizationId, id);
-    const supplier = await this.prisma.supplier.update({
-      where: { id, organizationId },
-      data: { isActive: input.isActive },
-      select: supplierSelect,
+    return await this.prisma.$transaction(async (tx) => {
+      const supplier = await tx.supplier.update({
+        where: { id, organizationId },
+        data: { isActive: input.isActive },
+        select: supplierSelect,
+      });
+      await this.audit.record(
+        {
+          actorId,
+          organizationId,
+          action: input.isActive ? "supplier.activated" : "supplier.deactivated",
+          entityType: "supplier",
+          entityId: id,
+        },
+        tx,
+      );
+      return supplier;
     });
-    await this.audit.record({
-      actorId,
-      organizationId,
-      action: input.isActive ? "supplier.activated" : "supplier.deactivated",
-      entityType: "supplier",
-      entityId: id,
-    });
-    return supplier;
   }
 }
 

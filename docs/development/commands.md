@@ -38,6 +38,8 @@ Todos los comandos se ejecutan desde la raíz del repositorio, salvo que se indi
 | `node tooling/cli/dist/saint333.js diff [--to <X.Y.Z>] [--json] [--dir <ruta>]` | Plan de tres vías contra la etiqueta `platform-v<X.Y.Z>` (por defecto la más reciente): qué se aplica, qué se elimina, qué se conserva y qué es conflicto; no escribe | Verificado: app intacta → 0 cambios; `README.md` personalizado → «conservar tus cambios»; versión inexistente → código `1` |
 | `node tooling/cli/dist/saint333.js upgrade [--to <X.Y.Z>] [--module <id>]... [--dry-run\|--check] [--migrate] [--backup <archivo>\|--allow-destructive] [--allow-major] [--json] [--dir <ruta>]` | Aplica el plan: altas, bajas y actualizaciones sin conflicto; copia previa, journal y restauración; conflictos intactos con `*.platform-new`; recalcula lock, línea base e historial; con `--migrate` aplica migraciones, verifica el esquema, regenera Prisma y sincroniza permisos | Verificado con PostgreSQL 17 real: app `core` → `--module=products --migrate` → 35 archivos, 4 migraciones nuevas aplicadas, `products.organization_id` presente, esquema sin deriva, cliente Prisma regenerado, typecheck/tests/build y listados HTTP en 200; segundo `upgrade` al día sin cambios ni borrados; migración destructiva → código `6` sin escribir |
 
+| `node tooling/cli/dist/saint333.js verify-backup --backup <archivo> [--database-url <url>] [--json]` | Restaura la copia en una base temporal aislada, valida tablas y `_prisma_migrations`, la elimina y devuelve la evidencia; sale con `6` si no puede verificar | Verificado con PostgreSQL 17 real: custom y SQL plano restaurados (23 tablas, 12 migraciones), copias corrupta/vacía/de otra base rechazadas, sin bases temporales residuales |
+
 Códigos de salida del generador: `0` completado, `1` no se escribió nada, `2` proyecto escrito pero falló `pnpm install`. En `saint333`: `0` correcto o ya al día, `1` uso incorrecto o metadatos inválidos, `2` escritura fallida y revertida (o falló un paso posterior: Prisma/permisos), `3` conflictos sin sobrescribir, `4` salto de versión mayor sin `--allow-major`, `5` migración fallida o esquema desalineado, `6` migración destructiva sin copia ni autorización. Detalle en [cli.md](cli.md) y [generated-apps.md](generated-apps.md).
 
 ### Proyecto generado
@@ -169,6 +171,9 @@ Prisma. `pnpm run openapi:check` es el gate que ejecuta CI.
 
 - API: `pnpm --filter @saint333/api run dev` (puerto `API_PORT`, por defecto 4000).
 - Web: `pnpm --filter @saint333/web run dev` (puerto 3000).
+- E2E de negocio contra una aplicación ya arrancada:
+  `E2E_BASE_URL=http://localhost:3000 E2E_API_URL=http://localhost:4000 E2E_ADMIN_PASSWORD=... pnpm exec playwright test e2e/business-flow.spec.ts`.
+  Recorre compra, recepción, venta, inventario, reportes y aislamiento entre dos organizaciones.
 
 ## Notas
 

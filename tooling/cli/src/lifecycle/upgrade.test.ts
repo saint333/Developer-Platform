@@ -283,10 +283,26 @@ describe("applyUpgrade", () => {
     const blocked = applyUpgrade(root, plan, {
       migrate: true,
       backup,
+      verifyBackup: () => ({
+        ok: true,
+        format: "plain-sql",
+        restoreVerified: false,
+        detail: "SQL plano reconocido, sin restauración real",
+      }),
       runMigrations: () => undefined,
     });
     expect(blocked.outcome).toBe("destructive-blocked");
     expect(blocked.message).toContain("no se verificó una restauración");
+    expect(snapshot(root)).toEqual(before);
+
+    // Sin DATABASE_URL ni herramientas no se puede restaurar: la copia legible no basta.
+    const withoutDatabase = applyUpgrade(root, plan, {
+      migrate: true,
+      backup,
+      runMigrations: () => undefined,
+    });
+    expect(withoutDatabase.outcome).toBe("destructive-blocked");
+    expect(withoutDatabase.message).toContain("DATABASE_URL");
     expect(snapshot(root)).toEqual(before);
 
     const explicit = applyUpgrade(root, plan, {

@@ -84,26 +84,32 @@ export class ProductsService {
       await this.assertCategory(organizationId, input.categoryId);
     }
     try {
-      const product = await this.prisma.product.create({
-        data: {
-          organizationId,
-          sku: input.sku,
-          name: input.name,
-          description: input.description ?? null,
-          price: new Prisma.Decimal(input.price),
-          cost: input.cost == null ? null : new Prisma.Decimal(input.cost),
-          categoryId: input.categoryId ?? null,
-        },
-        select: productSelect,
+      // Producto y auditoría en la misma transacción: no queda un alta sin trazabilidad (AUD-022).
+      return await this.prisma.$transaction(async (tx) => {
+        const product = await tx.product.create({
+          data: {
+            organizationId,
+            sku: input.sku,
+            name: input.name,
+            description: input.description ?? null,
+            price: new Prisma.Decimal(input.price),
+            cost: input.cost == null ? null : new Prisma.Decimal(input.cost),
+            categoryId: input.categoryId ?? null,
+          },
+          select: productSelect,
+        });
+        await this.audit.record(
+          {
+            actorId,
+            organizationId,
+            action: "product.created",
+            entityType: "product",
+            entityId: product.id,
+          },
+          tx,
+        );
+        return product;
       });
-      await this.audit.record({
-        actorId,
-        organizationId,
-        action: "product.created",
-        entityType: "product",
-        entityId: product.id,
-      });
-      return product;
     } catch (error) {
       throw mapUniqueSku(error);
     }
@@ -120,32 +126,37 @@ export class ProductsService {
       await this.assertCategory(organizationId, input.categoryId);
     }
     try {
-      const product = await this.prisma.product.update({
-        where: { id, organizationId },
-        data: {
-          sku: input.sku,
-          name: input.name,
-          description: input.description,
-          price: input.price === undefined ? undefined : new Prisma.Decimal(input.price),
-          cost:
-            input.cost === undefined
-              ? undefined
-              : input.cost === null
-                ? null
-                : new Prisma.Decimal(input.cost),
-          categoryId: input.categoryId,
-        },
-        select: productSelect,
+      return await this.prisma.$transaction(async (tx) => {
+        const product = await tx.product.update({
+          where: { id, organizationId },
+          data: {
+            sku: input.sku,
+            name: input.name,
+            description: input.description,
+            price: input.price === undefined ? undefined : new Prisma.Decimal(input.price),
+            cost:
+              input.cost === undefined
+                ? undefined
+                : input.cost === null
+                  ? null
+                  : new Prisma.Decimal(input.cost),
+            categoryId: input.categoryId,
+          },
+          select: productSelect,
+        });
+        await this.audit.record(
+          {
+            actorId,
+            organizationId,
+            action: "product.updated",
+            entityType: "product",
+            entityId: id,
+            metadata: { fields: Object.keys(input) },
+          },
+          tx,
+        );
+        return product;
       });
-      await this.audit.record({
-        actorId,
-        organizationId,
-        action: "product.updated",
-        entityType: "product",
-        entityId: id,
-        metadata: { fields: Object.keys(input) },
-      });
-      return product;
     } catch (error) {
       throw mapUniqueSku(error);
     }
@@ -158,19 +169,24 @@ export class ProductsService {
     actorId: string,
   ): Promise<ProductRow> {
     await this.getById(organizationId, id);
-    const product = await this.prisma.product.update({
-      where: { id, organizationId },
-      data: { isActive: input.isActive },
-      select: productSelect,
+    return await this.prisma.$transaction(async (tx) => {
+      const product = await tx.product.update({
+        where: { id, organizationId },
+        data: { isActive: input.isActive },
+        select: productSelect,
+      });
+      await this.audit.record(
+        {
+          actorId,
+          organizationId,
+          action: input.isActive ? "product.activated" : "product.deactivated",
+          entityType: "product",
+          entityId: id,
+        },
+        tx,
+      );
+      return product;
     });
-    await this.audit.record({
-      actorId,
-      organizationId,
-      action: input.isActive ? "product.activated" : "product.deactivated",
-      entityType: "product",
-      entityId: id,
-    });
-    return product;
   }
 
   private async assertCategory(organizationId: string, categoryId: string): Promise<void> {

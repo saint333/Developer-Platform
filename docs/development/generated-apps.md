@@ -177,8 +177,20 @@ Prisma), `*.tsbuildinfo`, `apps/web/next-env.d.ts`, `.next/`, `dist/`, `node_mod
 El proyecto incluye `docker/Dockerfile.api`, `docker/Dockerfile.web` (multi-stage),
 `docker-compose.prod.yml`, `.dockerignore`, `.github/workflows/ci.yml`, healthchecks de API y
 frontend, scripts de migración/inicio, `.env.example` con `COOKIE_SECURE`/`TRUST_PROXY` y un README
-con el procedimiento. Las imágenes no se han construido ni arrancado en esta validación (requieren
-credenciales para los paquetes `@saint333/*`); no se afirma que el despliegue esté probado.
+con el procedimiento.
+
+**Verificado el 2026-12-11** con una aplicación `core` + 9 módulos de negocio (282 archivos, 21
+modelos, 29 migraciones): `docker compose -f docker-compose.prod.yml build` construyó
+`docker-cert-api` y `docker-cert-web`; `up -d` levantó PostgreSQL 17, API y frontend con
+healthchecks en verde; las migraciones se aplicaron al arrancar; `db:seed` creó el administrador;
+login (200), `GET /products` (200), `POST /products` (201), `GET /reports/overview` (200) y
+`GET /sales` (200) funcionaron; tras `docker compose restart api` la sesión y el producto seguían
+existiendo. La imagen resultante es grande (~1,6 GB por servicio porque el runtime conserva el
+`node_modules` del monorepo y las dependencias de build); reducirla con `pnpm deploy` queda
+pendiente.
+
+Los paquetes `@saint333/*` se resolvieron con `.tgz` locales en `vendor/` y overrides de
+`pnpm-workspace.yaml` (`file:vendor/...`), sin credenciales de GitHub Packages.
 
 ## Riesgos conocidos
 
@@ -189,11 +201,11 @@ resueltos y no se ocultan:
    escritura posterior de `platform.lock.json`, la línea base o `.platform/history.log` (por ejemplo,
    disco lleno), el árbol queda actualizado pero los metadatos no, y el comando puede salir con `1`.
    Se corrige volviendo a ejecutar `saint333 doctor` y `saint333 upgrade` para recalcularlos.
-2. **Restauración automática pendiente.** El CLI valida el formato y, para custom/tar/directorio,
-   pide el índice a `pg_restore --list`; una copia sin restauración comprobada se rechaza salvo
-   `--allow-destructive`. Se restauró manualmente un `pg_dump -Fc` en una base temporal aislada
-   (1 organización, 11 migraciones), pero el CLI todavía no ejecuta esa restauración como paso
-   automático portable.
+2. **Restauración verificable (resuelto, ADR 040).** `upgrade` restaura la copia en una base
+   temporal aislada antes de una migración destructiva; `verify-backup` permite probarla sin
+   upgrade. Con PostgreSQL 17 real se restauraron dumps custom y SQL plano (23 tablas, 12
+   migraciones) y se rechazaron copias corrupta, vacía y de otra base. Sin `pg_restore`/`psql` ni
+   Docker la verificación falla y el upgrade destructivo se bloquea.
 3. **Cobertura de `diff.js`.** La clasificación del plan (migraciones inmutables, `user-owned` y
    deduplicación) no tiene pruebas unitarias propias; la cubren las de `merge`/`upgrade` y el job
    `upgrade-app` de CI. Un cambio ahí puede tardar en detectarse.

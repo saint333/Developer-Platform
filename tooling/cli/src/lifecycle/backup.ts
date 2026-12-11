@@ -22,6 +22,11 @@ export interface BackupValidation {
 export interface BackupValidationOptions {
   /** Inyectable en pruebas: por defecto ejecuta `pg_restore --list`. */
   readonly runList?: (path: string) => { readonly ok: boolean; readonly error: string | null };
+  /**
+   * Sin herramientas de PostgreSQL se reconoce la cabecera del formato, pero no se afirma que el
+   * índice sea legible: el resultado queda con `restoreVerified: false`.
+   */
+  readonly structuralOnly?: boolean;
 }
 
 function readPrefix(path: string, bytes: number): Buffer {
@@ -87,6 +92,14 @@ export function validateBackup(
         detail: "El directorio no contiene toc.dat: no es un backup de pg_dump -Fd.",
       };
     }
+    if (options.structuralOnly) {
+      return {
+        ok: true,
+        format: "directory",
+        restoreVerified: false,
+        detail: "Directorio de pg_dump reconocido por toc.dat; sin herramientas no se leyó el índice.",
+      };
+    }
     const listed = (options.runList ?? defaultRunList)(path);
     return listed.ok
       ? {
@@ -114,6 +127,14 @@ export function validateBackup(
 
   const prefix = readPrefix(path, 512);
   if (prefix.subarray(0, 5).toString("latin1") === "PGDMP") {
+    if (options.structuralOnly) {
+      return {
+        ok: true,
+        format: "custom",
+        restoreVerified: false,
+        detail: "Cabecera PGDMP reconocida; sin herramientas no se leyó el índice del backup.",
+      };
+    }
     const listed = (options.runList ?? defaultRunList)(path);
     return listed.ok
       ? {
@@ -131,6 +152,14 @@ export function validateBackup(
   }
 
   if (prefix.length >= 262 && prefix.subarray(257, 262).toString("latin1") === "ustar") {
+    if (options.structuralOnly) {
+      return {
+        ok: true,
+        format: "tar",
+        restoreVerified: false,
+        detail: "Cabecera tar reconocida; sin herramientas no se leyó el índice del backup.",
+      };
+    }
     const listed = (options.runList ?? defaultRunList)(path);
     return listed.ok
       ? {

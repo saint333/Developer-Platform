@@ -3830,6 +3830,20 @@
         ]
       }
     },
+    "/health/metrics": {
+      "get": {
+        "operationId": "HealthController_metrics",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Métricas RED de la instancia"
+          }
+        },
+        "tags": [
+          "health"
+        ]
+      }
+    },
     "/health/ready": {
       "get": {
         "operationId": "HealthController_ready",
