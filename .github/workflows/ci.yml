@@ -289,7 +289,7 @@ jobs:
             "SELECT count(*) FROM information_schema.columns WHERE table_name = 'products' AND column_name = 'organization_id'" \
             | grep -qx 1
           psql -h localhost -U ci -d lifecycle_ci -tAc \
-            "SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL" | grep -qx 16
+            "SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL" | grep -qx 17
           # Los permisos de los módulos nuevos están sincronizados sin repetir el seed.
           psql -h localhost -U ci -d lifecycle_ci -tAc \
             "SELECT count(*) FROM permissions WHERE code LIKE 'products.%' OR code LIKE 'categories.%'" \
