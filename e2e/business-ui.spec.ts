@@ -16,10 +16,12 @@ test.setTimeout(180_000);
 
 async function signIn(page: Page): Promise<void> {
   await page.goto("/catalog/categories");
+  // Esperar a la hidratación antes de rellenar: si el formulario se rellena mientras React
+  // todavía no ha montado los handlers, la hidratación restablece los valores vacíos.
+  await page.waitForLoadState("networkidle");
   if (await page.getByRole("heading", { name: "Iniciar sesión" }).isVisible().catch(() => false)) {
     await page.getByLabel("Correo").fill(email);
     await page.getByLabel("Contraseña").fill(String(password));
-    await page.waitForLoadState("networkidle");
     await page.getByRole("button", { name: "Entrar" }).click();
   }
   await expect(page.getByRole("button", { name: "Salir" })).toBeVisible({ timeout: 30_000 });
@@ -50,8 +52,19 @@ test("compra, venta, inventario, reportes y aislamiento desde el navegador", asy
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   const orgs = (await memberships.json()) as { items: { id: string; name: string }[] };
-  const orgA = orgs.items[0];
-  expect(orgA).toBeTruthy();
+  const platform = orgs.items[0];
+  expect(platform).toBeTruthy();
+  // Organización nueva por ejecución: stock y reporte no dependen de datos previos.
+  const createdOrgA = await request.post(`${apiUrl}/organizations`, {
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "X-Organization-Id": platform.id,
+      Origin: webOrigin,
+    },
+    data: { name: `Tienda UI ${suffix}` },
+  });
+  expect(createdOrgA.status(), await createdOrgA.text()).toBeLessThan(300);
+  const orgA = (await createdOrgA.json()) as { id: string; name: string };
   const createdOrg = await request.post(`${apiUrl}/organizations`, {
     headers: {
       Authorization: `Bearer ${accessToken}`,
@@ -114,8 +127,9 @@ test("compra, venta, inventario, reportes y aislamiento desde el navegador", asy
   await page.getByLabel("Coste de la línea 1").fill("8");
   await page.getByRole("button", { name: "Crear borrador" }).click();
   await expect(page.getByText(purchaseNumber, { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Recibir", exact: true }).first().click();
-  await expect(page.getByText("Recibida", { exact: true })).toBeVisible();
+  const purchaseRow = page.getByRole("row").filter({ hasText: purchaseNumber });
+  await purchaseRow.getByRole("button", { name: "Recibir", exact: true }).click();
+  await expect(purchaseRow.getByText("Recibida", { exact: true })).toBeVisible();
 
   // Venta y confirmación
   await page.goto("/sales");
@@ -128,8 +142,9 @@ test("compra, venta, inventario, reportes y aislamiento desde el navegador", asy
   await page.getByLabel("Precio de la línea 1").fill("15");
   await page.getByRole("button", { name: "Crear borrador" }).click();
   await expect(page.getByText(saleNumber, { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Confirmar", exact: true }).first().click();
-  await expect(page.getByText("Confirmada", { exact: true })).toBeVisible();
+  const saleRow = page.getByRole("row").filter({ hasText: saleNumber });
+  await saleRow.getByRole("button", { name: "Confirmar", exact: true }).click();
+  await expect(saleRow.getByText("Confirmada", { exact: true })).toBeVisible();
 
   // Reportes: 6 unidades y 60 EUR tras recibir 10 y vender 4
   await page.goto("/reports");

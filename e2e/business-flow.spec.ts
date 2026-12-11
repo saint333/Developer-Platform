@@ -55,7 +55,12 @@ test("compra, venta, inventario, reportes y aislamiento entre dos organizaciones
   );
   const main = memberships.items.find((item) => item.slug === "default")?.id ?? memberships.items[0]?.id;
   expect(main, "El administrador debe pertenecer a una organización").toBeTruthy();
-  const orgA: Session = { token, organizationId: String(main) };
+  const platform: Session = { token, organizationId: String(main) };
+  // Organización nueva por ejecución: los totales del reporte no dependen de datos previos.
+  const createdA = await post<{ id: string }>(request, platform, "/organizations", {
+    name: `Tienda ${suffix}`,
+  });
+  const orgA: Session = { token, organizationId: createdA.id };
   const orgB = await post<{ id: string }>(request, orgA, "/organizations", { name: `Sucursal ${suffix}` });
 
   const warehouse = await post<{ id: string }>(request, orgA, "/warehouses", { name: `Almacén ${suffix}`, code: `W-${suffix}` });
@@ -137,6 +142,6 @@ test("compra, venta, inventario, reportes y aislamiento entre dos organizaciones
     headers: headers(memberToken, orgB.id),
   });
   expect(memberInB.status()).toBe(200);
-  const memberInA = await request.get(`${apiUrl}/products`, { headers: headers(memberToken, main) });
+  const memberInA = await request.get(`${apiUrl}/products`, { headers: headers(memberToken, orgA.organizationId) });
   expect(memberInA.status()).toBe(403);
 });

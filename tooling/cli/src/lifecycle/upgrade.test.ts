@@ -310,6 +310,12 @@ describe("applyUpgrade", () => {
       migrate: true,
       backup,
       allowDestructive: true,
+      verifyBackup: () => ({
+        ok: true,
+        format: "plain-sql",
+        restoreVerified: false,
+        detail: "SQL plano reconocido, sin restauración real",
+      }),
       runMigrations: () => undefined,
       runSchemaCheck: () => undefined,
     });
