@@ -1,12 +1,13 @@
 # Informe de implementación — auditoría integral de preparación para producción
 
 - **Fecha:** 2026-12-11
-- **Base auditada:** `main` en `b986d2e`; el trabajo se cierra con commit y etiqueta local
+- **Base auditada:** `main` en `b986d2e`; el trabajo se cierra con el commit `3fe75a3` y la release
+  `platform-v0.1.0`
 - **Informe de referencia:** `docs/audits/2026-12-auditoria-integral-preparacion-produccion.md`
-- **Alcance:** corregir y verificar hallazgos P0/P1/P2; cerrar el ciclo con commit y release local
-- **Restricciones respetadas:** no se publicaron paquetes ni se hizo push; PostgreSQL solo en
-  contenedor temporal aislado (`dp-repair-pg-20261211`, base `repair`); no se tocaron contenedores ni
-  bases preexistentes.
+- **Alcance:** corregir y verificar hallazgos P0/P1/P2; cerrar el ciclo con commit y release publicada
+- **Restricciones respetadas:** no se publicaron paquetes npm; el push y la release se hicieron con
+  autorización explícita. PostgreSQL solo en contenedor temporal aislado (`dp-repair-pg-20261211`,
+  base `repair`); no se tocaron contenedores ni bases preexistentes.
 
 ## 1. Resumen ejecutivo
 
@@ -17,8 +18,8 @@ paquete npm local funciona sin el repositorio.
 
 Se cerraron además la administración de organizaciones con permisos de plataforma (AUD-010), los
 permisos efectivos en el frontend (AUD-012), las pruebas propias de `diff` (AUD-016), la integridad de
-archivos (AUD-021) y el identificador de petición (AUD-024). Se creó la etiqueta local
-`platform-v0.1.0` y el commit de cierre (AUD-008).
+archivos (AUD-021) y el identificador de petición (AUD-024). Se publicó el commit de cierre y la
+release `platform-v0.1.0` en GitHub, con CI en verde (AUD-008).
 
 Siguen abiertos la restauración automática en el CLI (AUD-005), el E2E empresarial (AUD-015), la
 migración de features al contrato OpenAPI (AUD-011), RLS/capa obligatoria de contexto (AUD-013),
@@ -37,10 +38,10 @@ no disponible.
 | AUD-002 | ALTO | Journal solo de archivos | **Verificado** | Fases `prepared → files-applied → database-migrated → completed`; el journal se conserva si falla; recuperación controlada y pruebas de fallo en `upgrade.test.ts`. |
 | AUD-003 | ALTO | Sin exclusión mutua; temporal fijo | **Verificado** | `project-lock.ts` con creación `wx`, PID/host/operación, rechazo de lock vigente/otro host/corrupto y `--recover-files`; `diff.ts` usa `mkdtempSync` y limpia en `finally`. Pruebas de dos procesos, lock obsoleto y journal pendiente. |
 | AUD-004 | ALTO | Cinco regex | **Verificado** | `destructive.ts` clasifica DROP/TRUNCATE/DELETE/UPDATE/ALTER/CASCADE/DO/SQL dinámico/no clasificable con criterio conservador; corpus en `destructive.test.ts`. Limitación: no es un parser SQL completo. |
-| AUD-005 | ALTO | Solo tamaño > 0 | **Parcial** | Reconoce custom/tar/directorio/SQL, pide `pg_restore --list` y ahora **rechaza** una copia sin restauración verificada salvo `--allow-destructive` (`upgrade.test.ts`). Restauración real comprobada manualmente en base temporal aislada (1 organización, 11 migraciones). Falta integrar esa restauración como paso automático portable. |
+| AUD-005 | ALTO | Solo tamaño > 0 | **Parcial** | Reconoce custom/tar/directorio/SQL, pide `pg_restore --list` y **rechaza** una copia sin restauración verificada salvo `--allow-destructive` (`upgrade.test.ts`). El job `upgrade-app` ejerce el camino autorizado con un `pg_dump` real y `--backup`. Restauración real comprobada manualmente en base temporal aislada (1 organización, 11 migraciones). Falta integrar esa restauración como paso automático portable. |
 | AUD-006 | ALTO | Roles globales mutables | **Verificado** | `Role.organizationId` nullable + `isSystem`, unicidad por organización, roles de sistema inmutables, roles personalizados aislados, permisos del actor y `permissions.create`; migración `20261211120000_org_scoped_roles`. `roles.service.spec.ts` 17/17 y `roles.integration.spec.ts` 8/8, aislamiento 15/15. |
 | AUD-007 | ALTO | Carreras compras/ventas | **Verificado** | `updateMany` condicionado a `status: DRAFT` dentro de `runSerializable`, líneas/almacén leídos en la transacción, auditoría transaccional e idempotencia. Pruebas unitarias y de integración con barreras; 56/56 integraciones. Se corrigió además `findFirstOrThrow` que devolvía error Prisma en vez de 404 entre organizaciones. |
-| AUD-008 | ALTO | `0.0.0`, CLI privado, sin releases | **Verificado (local)** | Versión `0.1.0` coherente en lock/generador/paquete; CLI empaquetado y verificado; ADR 036 + addendum; commit de cierre y etiqueta anotada `platform-v0.1.0`. La etiqueta no se subió al remoto ni se publicaron paquetes. |
+| AUD-008 | ALTO | `0.0.0`, CLI privado, sin releases | **Verificado** | Versión `0.1.0` coherente en lock/generador/paquete; CLI empaquetado y verificado; ADR 036 + addendum; commit `3fe75a3` en `main`, etiqueta anotada y release `platform-v0.1.0` publicadas, CI en verde (run 48701974554). Los paquetes npm de plataforma siguen sin publicarse. |
 | AUD-009 | MEDIO | Sin perfil de producción | **Parcial** | El generador produce `docker/Dockerfile.api`, `Dockerfile.web`, `docker-compose.prod.yml`, `.dockerignore`, CI propia, healthchecks, secretos BuildKit, README y variables `COOKIE_SECURE`/`TRUST_PROXY`; prueba en `generate.test.ts` 16/16. No se construyeron/arrancaron las imágenes por falta de credenciales de paquetes y tiempo. |
 | AUD-010 | MEDIO | Solo lectura de organizaciones | **Verificado** | `OrganizationsService` y rutas `/organizations/current*` + plataforma (`organizations.admin`); UI `/settings/organization`; 14 pruebas unitarias, aislamiento 15/15 e integración 56/56. Sin invitaciones por email (depende de proveedor, AGENTS §17). ADR 039. |
 | AUD-011 | MEDIO | Contratos frontend duplicados | **Pendiente** | Solo autenticación consume `@saint333/api-client`; el resto mantiene tipos propios. |
@@ -109,8 +110,9 @@ Revisión del diff y de los puntos de regresión:
    está instalado en el host; una copia SQL plana ahora se bloquea, pero la restauración automática
    en base temporal no está integrada. La prueba manual demuestra que el formato custom es
    restaurable, no que el CLI lo garantice en cualquier máquina.
-2. **AUD-008 no puede cerrarse sin tag/release.** La versión `0.1.0` y el paquete están listos; el
-   lifecycle sigue dependiendo del repositorio y no se ejecutó un `upgrade` desde el paquete.
+2. **AUD-008 cerrado con release, con una reserva.** La versión `0.1.0`, la etiqueta y la release
+   están publicadas y el job `upgrade-app` está en verde; sigue sin probarse un `upgrade` usando el
+   paquete npm publicado, porque los paquetes no se publicaron.
 3. **Perfil de producción generado:** los archivos existen y las pruebas de generación pasan, pero
    no se construyeron imágenes ni se arrancó la aplicación generada; no se afirma que funcione en
    Docker.
@@ -122,14 +124,14 @@ Revisión del diff y de los puntos de regresión:
    históricos con roles personalizados ya existentes.
 7. **CLI público:** la generación funciona desde `.tgz`; no se probó `npm create` contra el registro
    real ni Windows/macOS/Linux nativos más allá de este host Windows. El lifecycle no se distribuye.
-8. **Sin cambios en rama/commits:** todo el trabajo queda en el árbol local, como se pidió.
+8. **Publicación:** commit `3fe75a3` y release `platform-v0.1.0` publicados en GitHub; los paquetes npm de plataforma no se publicaron.
 
 ## 7. Limitaciones y trabajo pendiente para aprobar producción
 
-- Subir la etiqueta `platform-v0.1.0` y publicar la release cuando haya credenciales/autorización;
-  verificar `upgrade` desde una aplicación generada con la versión anterior.
+- Publicar los paquetes npm de plataforma cuando se autorice; la release `platform-v0.1.0` ya está
+  publicada y su `upgrade-app` verifica el camino real de actualización.
 - Integrar restauración automática de backup en base temporal (Docker o `pg_restore` + `psql`) y
-  usarla como condición para migraciones destructivas.
+  usarla como condición para migraciones destructivas. El job ya valida la copia, pero no la restaura.
 - Completar E2E de negocio con una aplicación generada y dos organizaciones.
 - Migrar features del frontend al contrato OpenAPI (AUD-011).
 - Evaluar RLS o capa obligatoria de contexto y añadir pruebas negativas por módulo (AUD-013).
@@ -141,6 +143,6 @@ Revisión del diff y de los puntos de regresión:
 ## 8. Dictamen
 
 **NO APROBADA PARA PRODUCCIÓN.** Los P0 de integridad, privilegios, concurrencia y drift están
-corregidos y verificados, y la distribución del CLI está preparada y probada localmente. Pero quedan
-hallazgos ALTO abiertos (release real y restauración automática) y varios MEDIO con evidencia
-insuficiente para los criterios de aceptación. No se declara aprobación ni se publica nada.
+corregidos y verificados, y la release `platform-v0.1.0` está publicada con CI en verde. Pero quedan
+la restauración automática (AUD-005) y varios MEDIO con evidencia insuficiente para los criterios de
+aceptación. No se declara aprobación ni se publican paquetes npm.
