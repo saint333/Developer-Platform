@@ -277,7 +277,8 @@ jobs:
           APP="$RUNNER_TEMP/lifecycle-ci"
           # Las migraciones de organización incluyen backfill y eliminación de restricciones: se
           # ejerce el camino autorizado con una copia real, no `--allow-destructive` (AUD-005).
-          pg_dump "$DATABASE_URL" -Fc -f "$RUNNER_TEMP/lifecycle.dump"
+          # pg_dump rechaza el parámetro `schema` de Prisma; la URL de conexión no lo necesita.
+          pg_dump "${DATABASE_URL%%\?*}" -Fc -f "$RUNNER_TEMP/lifecycle.dump"
           node tooling/cli/dist/saint333.js upgrade --module=products --migrate \
             --backup="$RUNNER_TEMP/lifecycle.dump" --dir "$APP"
           grep -q '"products"' "$APP/platform.config.json"
