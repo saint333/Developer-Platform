@@ -1,9 +1,9 @@
-# Certificación final de producción — Developer Platform v0.1.0
+# Certificación final de producción — Developer Platform v0.1.1
 
 **Fecha:** 2026-12-11
-**Referencia:** `platform-v0.1.0`
-**HEAD local:** `1de4360c989f85ae50d3a9d92f4b496c3f8d4639` (posterior a la etiqueta)
-**Etiqueta remota:** `platform-v0.1.0` → `0578f09e162de52fe8dfe754cad912bb846f5406`
+**Referencia:** `platform-v0.1.1`
+**HEAD local:** `9f6ad49e7840660e5d502a71ce55f839d4ffaf92` (etiqueta; este informe se actualiza en un commit posterior)
+**Etiqueta remota:** `platform-v0.1.1` → `9f6ad49e7840660e5d502a71ce55f839d4ffaf92`
 **Informes previos:** `2026-12-cierre-residual-produccion.md`, `2026-12-informe-implementacion-auditoria.md`
 
 ## A. Dictamen
@@ -13,23 +13,23 @@
 La plataforma mejoró de forma sustancial y los bloqueos verificables en esta sesión están cerrados:
 recorrido empresarial completo por navegador, aislamiento entre organizaciones, imágenes Docker
 operables, contrato OpenAPI sin duplicados manuales, drift detectado en aplicaciones generadas y
-métricas RED disponibles también en proyectos generados. No se encontró ningún defecto funcional
-nuevo después de las correcciones.
+métricas RED disponibles también en proyectos generados. El árbol está fusionado en `main`, el CI
+remoto está verde para el commit etiquetado y `@saint333/api-client@0.3.0` está publicado en GitHub
+Packages. No se encontró ningún defecto funcional nuevo después de las correcciones.
 
 No se aprueba para producción porque persisten riesgos que no se pueden cerrar sin infraestructura o
-sin publicar:
+sin credenciales externas:
 
-1. **CI remoto no ejecutado.** El commit exacto no se ha subido ni abierto en PR. Los workflows
-   nuevos están escritos y se validaron localmente los mismos comandos, pero no hay evidencia de una
-   ejecución verde en GitHub Actions para este árbol.
-2. **Sin despliegue real ni operación.** No hay entorno de producción, DNS, TLS, monitorización
+1. **Sin despliegue real ni operación.** No hay entorno de producción, DNS, TLS, monitorización
    desplegada, alertas conectadas a Alertmanager ni pruebas de carga.
-3. **RLS no implementado.** El aislamiento se demuestra por contexto y pruebas positivas/negativas,
+2. **RLS no implementado.** El aislamiento se demuestra por contexto y pruebas positivas/negativas,
    pero un servicio nuevo que omita el `organizationId` no queda bloqueado por la base (ADR 042).
-4. **Ciclo destructivo de migraciones** solo está protegido por backups verificados; el simulacro de
+3. **Ciclo destructivo de migraciones** solo está protegido por backups verificados; el simulacro de
    restauración automática completa sigue pendiente.
-5. **Publicación npm del CLI** no se ha hecho. La instalación desde `.tgz` funciona, pero el lifecycle
-   sigue ejecutándose desde el repositorio, como registra ADR 038.
+4. **Publicación npm del CLI bloqueada.** `@saint333/create-app@0.1.1` no está en npm: el workflow no
+   dispone de `NPM_TOKEN` ni de OIDC de npm. El intento real falló con `E404`; no se reutilizó el token
+   de GitHub. La instalación desde `.tgz` sigue verificada y el lifecycle se ejecuta desde el
+   repositorio (ADR 038).
 
 ## B. Alcance y método
 
@@ -260,27 +260,54 @@ Esto coincide con ADR 038: el lifecycle se ejecuta desde el repositorio, no desd
 | `promtool check rules` | 3 reglas válidas |
 | Docker build / restart / persistencia | Correcto |
 
-No se ejecutaron: E2E de Playwright completo de todas las suites, pruebas de carga, análisis de
-dependencias con audit, CI remoto ni despliegue.
+CI remoto: `main` en `9f6ad49` verde (run `48900013215`), con `verify`, E2E 7/7, `generated-app`
+para `productos` y `comercio`, `upgrade-app` y `dependency-review`. No se ejecutaron: pruebas de
+carga, análisis de dependencias con audit ni despliegue.
 
-## L. Cambios sin commit
+## L. Estado de entrega
 
-- `apps/api` DTOs de Swagger y prueba de aislamiento.
-- `apps/web` tipos de features, reporte y `next.config.ts`.
-- `packages/api-client/openapi.json` y `schema.d.ts`.
-- `tooling/module-catalog/src/base.ts`, `tooling/cli/src/generate.test.ts` y Dockerfiles.
-- `.github/workflows/ci.yml`, `compositions.yml`, `scripts/verify-generated-app.sh`.
-- `e2e/business-ui.spec.ts`, observabilidad y documentación.
-
-No se crearon commits, etiquetas, releases ni publicaciones.
+- PR #11 (E2E, aislamiento, Docker, OpenAPI, observabilidad y drift), #12 (changeset del CLI),
+  #13 (versiones 0.3.0 / 0.1.1) y #14 (metadatos de versión del CLI), todas fusionadas en `main`.
+- Etiqueta anotada `platform-v0.1.1` en `9f6ad49`, publicada en el remoto.
+- Release `Developer Platform v0.1.1` con notas de cambios y límites.
+- Publicación real (run `48901051866`): `@saint333/api-client@0.3.0` publicado y verificado;
+  `@saint333/create-app@0.1.1` falló con `E404` por falta de `NPM_TOKEN` en npm público.
+- Etiqueta y release `@saint333/api-client@0.3.0` en el mismo commit.
+- El árbol queda limpio; los cambios de este informe y del cableado de `NPM_TOKEN` van en un commit
+  posterior a la etiqueta y no alteran el código certificado.
 
 ## M. Qué falta para aprobar producción
 
-1. Subir el árbol y ejecutar CI remoto completo, incluidos `upgrade-app`, `generated-app` con las dos
-   composiciones y `compositions.yml`.
-2. Desplegar en un entorno real con TLS, secretos, backups automáticos y restauración ensayada.
-3. Desplegar Prometheus/Alertmanager/Grafana y probar que una alerta llega.
-4. Decidir e implementar RLS o un control equivalente que impida consultas sin organización.
-5. Publicar los paquetes y el CLI, y ensayar `diff`/`upgrade` contra una etiqueta que contenga el
-   árbol actual.
-6. Añadir E2E de negocio a CI y una prueba de carga con umbrales.
+1. Desplegar en un entorno real con TLS, secretos, backups automáticos y restauración ensayada.
+2. Desplegar Prometheus/Alertmanager/Grafana y probar que una alerta llega.
+3. Decidir e implementar RLS o un control equivalente que impida consultas sin organización.
+4. Configurar `NPM_TOKEN` en el repositorio, publicar `@saint333/create-app@0.1.1` en npm e
+   instalarlo desde el registro público. Después, ensayar `diff`/`upgrade` contra `platform-v0.1.1`.
+5. Añadir una prueba de carga con umbrales.
+
+El CI remoto, el E2E de negocio y la publicación en GitHub Packages ya están cerrados.
+
+## N. Publicación real y límites (2026-12-11)
+
+| Acción | Resultado |
+|---|---|
+| Workflow `Publicación` con `publish=false` (run `48897976185`) | Éxito; abrió la PR #13 de versión |
+| PR #13 fusionada | `api-client` 0.3.0, `web` 0.0.5, CLI 0.1.1 |
+| CI `main` (`9f6ad49`) | Run `48900013215` en verde |
+| Etiqueta y release `platform-v0.1.1` | Creadas sobre `9f6ad49` |
+| Workflow `Publicación` con `publish=true` (run `48901051866`) | Fallo parcial: `api-client` publicado; CLI con `E404` |
+| `npm view @saint333/api-client@0.3.0` | `0.3.0`; tarball `4f654f9f43813990ee233052904609b9762c4c49` |
+| `npm pack` del paquete publicado | Descarga correcta; incluye `dist/index.js` y `dist/index.d.ts` |
+| Etiqueta y release `@saint333/api-client@0.3.0` | Creadas sobre `9f6ad49` |
+
+El workflow no pasaba `NPM_TOKEN` a Changesets; se corrigió para que el secreto llegue al paso de
+publicación. Sin ese secreto el CLI no se puede publicar y el workflow debe seguir fallando: no se
+oculta ni se marca como publicado lo que no existe en npm.
+
+El error exacto del CLI fue:
+
+```text
+E404: 404 Not Found - PUT https://registry.npmjs.org/@saint333%2fcreate-app - Not found
+```
+
+No se usó el token de GitHub como credencial de npm público.

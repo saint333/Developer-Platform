@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: Publicar en GitHub Packages (si es false, solo abre/actualiza la PR de versión)
+        description: Publicar paquetes pendientes en GitHub Packages y npm (si es false, solo abre/actualiza la PR de versión)
         type: boolean
         default: false
         required: true
@@ -57,3 +57,6 @@ jobs:
           title: "chore(config): versionar paquetes"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # El CLI se publica en npm público; sin este secreto Changesets falla con E404.
+          # No se reutiliza GITHUB_TOKEN para npm: son registros y credenciales distintas.
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
