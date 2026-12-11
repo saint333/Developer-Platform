@@ -980,6 +980,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/health/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["HealthController_metrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health/ready": {
         parameters: {
             query?: never;
@@ -1199,12 +1215,12 @@ export interface components {
              */
             slug?: string;
             /** @example Prendas y accesorios */
-            description?: Record<string, never> | null;
+            description?: string | null;
         };
         UpdateCategoryDto: {
             name?: string;
             slug?: string;
-            description?: Record<string, never> | null;
+            description?: string | null;
         };
         UpdateCategoryStatusDto: {
             isActive: boolean;
@@ -1244,7 +1260,7 @@ export interface components {
             sku: string;
             /** @example Camiseta básica */
             name: string;
-            description?: Record<string, never> | null;
+            description?: string | null;
             /**
              * @description Precio de venta
              * @example 19.99
@@ -1254,18 +1270,18 @@ export interface components {
              * @description Coste interno
              * @example 8.5
              */
-            cost?: Record<string, never>;
+            cost?: number | null;
             /** Format: uuid */
-            categoryId?: Record<string, never> | null;
+            categoryId?: string | null;
         };
         UpdateProductDto: {
             sku?: string;
             name?: string;
-            description?: Record<string, never> | null;
+            description?: string | null;
             price?: number;
-            cost?: Record<string, never> | null;
+            cost?: number | null;
             /** Format: uuid */
-            categoryId?: Record<string, never> | null;
+            categoryId?: string | null;
         };
         UpdateProductStatusDto: {
             isActive: boolean;
@@ -1278,7 +1294,7 @@ export interface components {
             sku: string;
             name: string;
             /** @example 24.90 */
-            price: Record<string, never> | null;
+            price: string | null;
             isActive: boolean;
             /** Format: date-time */
             createdAt: string;
@@ -1299,12 +1315,12 @@ export interface components {
             /** @example Talla M, rojo */
             name: string;
             /** @description Precio propio; si es null, se usa el del producto */
-            price?: Record<string, never> | null;
+            price?: number | null;
         };
         UpdateVariantDto: {
             sku?: string;
             name?: string;
-            price?: Record<string, never> | null;
+            price?: number | null;
         };
         UpdateVariantStatusDto: {
             isActive: boolean;
@@ -1317,11 +1333,11 @@ export interface components {
             /** @example María López */
             name: string;
             /** @example 12345678Z */
-            taxId: Record<string, never> | null;
+            taxId: string | null;
             /** @example maria@example.com */
-            email: Record<string, never> | null;
-            phone: Record<string, never> | null;
-            address: Record<string, never> | null;
+            email: string | null;
+            phone: string | null;
+            address: string | null;
             isActive: boolean;
             /** Format: date-time */
             createdAt: string;
@@ -1340,20 +1356,20 @@ export interface components {
             /** @example María López */
             name: string;
             /** @example 12345678Z */
-            taxId?: Record<string, never> | null;
+            taxId?: string | null;
             /** @example maria@example.com */
-            email?: Record<string, never> | null;
+            email?: string | null;
             /** @example +34 600 000 000 */
-            phone?: Record<string, never> | null;
-            address?: Record<string, never> | null;
+            phone?: string | null;
+            address?: string | null;
         };
         UpdateCustomerDto: {
             code?: string;
             name?: string;
-            taxId?: Record<string, never> | null;
-            email?: Record<string, never> | null;
-            phone?: Record<string, never> | null;
-            address?: Record<string, never> | null;
+            taxId?: string | null;
+            email?: string | null;
+            phone?: string | null;
+            address?: string | null;
         };
         UpdateCustomerStatusDto: {
             isActive: boolean;
@@ -1366,13 +1382,13 @@ export interface components {
             /** @example Suministros García S.L. */
             name: string;
             /** @example B12345678 */
-            taxId: Record<string, never> | null;
+            taxId: string | null;
             /** @example Javier García */
-            contactName: Record<string, never> | null;
+            contactName: string | null;
             /** @example ventas@example.com */
-            email: Record<string, never> | null;
-            phone: Record<string, never> | null;
-            address: Record<string, never> | null;
+            email: string | null;
+            phone: string | null;
+            address: string | null;
             isActive: boolean;
             /** Format: date-time */
             createdAt: string;
@@ -1391,23 +1407,23 @@ export interface components {
             /** @example Suministros García S.L. */
             name: string;
             /** @example B12345678 */
-            taxId?: Record<string, never> | null;
+            taxId?: string | null;
             /** @example Javier García */
-            contactName?: Record<string, never> | null;
+            contactName?: string | null;
             /** @example ventas@example.com */
-            email?: Record<string, never> | null;
+            email?: string | null;
             /** @example +34 900 000 000 */
-            phone?: Record<string, never> | null;
-            address?: Record<string, never> | null;
+            phone?: string | null;
+            address?: string | null;
         };
         UpdateSupplierDto: {
             code?: string;
             name?: string;
-            taxId?: Record<string, never> | null;
-            contactName?: Record<string, never> | null;
-            email?: Record<string, never> | null;
-            phone?: Record<string, never> | null;
-            address?: Record<string, never> | null;
+            taxId?: string | null;
+            contactName?: string | null;
+            email?: string | null;
+            phone?: string | null;
+            address?: string | null;
         };
         UpdateSupplierStatusDto: {
             isActive: boolean;
@@ -1440,7 +1456,7 @@ export interface components {
             status: "DRAFT" | "RECEIVED" | "CANCELLED";
             supplier: components["schemas"]["PurchasePartyDto"];
             warehouse: components["schemas"]["PurchasePartyDto"];
-            notes: Record<string, never> | null;
+            notes: string | null;
             lines: components["schemas"]["PurchaseLineResponseDto"][];
             /**
              * @description Suma de las líneas
@@ -1448,7 +1464,7 @@ export interface components {
              */
             total: string;
             /** Format: date-time */
-            receivedAt: Record<string, never> | null;
+            receivedAt: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -1478,7 +1494,7 @@ export interface components {
             supplierId: string;
             /** Format: uuid */
             warehouseId: string;
-            notes?: Record<string, never> | null;
+            notes?: string | null;
             lines: components["schemas"]["PurchaseLineDto"][];
         };
         UpdatePurchaseDto: {
@@ -1486,7 +1502,7 @@ export interface components {
             supplierId?: string;
             /** Format: uuid */
             warehouseId?: string;
-            notes?: Record<string, never> | null;
+            notes?: string | null;
             lines?: components["schemas"]["PurchaseLineDto"][];
         };
         MovementResponseDto: {
@@ -1529,7 +1545,7 @@ export interface components {
              */
             quantity: number;
             /** @example Compra proveedor X */
-            reason?: Record<string, never> | null;
+            reason?: string | null;
             /**
              * @description Clave única para reintentos seguros
              * @example mov-2026-12-01-0001
@@ -1602,7 +1618,7 @@ export interface components {
             status: "DRAFT" | "CONFIRMED" | "CANCELLED";
             customer: components["schemas"]["SaleCustomerDto"] | null;
             warehouse: components["schemas"]["SaleWarehouseDto"];
-            notes: Record<string, never> | null;
+            notes: string | null;
             lines: components["schemas"]["SaleLineResponseDto"][];
             /**
              * @description Suma de las líneas
@@ -1610,7 +1626,7 @@ export interface components {
              */
             total: string;
             /** Format: date-time */
-            confirmedAt: Record<string, never> | null;
+            confirmedAt: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -1640,18 +1656,18 @@ export interface components {
              * Format: uuid
              * @description Omitir en ventas de mostrador
              */
-            customerId?: Record<string, never> | null;
+            customerId?: string | null;
             /** Format: uuid */
             warehouseId: string;
-            notes?: Record<string, never> | null;
+            notes?: string | null;
             lines: components["schemas"]["SaleLineDto"][];
         };
         UpdateSaleDto: {
             /** Format: uuid */
-            customerId?: Record<string, never> | null;
+            customerId?: string | null;
             /** Format: uuid */
             warehouseId?: string;
-            notes?: Record<string, never> | null;
+            notes?: string | null;
             lines?: components["schemas"]["SaleLineDto"][];
         };
         ReportPeriodDto: {
@@ -4364,6 +4380,24 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description El proceso está vivo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    HealthController_metrics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Métricas RED de la instancia */
             200: {
                 headers: {
                     [name: string]: unknown;

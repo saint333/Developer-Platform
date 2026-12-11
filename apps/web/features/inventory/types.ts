@@ -1,15 +1,11 @@
+import type { ApiSchema } from "@saint333/api-client";
+
 import type { ProductCategory } from "../catalog/types";
 
 export type { Paginated } from "../catalog/types";
 
-export type Warehouse = {
-  id: string;
-  code: string;
-  name: string;
-  isActive: boolean;
-  createdAt: string;
-  updatedAt: string;
-};
+/** Contrato OpenAPI del almacén. */
+export type Warehouse = ApiSchema["WarehouseResponseDto"];
 
 export type WarehouseInput = {
   code?: string;
@@ -18,16 +14,7 @@ export type WarehouseInput = {
 
 export type MovementType = "IN" | "OUT" | "ADJUSTMENT";
 
-export type Movement = {
-  id: string;
-  productId: string;
-  warehouseId: string;
-  type: MovementType;
-  quantity: number;
-  reason: string | null;
-  actorId: string | null;
-  createdAt: string;
-};
+export type Movement = ApiSchema["MovementResponseDto"];
 
 export type MovementInput = {
   productId: string;

@@ -11,7 +11,8 @@ import {
 import { dirname, join, resolve } from "node:path";
 import { GenerationError } from "../generation/paths.js";
 import { writeAtomic } from "./atomic.js";
-import { validateBackup, type BackupValidation } from "./backup.js";
+import { type BackupValidation } from "./backup.js";
+import { verifyBackupByRestore, type RestoreVerification } from "./restore.js";
 import { classifySql } from "./destructive.js";
 import { collectPlan, type CollectedPlan, type DiffOptions } from "./diff.js";
 import { listProjectFiles } from "./detect.js";
@@ -75,6 +76,10 @@ export interface UpgradeOptions {
   readonly backup?: string;
   /** Autoriza explícitamente una migración destructiva sin copia (F5). */
   readonly allowDestructive?: boolean;
+  /** Base de datos del proyecto, usada para crear la base temporal de verificación (AUD-005). */
+  readonly databaseUrl?: string;
+  /** Migraciones mínimas que debe contener la copia restaurada. */
+  readonly expectedBackupMigrations?: number;
   /** Inyectable en pruebas: por defecto ejecuta `pnpm db:deploy`. */
   readonly runMigrations?: (root: string) => void;
   /** Inyectable en pruebas: por defecto ejecuta `pnpm db:generate`. */
@@ -87,7 +92,7 @@ export interface UpgradeOptions {
   readonly write?: (root: string, path: string, content: string) => void;
   /** Inyectable en pruebas: por defecto consulta `prisma migrate status`. */
   readonly readMigrationState?: MigrationStateReader;
-  /** Inyectable en pruebas: por defecto valida el backup con pg_restore/SQL. */
+  /** Inyectable en pruebas: por defecto restaura el backup en una base temporal aislada. */
   readonly verifyBackup?: (path: string) => BackupValidation;
 }
 
@@ -317,7 +322,17 @@ export function applyUpgrade(
     let authorized = options.allowDestructive === true;
     if (options.backup) {
       const backupPath = resolve(options.backup);
-      const validation = (options.verifyBackup ?? validateBackup)(backupPath);
+      const verification = options.verifyBackup;
+      const validation = verification
+        ? verification(backupPath)
+        : verifyBackupByRestore(backupPath, {
+            ...(options.databaseUrl ?? process.env["DATABASE_URL"]
+              ? { databaseUrl: options.databaseUrl ?? process.env["DATABASE_URL"] }
+              : {}),
+            ...(options.expectedBackupMigrations
+              ? { expectedMigrations: options.expectedBackupMigrations }
+              : {}),
+          });
       if (!validation.ok) {
         return {
           ...base,
@@ -344,9 +359,19 @@ export function applyUpgrade(
         };
       }
       authorized = true;
+      const evidence = "evidence" in validation ? (validation as RestoreVerification).evidence : null;
       warnings.push(
         `Copia de seguridad validada (${validation.format}): ${options.backup}. ${validation.detail}`,
       );
+      if (evidence) {
+        warnings.push(
+          `Restauración de prueba: backend ${evidence.backend}, base temporal ${evidence.database}, ` +
+            `${String(evidence.tables)} tablas y ${String(evidence.migrations)} migraciones. ` +
+            (evidence.cleanedUp
+              ? "La base temporal se eliminó."
+              : `AVISO: no se pudo eliminar la base temporal (${evidence.cleanupError ?? "error desconocido"}).`),
+        );
+      }
       if (!validation.restoreVerified) {
         warnings.push(
           "La copia es legible, pero no se ejecutó una restauración real; se autorizó explícitamente con --allow-destructive.",

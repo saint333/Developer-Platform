@@ -4,7 +4,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../../infrastructure/prisma/generated/client";
 import type { PrismaService } from "../../infrastructure/prisma/prisma.module";
 import { AuditService } from "../audit/audit.service";
-import type { CategoriesService } from "../categories/categories.service";
+import { CategoriesService } from "../categories/categories.service";
 import { CustomersService } from "../customers/customers.service";
 import { InventoryService } from "../inventory/inventory.service";
 import { ProductsService } from "../products/products.service";
@@ -34,6 +34,7 @@ const ACTOR_A = "00000000-0000-4000-8000-00000000a001";
 describeIfDb("Aislamiento multiempresa (integración con PostgreSQL)", () => {
   let prisma: PrismaClient;
   let context: OrganizationContextService;
+  let categories: CategoriesService;
   let products: ProductsService;
   let customers: CustomersService;
   let suppliers: SuppliersService;
@@ -46,6 +47,7 @@ describeIfDb("Aislamiento multiempresa (integración con PostgreSQL)", () => {
   const tag = `iso-${String(Date.now())}`;
   const originalMode = process.env["TENANCY_MODE"];
   let warehouseB: string;
+  let categoryB: string;
   let productB: string;
   let customerB: string;
   let supplierB: string;
@@ -74,7 +76,7 @@ describeIfDb("Aislamiento multiempresa (integración con PostgreSQL)", () => {
     });
 
     context = new OrganizationContextService(db);
-    const categories = { ensureExists: jest.fn().mockResolvedValue(undefined) } as unknown as CategoriesService;
+    categories = new CategoriesService(db, audit);
     products = new ProductsService(db, audit, categories);
     customers = new CustomersService(db, audit);
     suppliers = new SuppliersService(db, audit);
@@ -89,6 +91,10 @@ describeIfDb("Aislamiento multiempresa (integración con PostgreSQL)", () => {
       data: { organizationId: ORG_B, code: `${tag}-WB`, name: "Almacén B" },
     });
     warehouseB = wb.id;
+    const catB = await prisma.category.create({
+      data: { organizationId: ORG_B, name: "Categoría B", slug: `${tag}-cat-b` },
+    });
+    categoryB = catB.id;
     const pb = await prisma.product.create({
       data: { organizationId: ORG_B, sku: `${tag}-PB`, name: "Producto B", price: 30 },
     });
@@ -140,6 +146,7 @@ describeIfDb("Aislamiento multiempresa (integración con PostgreSQL)", () => {
     await prisma.sale.deleteMany({ where: { organizationId: ORG_B } });
     await prisma.purchaseLine.deleteMany({ where: { organizationId: ORG_B } });
     await prisma.purchase.deleteMany({ where: { organizationId: ORG_B } });
+    await prisma.category.deleteMany({ where: { organizationId: ORG_B } });
     await prisma.customer.deleteMany({ where: { organizationId: ORG_B } });
     await prisma.supplier.deleteMany({ where: { organizationId: ORG_B } });
     await prisma.product.deleteMany({ where: { organizationId: ORG_B } });
@@ -202,6 +209,23 @@ describeIfDb("Aislamiento multiempresa (integración con PostgreSQL)", () => {
       const stillActive = await prisma.product.findUniqueOrThrow({ where: { id: productB } });
       expect(stillActive.name).toBe("Producto B");
       expect(stillActive.isActive).toBe(true);
+    });
+
+    it("una categoría y un almacén de B no se leen ni se modifican desde A", async () => {
+      await expect(categories.getById(ORG_A, categoryB)).rejects.toBeInstanceOf(NotFoundException);
+      await expect(
+        categories.update(ORG_A, categoryB, { name: "hack" }, ACTOR_A),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      await expect(warehouses.getById(ORG_A, warehouseB)).rejects.toBeInstanceOf(NotFoundException);
+      await expect(
+        warehouses.update(ORG_A, warehouseB, { name: "hack" }, ACTOR_A),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      const [category, warehouse] = await Promise.all([
+        prisma.category.findUniqueOrThrow({ where: { id: categoryB } }),
+        prisma.warehouse.findUniqueOrThrow({ where: { id: warehouseB } }),
+      ]);
+      expect(category.name).toBe("Categoría B");
+      expect(warehouse.name).toBe("Almacén B");
     });
 
     it("un cliente y un proveedor de B no se leen desde A", async () => {

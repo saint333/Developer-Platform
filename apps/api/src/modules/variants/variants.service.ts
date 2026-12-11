@@ -72,24 +72,30 @@ export class VariantsService {
   ): Promise<VariantRow> {
     await this.products.getById(organizationId, input.productId);
     try {
-      const variant = await this.prisma.productVariant.create({
-        data: {
-          organizationId,
-          productId: input.productId,
-          sku: input.sku,
-          name: input.name,
-          price: input.price == null ? null : new Prisma.Decimal(input.price),
-        },
-        select: variantSelect,
+      // Variante y auditoría en la misma transacción (AUD-022).
+      return await this.prisma.$transaction(async (tx) => {
+        const variant = await tx.productVariant.create({
+          data: {
+            organizationId,
+            productId: input.productId,
+            sku: input.sku,
+            name: input.name,
+            price: input.price == null ? null : new Prisma.Decimal(input.price),
+          },
+          select: variantSelect,
+        });
+        await this.audit.record(
+          {
+            actorId,
+            organizationId,
+            action: "variant.created",
+            entityType: "variant",
+            entityId: variant.id,
+          },
+          tx,
+        );
+        return variant;
       });
-      await this.audit.record({
-        actorId,
-        organizationId,
-        action: "variant.created",
-        entityType: "variant",
-        entityId: variant.id,
-      });
-      return variant;
     } catch (error) {
       throw mapUniqueSku(error);
     }
@@ -103,29 +109,34 @@ export class VariantsService {
   ): Promise<VariantRow> {
     await this.getById(organizationId, id);
     try {
-      const variant = await this.prisma.productVariant.update({
-        where: { id },
-        data: {
-          sku: input.sku,
-          name: input.name,
-          price:
-            input.price === undefined
-              ? undefined
-              : input.price === null
-                ? null
-                : new Prisma.Decimal(input.price),
-        },
-        select: variantSelect,
+      return await this.prisma.$transaction(async (tx) => {
+        const variant = await tx.productVariant.update({
+          where: { id },
+          data: {
+            sku: input.sku,
+            name: input.name,
+            price:
+              input.price === undefined
+                ? undefined
+                : input.price === null
+                  ? null
+                  : new Prisma.Decimal(input.price),
+          },
+          select: variantSelect,
+        });
+        await this.audit.record(
+          {
+            actorId,
+            organizationId,
+            action: "variant.updated",
+            entityType: "variant",
+            entityId: id,
+            metadata: { fields: Object.keys(input) },
+          },
+          tx,
+        );
+        return variant;
       });
-      await this.audit.record({
-        actorId,
-        organizationId,
-        action: "variant.updated",
-        entityType: "variant",
-        entityId: id,
-        metadata: { fields: Object.keys(input) },
-      });
-      return variant;
     } catch (error) {
       throw mapUniqueSku(error);
     }
@@ -138,19 +149,24 @@ export class VariantsService {
     actorId: string,
   ): Promise<VariantRow> {
     await this.getById(organizationId, id);
-    const variant = await this.prisma.productVariant.update({
-      where: { id },
-      data: { isActive: input.isActive },
-      select: variantSelect,
+    return await this.prisma.$transaction(async (tx) => {
+      const variant = await tx.productVariant.update({
+        where: { id },
+        data: { isActive: input.isActive },
+        select: variantSelect,
+      });
+      await this.audit.record(
+        {
+          actorId,
+          organizationId,
+          action: input.isActive ? "variant.activated" : "variant.deactivated",
+          entityType: "variant",
+          entityId: id,
+        },
+        tx,
+      );
+      return variant;
     });
-    await this.audit.record({
-      actorId,
-      organizationId,
-      action: input.isActive ? "variant.activated" : "variant.deactivated",
-      entityType: "variant",
-      entityId: id,
-    });
-    return variant;
   }
 }
 

@@ -10,6 +10,7 @@ import {
   recoverInterruptedUpgrade,
   upgradeApp,
 } from "./lifecycle/upgrade.js";
+import { verifyBackupByRestore } from "./lifecycle/restore.js";
 
 /**
  * CLI de ciclo de vida de una aplicación generada (FASE 6, ADR 033–036).
@@ -20,7 +21,8 @@ import {
  *   saint333 diff     [--to <X.Y.Z>] [--json] [--dir <ruta>]
  *   saint333 upgrade  [--to <X.Y.Z>] [--module <id>]... [--dry-run|--check] [--migrate]
  *                     [--backup <archivo>|--allow-destructive] [--allow-major]
- *                     [--recover-files] [--json] [--dir <ruta>]
+ *                     [--database-url <url>] [--recover-files] [--json] [--dir <ruta>]
+ *   saint333 verify-backup --backup <archivo> [--database-url <url>] [--json]
  *
  * Códigos: 0 correcto o ya al día, 1 uso o metadatos inválidos, 2 escritura fallida y revertida
  * (o paso posterior fallido), 3 conflictos (sin sobrescribir), 4 salto de versión mayor sin
@@ -34,14 +36,16 @@ const USAGE = [
   "     saint333 diff     [--to <X.Y.Z>] [--json] [--dir <ruta>]",
   "     saint333 upgrade  [--to <X.Y.Z>] [--module <id>]... [--dry-run|--check] [--migrate]",
   "                       [--backup <archivo>|--allow-destructive] [--allow-major]",
-  "                       [--recover-files] [--json] [--dir <ruta>]",
+  "                       [--database-url <url>] [--recover-files] [--json] [--dir <ruta>]",
+  "     saint333 verify-backup --backup <archivo> [--database-url <url>] [--json]",
   "",
   "Comandos de ciclo de vida de una aplicación generada.",
-  "  doctor     Estado de metadatos, integridad, migraciones y problemas.",
-  "  outdated   Paquetes de plataforma con actualización disponible y su riesgo.",
-  "  diff       Plan de tres vías contra una versión de la plataforma, sin escribir.",
-  "  upgrade    Aplica el plan: conserva tus cambios y deja los conflictos al lado.",
-  "             Con --recover-files restaura una actualización interrumpida antes de migrar.",
+  "  doctor          Estado de metadatos, integridad, migraciones y problemas.",
+  "  outdated        Paquetes de plataforma con actualización disponible y su riesgo.",
+  "  diff            Plan de tres vías contra una versión de la plataforma, sin escribir.",
+  "  upgrade         Aplica el plan: conserva tus cambios y deja los conflictos al lado.",
+  "                  Con --recover-files restaura una actualización interrumpida antes de migrar.",
+  "  verify-backup   Restaura una copia en una base temporal aislada y valida el esquema.",
 ].join("\n");
 
 function main(argv: string[]): number {
@@ -64,6 +68,7 @@ function main(argv: string[]): number {
     backup?: string;
     "allow-destructive": boolean;
     "recover-files": boolean;
+    "database-url"?: string;
   };
   try {
     const parsed = parseArgs({
@@ -83,6 +88,7 @@ function main(argv: string[]): number {
         backup: { type: "string" },
         "allow-destructive": { type: "boolean", default: false },
         "recover-files": { type: "boolean", default: false },
+        "database-url": { type: "string" },
       },
     });
     values = {
@@ -98,12 +104,41 @@ function main(argv: string[]): number {
       backup: parsed.values.backup,
       "allow-destructive": parsed.values["allow-destructive"],
       "recover-files": parsed.values["recover-files"],
+      "database-url": parsed.values["database-url"],
     };
   } catch (error) {
     process.stderr.write(
       `${error instanceof Error ? error.message : "Argumentos inválidos."}\n${USAGE}\n`,
     );
     return 1;
+  }
+
+  if (command === "verify-backup") {
+    if (!values.backup) {
+      process.stderr.write("Falta --backup <archivo>.\n");
+      return 1;
+    }
+    const databaseUrl = values["database-url"] ?? process.env["DATABASE_URL"];
+    const verification = verifyBackupByRestore(resolve(values.backup), { databaseUrl });
+    process.stdout.write(
+      values.json
+        ? `${JSON.stringify(verification, null, 2)}\n`
+        : [
+            `Formato: ${verification.format}`,
+            `Copia legible: ${verification.ok ? "sí" : "no"}`,
+            `Restauración verificada: ${verification.restoreVerified ? "sí" : "no"}`,
+            verification.evidence
+              ? `Base temporal: ${verification.evidence.database} (${verification.evidence.backend}, ` +
+                `${String(verification.evidence.tables)} tablas, ${String(
+                  verification.evidence.migrations,
+                )} migraciones, ${verification.evidence.cleanedUp ? "eliminada" : "NO eliminada"})`
+              : null,
+            verification.detail,
+          ]
+            .filter((line): line is string => line !== null)
+            .join("\n") + "\n",
+    );
+    return verification.restoreVerified ? 0 : 6;
   }
 
   const start = resolve(values.dir ?? process.cwd());
@@ -175,6 +210,7 @@ function main(argv: string[]): number {
         allowMajor: values["allow-major"],
         backup: values.backup,
         allowDestructive: values["allow-destructive"],
+        ...(values["database-url"] ? { databaseUrl: values["database-url"] } : {}),
       });
       process.stdout.write(
         values.json ? `${JSON.stringify(result, null, 2)}\n` : formatUpgradeResult(result),

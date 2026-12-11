@@ -1,0 +1,29 @@
+groups:
+  - name: developer-platform-api
+    rules:
+      - alert: Api5xx
+        expr: sum(rate(http_requests_total{status=~"5.."}[5m])) / clamp_min(sum(rate(http_requests_total[5m])), 0.001) > 0.02
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Más del 2 % de respuestas 5xx durante 10 minutos"
+          description: "Revisa /health/ready y los logs con X-Request-Id."
+
+      - alert: ApiLatenciaP95
+        expr: histogram_quantile(0.95, sum(rate(http_request_duration_ms_bucket[5m])) by (le)) > 500
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Latencia p95 superior a 500 ms durante 10 minutos"
+          description: "Comprueba base de datos, bloqueos y endpoints afectados."
+
+      - alert: ApiNoLista
+        expr: up{job="api"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "La API no responde al scrape"
+          description: "Comprueba el proceso y /health/ready."

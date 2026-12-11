@@ -58,16 +58,16 @@ export class CreateProductDto {
   @ApiProperty({ example: "Camiseta básica" })
   name!: string;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   description?: string | null;
 
   @ApiProperty({ example: 19.99, description: "Precio de venta" })
   price!: number;
 
-  @ApiPropertyOptional({ example: 8.5, description: "Coste interno" })
+  @ApiPropertyOptional({ type: Number, example: 8.5, nullable: true, description: "Coste interno" })
   cost?: number | null;
 
-  @ApiPropertyOptional({ format: "uuid", nullable: true })
+  @ApiPropertyOptional({ type: String, format: "uuid", nullable: true })
   categoryId?: string | null;
 }
 
@@ -78,16 +78,16 @@ export class UpdateProductDto {
   @ApiPropertyOptional()
   name?: string;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   description?: string | null;
 
   @ApiPropertyOptional()
   price?: number;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: Number, nullable: true })
   cost?: number | null;
 
-  @ApiPropertyOptional({ format: "uuid", nullable: true })
+  @ApiPropertyOptional({ type: String, format: "uuid", nullable: true })
   categoryId?: string | null;
 }
 

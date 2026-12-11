@@ -10,16 +10,16 @@ export class CustomerResponseDto {
   @ApiProperty({ example: "María López" })
   name!: string;
 
-  @ApiProperty({ nullable: true, example: "12345678Z" })
+  @ApiProperty({ type: String, nullable: true, example: "12345678Z" })
   taxId!: string | null;
 
-  @ApiProperty({ nullable: true, example: "maria@example.com" })
+  @ApiProperty({ type: String, nullable: true, example: "maria@example.com" })
   email!: string | null;
 
-  @ApiProperty({ nullable: true })
+  @ApiProperty({ type: String, nullable: true })
   phone!: string | null;
 
-  @ApiProperty({ nullable: true })
+  @ApiProperty({ type: String, nullable: true })
   address!: string | null;
 
   @ApiProperty()

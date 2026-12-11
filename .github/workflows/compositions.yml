@@ -34,6 +34,22 @@ jobs:
             modules: core,inventory
             tenancy: multi
             integration: "0"
+          - name: compras
+            modules: core,purchases
+            tenancy: multi
+            integration: "0"
+          - name: ventas
+            modules: core,sales
+            tenancy: multi
+            integration: "0"
+          - name: reportes
+            modules: core,reports
+            tenancy: multi
+            integration: "0"
+          - name: comercio
+            modules: core,products,categories,warehouses,inventory,customers,suppliers,purchases,sales,reports
+            tenancy: multi
+            integration: "0"
           - name: completa
             modules: audit,organizations,permissions,users,roles,auth,notifications,files,health,categories,products,variants,warehouses,inventory,customers,suppliers,purchases,sales,reports
             tenancy: multi
@@ -54,11 +70,18 @@ jobs:
           --health-retries 5
     env:
       DATABASE_URL: postgresql://ci:ci@localhost:5432/generated_app?schema=public
+      SHADOW_DATABASE_URL: postgresql://ci:ci@localhost:5432/generated_shadow?schema=public
       TEST_DATABASE_URL: postgresql://ci:ci@localhost:5432/generated_it?schema=public
+      PGPASSWORD: ci
       TENANCY_MODE: ${{ matrix.tenancy }}
       RUN_INTEGRATION: ${{ matrix.integration }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Crear bases de sombra y de integración
+        run: |
+          psql -h localhost -U ci -d postgres -c 'CREATE DATABASE generated_shadow'
+          psql -h localhost -U ci -d postgres -c 'CREATE DATABASE generated_it'
 
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:

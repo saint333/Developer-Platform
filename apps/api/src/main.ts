@@ -9,6 +9,7 @@ import { Logger } from "nestjs-pino";
 import { AppModule } from "./app.module";
 import { loadEnv } from "./config/env";
 import { HttpExceptionFilter } from "./common/filters/http-exception.filter";
+import { metricsMiddleware } from "./common/metrics/metrics";
 import { createOpenApiDocument } from "./openapi/document";
 
 async function bootstrap(): Promise<void> {
@@ -41,6 +42,8 @@ async function bootstrap(): Promise<void> {
     res.setHeader("X-Request-Id", requestId);
     next();
   });
+  // Métricas RED por patrón de ruta (sin usuarios ni IDs) para /health/metrics.
+  app.use(metricsMiddleware);
   app.use(cookieParser());
   // Sin proxy explícito, Express no confía en X-Forwarded-For y el rate limit usa la IP real.
   (app.getHttpAdapter().getInstance() as Express).set("trust proxy", env.TRUST_PROXY);

@@ -45,7 +45,7 @@ export class CreateMovementDto {
   @ApiProperty({ enum: movementTypes }) type!: MovementType;
   @ApiProperty({ example: 10, description: "Entero. Positivo en IN y OUT; delta con signo en ADJUSTMENT" })
   quantity!: number;
-  @ApiPropertyOptional({ nullable: true, example: "Compra proveedor X" }) reason?: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true, example: "Compra proveedor X" }) reason?: string | null;
   @ApiProperty({ example: "mov-2026-12-01-0001", description: "Clave única para reintentos seguros" })
   idempotencyKey!: string;
 }

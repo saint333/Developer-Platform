@@ -1,21 +1,4 @@
-export type ReportOverview = {
-  period: {
-    from: string;
-    to: string;
-  };
-  sales: {
-    count: number;
-    units: number;
-    revenue: string;
-  };
-  purchases: {
-    count: number;
-    units: number;
-    cost: string;
-  };
-  stock: {
-    totalUnits: number;
-    productCount: number;
-    warehouseCount: number;
-  };
-};
+import type { ApiSchema } from "@saint333/api-client";
+
+/** Contrato del resumen de reportes generado desde OpenAPI. */
+export type ReportOverview = ApiSchema["ReportOverviewDto"];

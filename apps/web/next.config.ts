@@ -13,6 +13,8 @@ if (existsSync(projectEnv)) {
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Runtime de producción sin el workspace completo (ADR de optimización de imágenes).
+  output: "standalone",
   transpilePackages: ["@saint333/ui", "@saint333/layouts"],
   env: {
     NEXT_PUBLIC_API_URL: process.env["NEXT_PUBLIC_API_URL"] ?? "http://localhost:4000",

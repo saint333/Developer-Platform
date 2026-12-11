@@ -1,19 +1,5 @@
-export type Organization = {
-  id: string;
-  name: string;
-  slug: string;
-  isActive: boolean;
-  memberCount: number;
-  createdAt: string;
-  updatedAt: string;
-};
+import type { ApiSchema } from "@saint333/api-client";
 
-export type OrganizationMember = {
-  userId: string;
-  email: string;
-  name: string;
-  userActive: boolean;
-  status: "ACTIVE" | "SUSPENDED";
-  roleNames: string[];
-  joinedAt: string;
-};
+/** Contrato de organizaciones generado desde OpenAPI. */
+export type Organization = ApiSchema["OrganizationResponseDto"];
+export type OrganizationMember = ApiSchema["OrganizationMemberResponseDto"];

@@ -50,7 +50,7 @@ export class CreateCategoryDto {
   @ApiPropertyOptional({ example: "ropa", description: "Se genera desde el nombre si se omite" })
   slug?: string;
 
-  @ApiPropertyOptional({ example: "Prendas y accesorios", nullable: true })
+  @ApiPropertyOptional({ type: String, example: "Prendas y accesorios", nullable: true })
   description?: string | null;
 }
 
@@ -61,7 +61,7 @@ export class UpdateCategoryDto {
   @ApiPropertyOptional()
   slug?: string;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   description?: string | null;
 }
 

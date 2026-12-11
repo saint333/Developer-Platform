@@ -29,8 +29,14 @@ describe("VariantsService", () => {
         create: jest.fn().mockResolvedValue(row),
         update: jest.fn().mockResolvedValue(row),
       },
-      $transaction: jest.fn().mockResolvedValue([[row], 1]),
+      // Cubre ambas formas de $transaction: callback transaccional y lote de lecturas.
+      $transaction: jest.fn(),
     };
+    prisma.$transaction.mockImplementation((operation: unknown) =>
+      typeof operation === "function"
+        ? (operation as (tx: unknown) => Promise<unknown>)(prisma)
+        : Promise.all(operation as Promise<unknown>[]),
+    );
     const audit = { record: jest.fn().mockResolvedValue(undefined) };
     const products = { getById: jest.fn().mockResolvedValue({ id: "p1" }) };
     const service = new VariantsService(
@@ -62,6 +68,7 @@ describe("VariantsService", () => {
     );
     expect(audit.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: "variant.created", actorId: "admin", organizationId: ORG }),
+      expect.anything(),
     );
   });
 
@@ -120,6 +127,7 @@ describe("VariantsService", () => {
     );
     expect(audit.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: "variant.updated", entityId: "v1", organizationId: ORG }),
+      expect.anything(),
     );
   });
 
@@ -128,6 +136,7 @@ describe("VariantsService", () => {
     await service.updateStatus(ORG, "v1", { isActive: false }, "admin");
     expect(audit.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: "variant.deactivated", entityId: "v1" }),
+      expect.anything(),
     );
   });
 

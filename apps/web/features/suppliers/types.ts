@@ -1,23 +1,5 @@
-export type Supplier = {
-  id: string;
-  code: string;
-  name: string;
-  taxId: string | null;
-  contactName: string | null;
-  email: string | null;
-  phone: string | null;
-  address: string | null;
-  isActive: boolean;
-  createdAt: string;
-  updatedAt: string;
-};
+import type { ApiSchema } from "@saint333/api-client";
 
-export type SupplierInput = {
-  code: string;
-  name: string;
-  taxId: string | null;
-  contactName: string | null;
-  email: string | null;
-  phone: string | null;
-  address: string | null;
-};
+/** Contrato de proveedores generado desde OpenAPI. */
+export type Supplier = ApiSchema["SupplierResponseDto"];
+export type SupplierInput = ApiSchema["CreateSupplierDto"];

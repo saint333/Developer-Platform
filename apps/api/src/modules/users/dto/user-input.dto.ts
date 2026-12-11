@@ -53,7 +53,7 @@ export class CreateUserDto {
 }
 
 export class UpdateUserDto {
-  @ApiPropertyOptional({ format: "email" })
+  @ApiPropertyOptional({ type: String, format: "email" })
   email?: string;
 
   @ApiPropertyOptional()
@@ -64,7 +64,7 @@ export class UpdateUserDto {
 }
 
 export class UpdateProfileDto {
-  @ApiPropertyOptional({ format: "email" })
+  @ApiPropertyOptional({ type: String, format: "email" })
   email?: string;
 
   @ApiPropertyOptional()

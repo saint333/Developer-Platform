@@ -28,26 +28,34 @@ const amount = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EU
 const number = new Intl.NumberFormat("es-ES");
 const dateFormat = new Intl.DateTimeFormat("es-ES", { day: "2-digit", month: "2-digit", year: "numeric" });
 
-function periodRange(key: PeriodKey, now: Date): { from: string; to: string } {
-  const to = now;
+type Range = { from?: string };
+
+/**
+ * Solo se envía el inicio: el fin lo fija el servidor con su propio reloj. Si el navegador fuera
+ * adelantado respecto a la base de datos, un `to` local dejaría fuera operaciones recién confirmadas.
+ */
+function periodRange(key: PeriodKey, now: Date): Range {
+  if (key === "30d") {
+    return {};
+  }
   const from = new Date(now);
   if (key === "year") {
     from.setMonth(0, 1);
     from.setHours(0, 0, 0, 0);
   } else {
-    from.setDate(from.getDate() - (key === "30d" ? 30 : 90));
+    from.setDate(from.getDate() - 90);
   }
-  return { from: from.toISOString(), to: to.toISOString() };
+  return { from: from.toISOString() };
 }
 
 export function ReportOverview() {
   const { request } = useAuth();
   const [period, setPeriod] = useState<PeriodKey>("30d");
   // El rango se fija al elegir el periodo para que la consulta sea estable entre renderizados.
-  const [range, setRange] = useState(() => periodRange("30d", new Date()));
+  const [range, setRange] = useState<Range>({});
 
   const query = useQuery({
-    queryKey: ["reports", "overview", range.from, range.to],
+    queryKey: ["reports", "overview", range.from ?? "default"],
     queryFn: () => getReportOverview(request, range),
   });
 

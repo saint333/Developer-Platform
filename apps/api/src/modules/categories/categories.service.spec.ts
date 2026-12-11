@@ -27,8 +27,14 @@ describe("CategoriesService", () => {
         create: jest.fn().mockResolvedValue(row),
         update: jest.fn().mockResolvedValue(row),
       },
-      $transaction: jest.fn().mockResolvedValue([[row], 1]),
+      // Cubre ambas formas de $transaction: callback transaccional y lote de lecturas.
+      $transaction: jest.fn(),
     };
+    prisma.$transaction.mockImplementation((operation: unknown) =>
+      typeof operation === "function"
+        ? (operation as (tx: unknown) => Promise<unknown>)(prisma)
+        : Promise.all(operation as Promise<unknown>[]),
+    );
     const audit = { record: jest.fn().mockResolvedValue(undefined) };
     const service = new CategoriesService(
       prisma as unknown as PrismaService,
@@ -47,6 +53,7 @@ describe("CategoriesService", () => {
     );
     expect(audit.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: "category.created", actorId: "admin", organizationId: ORG }),
+      expect.anything(),
     );
   });
 
@@ -93,6 +100,7 @@ describe("CategoriesService", () => {
     );
     expect(audit.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: "category.updated", metadata: { fields: ["name"] } }),
+      expect.anything(),
     );
   });
 
@@ -101,6 +109,7 @@ describe("CategoriesService", () => {
     await service.updateStatus(ORG, "c1", { isActive: false }, "admin");
     expect(audit.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: "category.deactivated", entityId: "c1", organizationId: ORG }),
+      expect.anything(),
     );
   });
 });

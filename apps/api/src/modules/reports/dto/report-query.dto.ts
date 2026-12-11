@@ -27,9 +27,9 @@ export const reportQuerySchema = z
 export type ReportQuery = z.infer<typeof reportQuerySchema>;
 
 export class ReportQueryDto {
-  @ApiPropertyOptional({ format: "date-time", description: "Inicio del periodo (por defecto, 30 días)" })
+  @ApiPropertyOptional({ type: String, format: "date-time", description: "Inicio del periodo (por defecto, 30 días)" })
   from?: Date;
 
-  @ApiPropertyOptional({ format: "date-time", description: "Fin del periodo (por defecto, ahora)" })
+  @ApiPropertyOptional({ type: String, format: "date-time", description: "Fin del periodo (por defecto, ahora)" })
   to?: Date;
 }

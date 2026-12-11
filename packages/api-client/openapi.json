@@ -3830,6 +3830,20 @@
         ]
       }
     },
+    "/health/metrics": {
+      "get": {
+        "operationId": "HealthController_metrics",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Métricas RED de la instancia"
+          }
+        },
+        "tags": [
+          "health"
+        ]
+      }
+    },
     "/health/ready": {
       "get": {
         "operationId": "HealthController_ready",
@@ -4447,7 +4461,7 @@
             "description": "Se genera desde el nombre si se omite"
           },
           "description": {
-            "type": "object",
+            "type": "string",
             "example": "Prendas y accesorios",
             "nullable": true
           }
@@ -4466,7 +4480,7 @@
             "type": "string"
           },
           "description": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           }
         }
@@ -4599,7 +4613,7 @@
             "example": "Camiseta básica"
           },
           "description": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "price": {
@@ -4608,12 +4622,13 @@
             "description": "Precio de venta"
           },
           "cost": {
-            "type": "object",
+            "type": "number",
             "example": 8.5,
+            "nullable": true,
             "description": "Coste interno"
           },
           "categoryId": {
-            "type": "object",
+            "type": "string",
             "format": "uuid",
             "nullable": true
           }
@@ -4634,18 +4649,18 @@
             "type": "string"
           },
           "description": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "price": {
             "type": "number"
           },
           "cost": {
-            "type": "object",
+            "type": "number",
             "nullable": true
           },
           "categoryId": {
-            "type": "object",
+            "type": "string",
             "format": "uuid",
             "nullable": true
           }
@@ -4680,7 +4695,7 @@
             "type": "string"
           },
           "price": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "example": "24.90"
           },
@@ -4749,7 +4764,7 @@
             "example": "Talla M, rojo"
           },
           "price": {
-            "type": "object",
+            "type": "number",
             "nullable": true,
             "description": "Precio propio; si es null, se usa el del producto"
           }
@@ -4770,7 +4785,7 @@
             "type": "string"
           },
           "price": {
-            "type": "object",
+            "type": "number",
             "nullable": true
           }
         }
@@ -4802,21 +4817,21 @@
             "example": "María López"
           },
           "taxId": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "example": "12345678Z"
           },
           "email": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "example": "maria@example.com"
           },
           "phone": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "address": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "isActive": {
@@ -4882,22 +4897,22 @@
             "example": "María López"
           },
           "taxId": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "example": "12345678Z"
           },
           "email": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "example": "maria@example.com"
           },
           "phone": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "example": "+34 600 000 000"
           },
           "address": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           }
         },
@@ -4916,19 +4931,19 @@
             "type": "string"
           },
           "taxId": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "email": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "phone": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "address": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           }
         }
@@ -4960,26 +4975,26 @@
             "example": "Suministros García S.L."
           },
           "taxId": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "example": "B12345678"
           },
           "contactName": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "example": "Javier García"
           },
           "email": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "example": "ventas@example.com"
           },
           "phone": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "address": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "isActive": {
@@ -5046,27 +5061,27 @@
             "example": "Suministros García S.L."
           },
           "taxId": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "example": "B12345678"
           },
           "contactName": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "example": "Javier García"
           },
           "email": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "example": "ventas@example.com"
           },
           "phone": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "example": "+34 900 000 000"
           },
           "address": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           }
         },
@@ -5085,23 +5100,23 @@
             "type": "string"
           },
           "taxId": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "contactName": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "email": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "phone": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "address": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           }
         }
@@ -5202,7 +5217,7 @@
             "$ref": "#/components/schemas/PurchasePartyDto"
           },
           "notes": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "lines": {
@@ -5217,7 +5232,7 @@
             "description": "Suma de las líneas"
           },
           "receivedAt": {
-            "type": "object",
+            "type": "string",
             "format": "date-time",
             "nullable": true
           },
@@ -5309,7 +5324,7 @@
             "format": "uuid"
           },
           "notes": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "lines": {
@@ -5338,7 +5353,7 @@
             "format": "uuid"
           },
           "notes": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "lines": {
@@ -5470,7 +5485,7 @@
             "description": "Entero. Positivo en IN y OUT; delta con signo en ADJUSTMENT"
           },
           "reason": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "example": "Compra proveedor X"
           },
@@ -5696,7 +5711,7 @@
             "$ref": "#/components/schemas/SaleWarehouseDto"
           },
           "notes": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "lines": {
@@ -5711,7 +5726,7 @@
             "description": "Suma de las líneas"
           },
           "confirmedAt": {
-            "type": "object",
+            "type": "string",
             "format": "date-time",
             "nullable": true
           },
@@ -5795,7 +5810,7 @@
             "example": "VTA-0001"
           },
           "customerId": {
-            "type": "object",
+            "type": "string",
             "format": "uuid",
             "nullable": true,
             "description": "Omitir en ventas de mostrador"
@@ -5805,7 +5820,7 @@
             "format": "uuid"
           },
           "notes": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "lines": {
@@ -5825,7 +5840,7 @@
         "type": "object",
         "properties": {
           "customerId": {
-            "type": "object",
+            "type": "string",
             "format": "uuid",
             "nullable": true
           },
@@ -5834,7 +5849,7 @@
             "format": "uuid"
           },
           "notes": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "lines": {

@@ -31,8 +31,14 @@ describe("SuppliersService", () => {
         create: jest.fn().mockResolvedValue(row),
         update: jest.fn().mockResolvedValue(row),
       },
-      $transaction: jest.fn().mockResolvedValue([[row], 1]),
+      // Cubre ambas formas de $transaction: callback transaccional y lote de lecturas.
+      $transaction: jest.fn(),
     };
+    prisma.$transaction.mockImplementation((operation: unknown) =>
+      typeof operation === "function"
+        ? (operation as (tx: unknown) => Promise<unknown>)(prisma)
+        : Promise.all(operation as Promise<unknown>[]),
+    );
     const audit = { record: jest.fn().mockResolvedValue(undefined) };
     const service = new SuppliersService(
       prisma as unknown as PrismaService,
@@ -60,6 +66,7 @@ describe("SuppliersService", () => {
     );
     expect(audit.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: "supplier.created", actorId: "admin", organizationId: ORG }),
+      expect.anything(),
     );
   });
 
@@ -111,6 +118,7 @@ describe("SuppliersService", () => {
     );
     expect(audit.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: "supplier.updated", entityId: "su1", organizationId: ORG }),
+      expect.anything(),
     );
   });
 
@@ -119,6 +127,7 @@ describe("SuppliersService", () => {
     await service.updateStatus(ORG, "su1", { isActive: false }, "admin");
     expect(audit.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: "supplier.deactivated", entityId: "su1" }),
+      expect.anything(),
     );
   });
 

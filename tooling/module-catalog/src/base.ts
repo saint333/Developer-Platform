@@ -41,6 +41,8 @@ export const PLATFORM_SHARED_FILES: readonly BaseFile[] = [
   // Los guards y el decorador de usuario dependen del `JwtStrategy` que registra `auth`.
   { file: "apps/api/src/common/decorators/current-user.decorator.ts", requires: "auth" },
   { file: "apps/api/src/common/filters/http-exception.filter.ts" },
+  { file: "apps/api/src/common/metrics/metrics.ts" },
+  { file: "apps/api/src/common/metrics/metrics.spec.ts" },
   { file: "apps/api/src/common/guards/identity.guard.ts", requires: "auth" },
   { file: "apps/api/src/common/guards/jwt-auth.guard.ts", requires: "auth" },
   { file: "apps/api/src/common/guards/permissions.guard.ts", requires: "auth" },

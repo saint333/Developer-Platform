@@ -92,23 +92,29 @@ export class CategoriesService {
       throw new ConflictException("No se pudo generar un slug a partir del nombre");
     }
     try {
-      const category = await this.prisma.category.create({
-        data: {
-          organizationId,
-          name: input.name,
-          slug,
-          description: input.description ?? null,
-        },
-        select: categorySelect,
+      // Alta y auditoría comparten transacción (AUD-022).
+      return await this.prisma.$transaction(async (tx) => {
+        const category = await tx.category.create({
+          data: {
+            organizationId,
+            name: input.name,
+            slug,
+            description: input.description ?? null,
+          },
+          select: categorySelect,
+        });
+        await this.audit.record(
+          {
+            actorId,
+            organizationId,
+            action: "category.created",
+            entityType: "category",
+            entityId: category.id,
+          },
+          tx,
+        );
+        return category;
       });
-      await this.audit.record({
-        actorId,
-        organizationId,
-        action: "category.created",
-        entityType: "category",
-        entityId: category.id,
-      });
-      return category;
     } catch (error) {
       throw mapUniqueSlug(error);
     }
@@ -122,24 +128,29 @@ export class CategoriesService {
   ): Promise<CategoryRow> {
     await this.getById(organizationId, id);
     try {
-      const category = await this.prisma.category.update({
-        where: { id, organizationId },
-        data: {
-          name: input.name,
-          slug: input.slug,
-          description: input.description,
-        },
-        select: categorySelect,
+      return await this.prisma.$transaction(async (tx) => {
+        const category = await tx.category.update({
+          where: { id, organizationId },
+          data: {
+            name: input.name,
+            slug: input.slug,
+            description: input.description,
+          },
+          select: categorySelect,
+        });
+        await this.audit.record(
+          {
+            actorId,
+            organizationId,
+            action: "category.updated",
+            entityType: "category",
+            entityId: id,
+            metadata: { fields: Object.keys(input) },
+          },
+          tx,
+        );
+        return category;
       });
-      await this.audit.record({
-        actorId,
-        organizationId,
-        action: "category.updated",
-        entityType: "category",
-        entityId: id,
-        metadata: { fields: Object.keys(input) },
-      });
-      return category;
     } catch (error) {
       throw mapUniqueSlug(error);
     }
@@ -152,19 +163,24 @@ export class CategoriesService {
     actorId: string,
   ): Promise<CategoryRow> {
     await this.getById(organizationId, id);
-    const category = await this.prisma.category.update({
-      where: { id, organizationId },
-      data: { isActive: input.isActive },
-      select: categorySelect,
+    return await this.prisma.$transaction(async (tx) => {
+      const category = await tx.category.update({
+        where: { id, organizationId },
+        data: { isActive: input.isActive },
+        select: categorySelect,
+      });
+      await this.audit.record(
+        {
+          actorId,
+          organizationId,
+          action: input.isActive ? "category.activated" : "category.deactivated",
+          entityType: "category",
+          entityId: id,
+        },
+        tx,
+      );
+      return category;
     });
-    await this.audit.record({
-      actorId,
-      organizationId,
-      action: input.isActive ? "category.activated" : "category.deactivated",
-      entityType: "category",
-      entityId: id,
-    });
-    return category;
   }
 }
 
