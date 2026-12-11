@@ -413,6 +413,9 @@ jobs:
       SEED_ADMIN_PASSWORD: ci-admin-password
       E2E_ADMIN_EMAIL: admin@example.com
       E2E_ADMIN_PASSWORD: ci-admin-password
+      # La suite inicia sesión varias veces desde la misma IP. El límite real (5/15 min) se
+      # conserva en producción y se cubre en las pruebas del controlador de autenticación.
+      LOGIN_THROTTLE_LIMIT: 50
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 

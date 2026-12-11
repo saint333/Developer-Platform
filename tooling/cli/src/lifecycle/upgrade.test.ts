@@ -299,6 +299,7 @@ describe("applyUpgrade", () => {
     const withoutDatabase = applyUpgrade(root, plan, {
       migrate: true,
       backup,
+      databaseUrl: "",
       runMigrations: () => undefined,
     });
     expect(withoutDatabase.outcome).toBe("destructive-blocked");
