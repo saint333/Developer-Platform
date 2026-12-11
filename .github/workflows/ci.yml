@@ -273,8 +273,13 @@ jobs:
 
       - name: Añadir products y aplicar migraciones nuevas
         run: |
+          set -euo pipefail
           APP="$RUNNER_TEMP/lifecycle-ci"
-          node tooling/cli/dist/saint333.js upgrade --module=products --migrate --dir "$APP"
+          # Las migraciones de organización incluyen backfill y eliminación de restricciones: se
+          # ejerce el camino autorizado con una copia real, no `--allow-destructive` (AUD-005).
+          pg_dump "$DATABASE_URL" -Fc -f "$RUNNER_TEMP/lifecycle.dump"
+          node tooling/cli/dist/saint333.js upgrade --module=products --migrate \
+            --backup="$RUNNER_TEMP/lifecycle.dump" --dir "$APP"
           grep -q '"products"' "$APP/platform.config.json"
           grep -q 'aplicados=' "$APP/.platform/history.log"
           test -d "$APP/.platform/backup"
@@ -283,7 +288,7 @@ jobs:
             "SELECT count(*) FROM information_schema.columns WHERE table_name = 'products' AND column_name = 'organization_id'" \
             | grep -qx 1
           psql -h localhost -U ci -d lifecycle_ci -tAc \
-            "SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL" | grep -qx 15
+            "SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL" | grep -qx 16
           # Los permisos de los módulos nuevos están sincronizados sin repetir el seed.
           psql -h localhost -U ci -d lifecycle_ci -tAc \
             "SELECT count(*) FROM permissions WHERE code LIKE 'products.%' OR code LIKE 'categories.%'" \
