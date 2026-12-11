@@ -1,5 +1,11 @@
 # @saint333/api-client
 
+## 0.3.0
+
+### Minor Changes
+
+- 415f540: Añade el contrato de sesión efectiva, la administración de la organización activa y las rutas de plataforma para organizaciones.
+
 ## 0.2.0
 
 ### Minor Changes
