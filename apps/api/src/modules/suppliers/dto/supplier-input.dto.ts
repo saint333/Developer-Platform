@@ -62,19 +62,19 @@ export class CreateSupplierDto {
   @ApiProperty({ example: "Suministros García S.L." })
   name!: string;
 
-  @ApiPropertyOptional({ nullable: true, example: "B12345678" })
+  @ApiPropertyOptional({ type: String, nullable: true, example: "B12345678" })
   taxId?: string | null;
 
-  @ApiPropertyOptional({ nullable: true, example: "Javier García" })
+  @ApiPropertyOptional({ type: String, nullable: true, example: "Javier García" })
   contactName?: string | null;
 
-  @ApiPropertyOptional({ nullable: true, example: "ventas@example.com" })
+  @ApiPropertyOptional({ type: String, nullable: true, example: "ventas@example.com" })
   email?: string | null;
 
-  @ApiPropertyOptional({ nullable: true, example: "+34 900 000 000" })
+  @ApiPropertyOptional({ type: String, nullable: true, example: "+34 900 000 000" })
   phone?: string | null;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   address?: string | null;
 }
 
@@ -85,19 +85,19 @@ export class UpdateSupplierDto {
   @ApiPropertyOptional()
   name?: string;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   taxId?: string | null;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   contactName?: string | null;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   email?: string | null;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   phone?: string | null;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   address?: string | null;
 }
 

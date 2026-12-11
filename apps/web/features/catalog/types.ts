@@ -1,32 +1,12 @@
-export type Category = {
-  id: string;
-  name: string;
-  slug: string;
-  description: string | null;
-  isActive: boolean;
-  productCount: number;
-  createdAt: string;
-  updatedAt: string;
-};
+import type { ApiSchema } from "@saint333/api-client";
 
-export type ProductCategory = {
-  id: string;
-  name: string;
-  slug: string;
-};
-
-export type Product = {
-  id: string;
-  sku: string;
-  name: string;
-  description: string | null;
-  price: string;
-  cost: string | null;
-  isActive: boolean;
-  category: ProductCategory | null;
-  createdAt: string;
-  updatedAt: string;
-};
+/**
+ * Contrato HTTP del catálogo: fuente única en `packages/api-client` (OpenAPI).
+ * Solo se declaran aquí tipos de interfaz que no pertenecen al contrato.
+ */
+export type Category = ApiSchema["CategoryResponseDto"];
+export type ProductCategory = ApiSchema["ProductCategoryDto"];
+export type Product = ApiSchema["ProductResponseDto"];
 
 export type Paginated<T> = {
   items: T[];
@@ -35,17 +15,5 @@ export type Paginated<T> = {
   pageSize: number;
 };
 
-export type CategoryInput = {
-  name: string;
-  slug?: string;
-  description?: string | null;
-};
-
-export type ProductInput = {
-  sku: string;
-  name: string;
-  description?: string | null;
-  price: number;
-  cost?: number | null;
-  categoryId?: string | null;
-};
+export type CategoryInput = ApiSchema["CreateCategoryDto"];
+export type ProductInput = ApiSchema["CreateProductDto"];

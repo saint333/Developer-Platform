@@ -59,16 +59,16 @@ export class CreateCustomerDto {
   @ApiProperty({ example: "María López" })
   name!: string;
 
-  @ApiPropertyOptional({ nullable: true, example: "12345678Z" })
+  @ApiPropertyOptional({ type: String, nullable: true, example: "12345678Z" })
   taxId?: string | null;
 
-  @ApiPropertyOptional({ nullable: true, example: "maria@example.com" })
+  @ApiPropertyOptional({ type: String, nullable: true, example: "maria@example.com" })
   email?: string | null;
 
-  @ApiPropertyOptional({ nullable: true, example: "+34 600 000 000" })
+  @ApiPropertyOptional({ type: String, nullable: true, example: "+34 600 000 000" })
   phone?: string | null;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   address?: string | null;
 }
 
@@ -79,16 +79,16 @@ export class UpdateCustomerDto {
   @ApiPropertyOptional()
   name?: string;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   taxId?: string | null;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   email?: string | null;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   phone?: string | null;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   address?: string | null;
 }
 

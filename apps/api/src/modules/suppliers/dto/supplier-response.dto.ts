@@ -10,19 +10,19 @@ export class SupplierResponseDto {
   @ApiProperty({ example: "Suministros García S.L." })
   name!: string;
 
-  @ApiProperty({ nullable: true, example: "B12345678" })
+  @ApiProperty({ type: String, nullable: true, example: "B12345678" })
   taxId!: string | null;
 
-  @ApiProperty({ nullable: true, example: "Javier García" })
+  @ApiProperty({ type: String, nullable: true, example: "Javier García" })
   contactName!: string | null;
 
-  @ApiProperty({ nullable: true, example: "ventas@example.com" })
+  @ApiProperty({ type: String, nullable: true, example: "ventas@example.com" })
   email!: string | null;
 
-  @ApiProperty({ nullable: true })
+  @ApiProperty({ type: String, nullable: true })
   phone!: string | null;
 
-  @ApiProperty({ nullable: true })
+  @ApiProperty({ type: String, nullable: true })
   address!: string | null;
 
   @ApiProperty()

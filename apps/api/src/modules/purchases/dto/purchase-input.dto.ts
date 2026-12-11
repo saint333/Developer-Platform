@@ -93,7 +93,7 @@ export class CreatePurchaseDto {
   @ApiProperty({ format: "uuid" })
   warehouseId!: string;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   notes?: string | null;
 
   @ApiProperty({ type: [PurchaseLineDto] })
@@ -101,13 +101,13 @@ export class CreatePurchaseDto {
 }
 
 export class UpdatePurchaseDto {
-  @ApiPropertyOptional({ format: "uuid" })
+  @ApiPropertyOptional({ type: String, format: "uuid" })
   supplierId?: string;
 
-  @ApiPropertyOptional({ format: "uuid" })
+  @ApiPropertyOptional({ type: String, format: "uuid" })
   warehouseId?: string;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   notes?: string | null;
 
   @ApiPropertyOptional({ type: [PurchaseLineDto] })

@@ -13,7 +13,7 @@ export class VariantResponseDto {
   @ApiProperty()
   name!: string;
 
-  @ApiProperty({ nullable: true, example: "24.90" })
+  @ApiProperty({ type: String, nullable: true, example: "24.90" })
   price!: string | null;
 
   @ApiProperty()

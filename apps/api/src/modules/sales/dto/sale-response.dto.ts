@@ -29,10 +29,10 @@ export class SaleResponseDto {
   @ApiProperty({ enum: saleStatuses }) status!: SaleStatus;
   @ApiProperty({ type: SaleCustomerDto, nullable: true }) customer!: SaleCustomerDto | null;
   @ApiProperty({ type: SaleWarehouseDto }) warehouse!: SaleWarehouseDto;
-  @ApiProperty({ nullable: true }) notes!: string | null;
+  @ApiProperty({ type: String, nullable: true }) notes!: string | null;
   @ApiProperty({ type: [SaleLineResponseDto] }) lines!: SaleLineResponseDto[];
   @ApiProperty({ example: "39.80", description: "Suma de las líneas" }) total!: string;
-  @ApiProperty({ format: "date-time", nullable: true }) confirmedAt!: string | null;
+  @ApiProperty({ type: String, format: "date-time", nullable: true }) confirmedAt!: string | null;
   @ApiProperty({ format: "date-time" }) createdAt!: string;
   @ApiProperty({ format: "date-time" }) updatedAt!: string;
 }

@@ -54,7 +54,7 @@ export class CreateVariantDto {
   @ApiProperty({ example: "Talla M, rojo" })
   name!: string;
 
-  @ApiPropertyOptional({ nullable: true, description: "Precio propio; si es null, se usa el del producto" })
+  @ApiPropertyOptional({ type: Number, nullable: true, description: "Precio propio; si es null, se usa el del producto" })
   price?: number | null;
 }
 
@@ -65,7 +65,7 @@ export class UpdateVariantDto {
   @ApiPropertyOptional()
   name?: string;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: Number, nullable: true })
   price?: number | null;
 }
 

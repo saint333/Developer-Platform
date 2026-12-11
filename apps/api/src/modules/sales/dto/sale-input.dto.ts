@@ -88,13 +88,13 @@ export class CreateSaleDto {
   @ApiProperty({ example: "VTA-0001" })
   number!: string;
 
-  @ApiPropertyOptional({ format: "uuid", nullable: true, description: "Omitir en ventas de mostrador" })
+  @ApiPropertyOptional({ type: String, format: "uuid", nullable: true, description: "Omitir en ventas de mostrador" })
   customerId?: string | null;
 
   @ApiProperty({ format: "uuid" })
   warehouseId!: string;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   notes?: string | null;
 
   @ApiProperty({ type: [SaleLineDto] })
@@ -102,13 +102,13 @@ export class CreateSaleDto {
 }
 
 export class UpdateSaleDto {
-  @ApiPropertyOptional({ format: "uuid", nullable: true })
+  @ApiPropertyOptional({ type: String, format: "uuid", nullable: true })
   customerId?: string | null;
 
-  @ApiPropertyOptional({ format: "uuid" })
+  @ApiPropertyOptional({ type: String, format: "uuid" })
   warehouseId?: string;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   notes?: string | null;
 
   @ApiPropertyOptional({ type: [SaleLineDto] })

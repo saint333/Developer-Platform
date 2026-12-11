@@ -23,10 +23,10 @@ export class PurchaseResponseDto {
   @ApiProperty({ enum: purchaseStatuses }) status!: PurchaseStatus;
   @ApiProperty({ type: PurchasePartyDto }) supplier!: PurchasePartyDto;
   @ApiProperty({ type: PurchasePartyDto }) warehouse!: PurchasePartyDto;
-  @ApiProperty({ nullable: true }) notes!: string | null;
+  @ApiProperty({ type: String, nullable: true }) notes!: string | null;
   @ApiProperty({ type: [PurchaseLineResponseDto] }) lines!: PurchaseLineResponseDto[];
   @ApiProperty({ example: "95.00", description: "Suma de las líneas" }) total!: string;
-  @ApiProperty({ format: "date-time", nullable: true }) receivedAt!: string | null;
+  @ApiProperty({ type: String, format: "date-time", nullable: true }) receivedAt!: string | null;
   @ApiProperty({ format: "date-time" }) createdAt!: string;
   @ApiProperty({ format: "date-time" }) updatedAt!: string;
 }
