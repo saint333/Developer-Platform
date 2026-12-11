@@ -96,7 +96,7 @@ describe("planGeneration", () => {
     }
     const api = buildApiDockerfile();
     expect(api).toContain("AS build");
-    expect(api).toContain("db:deploy");
+    expect(api).toContain("prisma migrate deploy");
     expect(api).not.toContain("NODE_AUTH_TOKEN");
     expect(buildWebDockerfile()).toContain("NEXT_PUBLIC_API_URL");
     const compose = buildProductionCompose("produccion");

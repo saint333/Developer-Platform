@@ -250,16 +250,17 @@ WORKDIR /app
 COPY . .
 RUN --mount=type=secret,id=npmrc,target=/root/.npmrc pnpm install --no-frozen-lockfile
 RUN pnpm --filter ./apps/api db:generate && pnpm --filter ./apps/api build
+# Solo la aplicación y sus dependencias de producción: fuera Jest, ESLint, CLI de Nest y fuentes.
+RUN pnpm --filter ./apps/api deploy --prod --legacy /prod/api
 
 FROM node:24-alpine AS runtime
 ENV NODE_ENV=production
-RUN corepack enable
 WORKDIR /app
-COPY --from=build /app /app
+COPY --from=build /prod/api /app
 RUN mkdir -p /app/storage && chown -R node:node /app/storage
 USER node
 EXPOSE 4000
-CMD ["sh", "-c", "pnpm --filter ./apps/api db:deploy && node apps/api/dist/main.js"]
+CMD ["sh", "-c", "./node_modules/.bin/prisma migrate deploy && node dist/main.js"]
 `;
 }
 
@@ -277,12 +278,15 @@ RUN pnpm --filter ./apps/web build
 
 FROM node:24-alpine AS runtime
 ENV NODE_ENV=production
-RUN corepack enable
 WORKDIR /app
-COPY --from=build /app /app
+# Next standalone traza solo los módulos usados por el servidor y el cliente.
+COPY --from=build /app/apps/web/.next/standalone ./
+COPY --from=build /app/apps/web/.next/static ./apps/web/.next/static
 USER node
 EXPOSE 3000
-CMD ["pnpm", "--filter", "./apps/web", "start"]
+ENV PORT=3000
+ENV HOSTNAME=0.0.0.0
+CMD ["node", "apps/web/server.js"]
 `;
 }
 

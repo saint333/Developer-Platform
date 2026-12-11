@@ -17,6 +17,7 @@ ARTIFACTS="$WORKDIR/artifacts"
 PROJECT="$WORKDIR/project/$NAME"
 PORT="${API_PORT:-4100}"
 DATABASE_URL="${DATABASE_URL:-postgresql://ci:ci@localhost:5432/generated_app?schema=public}"
+SHADOW_DATABASE_URL="${SHADOW_DATABASE_URL:-${DATABASE_URL%/*}/generated_shadow?schema=public}"
 SEED_ADMIN_EMAIL="${SEED_ADMIN_EMAIL:-admin@example.com}"
 SEED_ADMIN_PASSWORD="${SEED_ADMIN_PASSWORD:-ci-generated-password}"
 JWT_SECRET="${JWT_SECRET:-ci-generated-secret-with-at-least-32-characters}"
@@ -73,6 +74,7 @@ ENV_FILE="$PROJECT/.env"
 cat > "$ENV_FILE" <<ENV
 NODE_ENV=test
 DATABASE_URL="$DATABASE_URL"
+SHADOW_DATABASE_URL="$SHADOW_DATABASE_URL"
 JWT_SECRET="$JWT_SECRET"
 SEED_ADMIN_EMAIL="$SEED_ADMIN_EMAIL"
 SEED_ADMIN_PASSWORD="$SEED_ADMIN_PASSWORD"
@@ -87,6 +89,27 @@ pnpm install --no-frozen-lockfile
 echo "== Migrando y sembrando"
 pnpm db:deploy
 pnpm db:seed
+echo "== Drift entre migraciones y schema"
+pnpm --filter ./apps/api db:check-drift
+# Prueba negativa: un campo sin migración debe hacer fallar la comprobación.
+cp apps/api/prisma/schema.prisma "$WORKDIR/schema.prisma.bak"
+restore_schema() { cp "$WORKDIR/schema.prisma.bak" apps/api/prisma/schema.prisma; }
+trap restore_schema EXIT
+node -e '
+  const fs = require("node:fs");
+  const path = "apps/api/prisma/schema.prisma";
+  const source = fs.readFileSync(path, "utf8");
+  const index = source.indexOf("model ");
+  const close = source.indexOf("}", index);
+  fs.writeFileSync(path, source.slice(0, close) + "  driftProbe String?\\n" + source.slice(close));
+'
+if pnpm --filter ./apps/api db:check-drift; then
+  echo "La comprobación de drift no detectó el campo sin migración"
+  restore_schema
+  exit 1
+fi
+restore_schema
+trap - EXIT
 echo "== Typecheck, pruebas y build"
 pnpm typecheck
 pnpm test
