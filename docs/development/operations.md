@@ -81,3 +81,86 @@ curl -fsS http://localhost:4000/health/metrics | head
 4. Si una migración falló: no reintentar a ciegas; revisar `_prisma_migrations`, restaurar el backup
    verificado en una base nueva y comparar.
 5. Registrar el incidente y la causa; añadir una prueba de regresión si fue un defecto de código.
+
+## Credenciales de publicación
+
+
+
+Estado conocido y no resuelto (2026-12-12): durante la publicación de `create-saintstack-app@0.1.1` un
+
+token de npm quedó expuesto en la conversación de trabajo. El secreto `NPM_TOKEN` se retiró de
+
+GitHub Actions, pero **no consta la revocación del token en npm**. La revocación solo puede hacerla
+
+el propietario de la cuenta desde npm; no se puede verificar ni ejecutar desde el repositorio.
+
+
+
+Riesgo: mientras el token siga activo, quien lo tenga puede publicar versiones de los paquetes bajo
+
+el alcance de la cuenta (incluido el CLI público) y consumir la cuota de la cuenta.
+
+
+
+### Verificación y revocación (propietario de la cuenta)
+
+
+
+1. Entrar en `https://www.npmjs.com/settings/<usuario>/tokens` y revisar la lista de tokens de
+
+   publicación.
+
+2. Identificar el token usado para `create-saintstack-app@0.1.1`; si no se puede distinguir,
+
+   revocar todos los tokens de publicación y crear uno nuevo con permiso solo sobre el paquete
+
+   necesario.
+
+3. Revocar el token antiguo («Delete»). La revocación es inmediata y no afecta a versiones ya
+
+   publicadas.
+
+4. Registrar la fecha de revocación y el identificador del token nuevo (no el valor) en la auditoría.
+
+5. Sustituir el secreto en GitHub: `Settings → Secrets and variables → Actions → NPM_TOKEN`, con el
+
+   valor nuevo. No escribir el token en archivos del repositorio ni en la descripción de un PR.
+
+
+
+### Verificación de que la publicación sigue funcionando
+
+
+
+```bash
+
+# Sin exponer la credencial: el workflow se lanza a mano y usa el secreto.
+
+gh workflow run publish.yml
+
+gh run watch
+
+npm view create-saintstack-app version       # debe responder con la versión esperada
+
+```
+
+
+
+La publicación sigue siendo manual (`workflow_dispatch`) y usa `NPM_TOKEN` solo para el paso de
+
+`npm publish`; `GITHUB_TOKEN` no se pasa a npm ni el token de npm a GitHub Packages.
+
+
+
+### Mientras no se revoque
+
+
+
+- No publicar nuevas versiones hasta confirmar la revocación.
+
+- Revisar `npm view <paquete> time` para detectar versiones publicadas que no se originaron aquí.
+
+- Anotar el hallazgo como pendiente en el informe de certificación; no se puede cerrar desde el
+
+  código.
+
