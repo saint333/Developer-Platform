@@ -2,7 +2,8 @@
 
 CLI que genera una aplicación independiente a partir de una composición de módulos del catálogo de
 la plataforma (ADR 038, ADR 043). Se distribuye como paquete npm `create-saintstack-app`; incluye el catálogo,
-las plantillas y las fuentes necesarias para generar, sin depender del repositorio.
+las plantillas y las fuentes necesarias para generar, sin depender del repositorio. La versión `0.1.1`
+está en staged publishing y todavía no es instalable hasta su aprobación con 2FA.
 
 ```bash
 npm create saintstack-app@latest tienda-1
