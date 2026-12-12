@@ -52,6 +52,14 @@ sustituye únicamente el nombre del paquete y los binarios públicos.
   instalar el generador, contrario al objetivo de distribución pública de ADR 038.
 - **`saint333-create-app`:** conserva el nombre de usuario ocupado en el comando y es menos legible.
 
+## Estado de publicación
+
+El 2026-12-12 el workflow de publicación autenticó contra npm y envió `create-saintstack-app@0.1.1`.
+npm la dejó en **staged publishing** y creó el placeholder público `0.0.0-stage`; la versión no es
+instalable hasta que un mantenedor la apruebe con 2FA. El token de CI no puede ver ni aprobar la
+cola de staging. No se ha creado tag ni release del CLI. La verificación pendiente es
+`npm view create-saintstack-app@0.1.1`, `npm pack` y una generación real desde el paquete aprobado.
+
 ## Consecuencias
 
 - La documentación vigente, el `README`, el workflow de CI, los filtros de pnpm y los metadatos de

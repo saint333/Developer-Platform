@@ -10,7 +10,8 @@ Genera un proyecto independiente a partir de una selección de módulos del cat�
   `pnpm install && pnpm --filter create-saintstack-app build`.
 - Git y pnpm disponibles en el `PATH` si se usan la inicialización y la instalación automáticas.
 - La distribución pública está implementada (ADR 038) y el nombre público quedó fijado en
-  `create-saintstack-app` (ADR 043); el lifecycle (`diff`/`upgrade`) sigue ejecutándose desde el
+  `create-saintstack-app` (ADR 043). La versión `0.1.1` está en staged publishing de npm y no es
+  instalable hasta aprobarla con 2FA; el lifecycle (`diff`/`upgrade`) sigue ejecutándose desde el
   repositorio porque necesita etiquetas Git de la plataforma.
 
 ## Comandos

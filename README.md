@@ -89,7 +89,8 @@ pnpm run openapi:check     # Verifica que contrato y cliente estén sincronizado
 `create-saintstack-app` (`tooling/cli`) compone un proyecto independiente (backend NestJS, web Next.js,
 Prisma y migraciones reales, seed, navegación y configuración) a partir de la selección de módulos.
 Se ejecuta desde el repositorio (ADR 032) o desde npm con `npx create-saintstack-app@latest`
-(ADR 038, ADR 043); el lifecycle sigue ejecutándose desde el repositorio.
+(ADR 038, ADR 043); la versión `0.1.1` está en staged publishing y aún requiere aprobación con 2FA.
+El lifecycle sigue ejecutándose desde el repositorio.
 
 ```bash
 pnpm --filter create-saintstack-app run build
