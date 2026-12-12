@@ -26,10 +26,10 @@ sin credenciales externas:
    pero un servicio nuevo que omita el `organizationId` no queda bloqueado por la base (ADR 042).
 3. **Ciclo destructivo de migraciones** solo está protegido por backups verificados; el simulacro de
    restauración automática completa sigue pendiente.
-4. **Publicación npm del CLI en staging.** `create-saintstack-app@0.1.1` no es instalable todavía:
-   npm la dejó en staged publishing y creó el placeholder `0.0.0-stage`. La aprobación exige 2FA
-   humano; el token de CI no puede aprobarla. La instalación desde `.tgz` sigue verificada y el
-   lifecycle se ejecuta desde el repositorio (ADR 038, ADR 043).
+4. **Publicación npm del CLI completada.** `create-saintstack-app@0.1.1` es la versión `latest` y
+   fue instalada y ejecutada desde el tarball público. npm la dejó inicialmente en staged publishing
+   con el placeholder `0.0.0-stage`; tras la aprobación quedó disponible. El lifecycle se ejecuta
+   desde el repositorio (ADR 038, ADR 043).
 
 ## B. Alcance y método
 
@@ -55,7 +55,7 @@ explícitamente como **no verificadas** o **bloqueadas**.
 | AUD-005 | Verificado | Verificado (sin cambios) | Backups y `verify-backup` no modificados |
 | AUD-006 | Verificado | Verificado (sin cambios) | No modificado; no re-ejecutado |
 | AUD-007 | Verificado | Verificado (sin cambios) | No modificado; no re-ejecutado |
-| AUD-008 | Parcial | Parcial (staging) | Paquete `.tgz` e instalación local verificados; `0.1.1` en staging de npm, pendiente de aprobación 2FA (O) |
+| AUD-008 | Parcial | **Corregido y verificado** | `create-saintstack-app@0.1.1` público en npm; instalación y generación desde el tarball publicado (O) |
 | AUD-009 | Corregido | **Corregido y verificado** | Docker 796 MB / 301 MB, stack healthy, reinicio y persistencia (D) |
 | AUD-010 | Verificado | Verificado (sin cambios) | No modificado; no re-ejecutado |
 | AUD-011 | Parcial | **Corregido y verificado** | DTOs corregidos, OpenAPI regenerado, todas las features tipadas desde el contrato (E) |
@@ -273,8 +273,11 @@ carga, análisis de dependencias con audit ni despliegue.
 - Publicación real (run `48901051866`): `@saint333/api-client@0.3.0` publicado y verificado;
   el CLI falló con `E404` por falta de `NPM_TOKEN` en npm público.
 - Etiqueta y release `@saint333/api-client@0.3.0` en el mismo commit.
-- Renombrado del CLI a `create-saintstack-app` (PR #16), autenticación npm del workflow (PR #17) y
-  `.npmrc` aislado para el release (PR #18), fusionadas en `main`; CI de `main` verde.
+- Renombrado del CLI a `create-saintstack-app` (PR #16), autenticación npm del workflow (PR #17),
+  `.npmrc` aislado para el release (PR #18) y documentación del estado de publicación (PR #19),
+  fusionadas en `main`; CI de `main` verde.
+- `create-saintstack-app@0.1.1` publicado en npm como `latest`, verificado desde el tarball público
+  y con etiqueta/release `create-saintstack-app@0.1.1` sobre `8e684e9`.
 - El árbol queda limpio; los cambios de este informe y del cableado de `NPM_TOKEN` van en un commit
   posterior a la etiqueta y no alteran el código certificado.
 
@@ -283,8 +286,8 @@ carga, análisis de dependencias con audit ni despliegue.
 1. Desplegar en un entorno real con TLS, secretos, backups automáticos y restauración ensayada.
 2. Desplegar Prometheus/Alertmanager/Grafana y probar que una alerta llega.
 3. Decidir e implementar RLS o un control equivalente que impida consultas sin organización.
-4. Aprobar `create-saintstack-app@0.1.1` en staged publishing con 2FA, instalarlo desde npm y
-   ensayar `diff`/`upgrade` contra `platform-v0.1.1`. Después, crear tag y release del CLI.
+4. Ensayar `diff`/`upgrade` del CLI instalado desde npm contra `platform-v0.1.1`; la publicación y
+   el tag/release del CLI ya están cerrados.
 5. Añadir una prueba de carga con umbrales.
 
 El CI remoto, el E2E de negocio y la publicación en GitHub Packages ya están cerrados.
@@ -323,13 +326,17 @@ No se usó el token de GitHub como credencial de npm público.
 | PR #18: `.npmrc` aislado para el release | Fusionada; CI verde |
 | CI de `main` tras la fusión | Run `48907553368` en verde |
 | Workflow `Publicación` con `publish=true` | Run `48910051012` en verde; preflight y Changesets OK |
-| Resultado en npm | `0.1.1` en staged publishing; placeholder público `0.0.0-stage` |
-| `npm view create-saintstack-app@0.1.1` | `E404 No match found for version 0.1.1` (no aprobada) |
-| Publicación directa con npm 11.21 | `409 Cannot publish over previously staged version "0.1.1"` |
-| `GET /-/stage?package=create-saintstack-app` con el token de CI | `total: 0`; el token no puede ver ni aprobar la cola |
-| `npm pack --dry-run` local | 370 archivos, 9 578 558 bytes, SHA-512 `sha512-McUHdRa406ykF...Jv+NE9VCmyLVQ==` |
+| Resultado inicial en npm | `0.1.1` en staged publishing; placeholder público `0.0.0-stage` |
+| Publicación directa con npm 11.21 antes de aprobar | `409 Cannot publish over previously staged version "0.1.1"` |
+| `GET /-/stage?package=create-saintstack-app` con el token de CI | `total: 0`; el token no podía ver ni aprobar la cola |
+| Aprobación de staging con 2FA | Completada; `0.1.1` pasó a `latest` |
+| `npm view create-saintstack-app@0.1.1` | `0.1.1`; tarball `create-saintstack-app-0.1.1.tgz`, shasum `4cd1916b498a8e0fb31ddaecdcf5f55d1f4778e5` |
+| Integridad publicada | `sha512-sKoEmqC04OFx4DmDNlT80um3/4XvgFJNqM4MF42COVveAqVD6vgeNMk6GnVjv7kTaw6LohP2+wO6ZBCzn6oGbg==` |
+| `npm pack create-saintstack-app@0.1.1` | 368 archivos, 6.7 MB descomprimidos; incluye `dist/index.js`, `dist/saintstack.js`, 269 fuentes de plataforma y `LICENSE` |
+| Instalación desde el tarball publicado | `npm install` OK; `npx create-saintstack-app --list-modules` lista los 19 módulos |
+| Generación desde el paquete publicado | `app-npm` con `core,products`: 171 archivos, 13 modelos, 17 migraciones y sin `.env` |
+| Etiqueta y release | `create-saintstack-app@0.1.1` sobre `8e684e9` |
 
-La aprobación de staged publishing siempre exige 2FA humano; un token con bypass 2FA no la omite.
-El paquete no se declara publicado hasta que `npm view` devuelva `0.1.1` y `npm pack` descargue el
-tarball aprobado. No se creó tag ni release del CLI. El `NPM_TOKEN` usado se expuso en la
-conversación y debe rotarse.
+La aprobación de staged publishing exigió 2FA humano; el token de CI no podía aprobarla. El paquete
+solo se declaró publicado cuando `npm view` devolvió `0.1.1` y `npm pack` descargó el tarball. El
+`NPM_TOKEN` usado se expuso en la conversación, se retiró de Actions y debe revocarse en npm.
