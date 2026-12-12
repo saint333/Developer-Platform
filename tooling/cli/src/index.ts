@@ -27,10 +27,10 @@ import { parseModuleList, planModules } from "./modules.js";
  * CLI de Developer Platform (FASE 4, ADR 029).
  *
  * Comandos:
- *   create-saint333-app <nombre> [--modules=...] [--tenancy=...] [--out=...] [--preview]
- *   create-saint333-app --list-modules
- *   create-saint333-app --plan --modules=...
- *   create-saint333-app --validate-config <ruta>
+ *   create-saintstack-app <nombre> [--modules=...] [--tenancy=...] [--out=...] [--preview]
+ *   create-saintstack-app --list-modules
+ *   create-saintstack-app --plan --modules=...
+ *   create-saintstack-app --validate-config <ruta>
  */
 
 /** Inicializa un repositorio Git con un commit inicial. Falla si Git no está disponible. */
@@ -177,10 +177,10 @@ function validateConfigFile(path: string): number {
 }
 
 const USAGE = [
-  "Uso: create-saint333-app <nombre-del-proyecto> [--modules=core,products] [--tenancy=single|multi] [--out=<dir>] [--preview] [--no-git] [--no-install]",
-  "     create-saint333-app --list-modules",
-  "     create-saint333-app --plan --modules=inventory,sales",
-  "     create-saint333-app --validate-config <ruta/platform.config.json>",
+  "Uso: create-saintstack-app <nombre-del-proyecto> [--modules=core,products] [--tenancy=single|multi] [--out=<dir>] [--preview] [--no-git] [--no-install]",
+  "     create-saintstack-app --list-modules",
+  "     create-saintstack-app --plan --modules=inventory,sales",
+  "     create-saintstack-app --validate-config <ruta/platform.config.json>",
 ].join("\n");
 
 function main(argv: string[]): number {

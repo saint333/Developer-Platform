@@ -8,6 +8,6 @@
 export const PLATFORM_VERSION = "0.1.1";
 
 /** Paquete que genera la aplicación; se registra junto a su versión. */
-export const GENERATOR_PACKAGE = "@saint333/create-app";
+export const GENERATOR_PACKAGE = "create-saintstack-app";
 
 export const GENERATOR_VERSION = "0.1.1";

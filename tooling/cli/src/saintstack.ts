@@ -16,13 +16,13 @@ import { verifyBackupByRestore } from "./lifecycle/restore.js";
  * CLI de ciclo de vida de una aplicación generada (FASE 6, ADR 033–036).
  *
  * Comandos:
- *   saint333 doctor   [--json] [--dir <ruta>]
- *   saint333 outdated [--json] [--offline] [--dir <ruta>]
- *   saint333 diff     [--to <X.Y.Z>] [--json] [--dir <ruta>]
- *   saint333 upgrade  [--to <X.Y.Z>] [--module <id>]... [--dry-run|--check] [--migrate]
+ *   saintstack doctor   [--json] [--dir <ruta>]
+ *   saintstack outdated [--json] [--offline] [--dir <ruta>]
+ *   saintstack diff     [--to <X.Y.Z>] [--json] [--dir <ruta>]
+ *   saintstack upgrade  [--to <X.Y.Z>] [--module <id>]... [--dry-run|--check] [--migrate]
  *                     [--backup <archivo>|--allow-destructive] [--allow-major]
  *                     [--database-url <url>] [--recover-files] [--json] [--dir <ruta>]
- *   saint333 verify-backup --backup <archivo> [--database-url <url>] [--json]
+ *   saintstack verify-backup --backup <archivo> [--database-url <url>] [--json]
  *
  * Códigos: 0 correcto o ya al día, 1 uso o metadatos inválidos, 2 escritura fallida y revertida
  * (o paso posterior fallido), 3 conflictos (sin sobrescribir), 4 salto de versión mayor sin
@@ -31,13 +31,13 @@ import { verifyBackupByRestore } from "./lifecycle/restore.js";
  */
 
 const USAGE = [
-  "Uso: saint333 doctor   [--json] [--dir <ruta>]",
-  "     saint333 outdated [--json] [--offline] [--dir <ruta>]",
-  "     saint333 diff     [--to <X.Y.Z>] [--json] [--dir <ruta>]",
-  "     saint333 upgrade  [--to <X.Y.Z>] [--module <id>]... [--dry-run|--check] [--migrate]",
+  "Uso: saintstack doctor   [--json] [--dir <ruta>]",
+  "     saintstack outdated [--json] [--offline] [--dir <ruta>]",
+  "     saintstack diff     [--to <X.Y.Z>] [--json] [--dir <ruta>]",
+  "     saintstack upgrade  [--to <X.Y.Z>] [--module <id>]... [--dry-run|--check] [--migrate]",
   "                       [--backup <archivo>|--allow-destructive] [--allow-major]",
   "                       [--database-url <url>] [--recover-files] [--json] [--dir <ruta>]",
-  "     saint333 verify-backup --backup <archivo> [--database-url <url>] [--json]",
+  "     saintstack verify-backup --backup <archivo> [--database-url <url>] [--json]",
   "",
   "Comandos de ciclo de vida de una aplicación generada.",
   "  doctor          Estado de metadatos, integridad, migraciones y problemas.",

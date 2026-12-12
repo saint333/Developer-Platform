@@ -152,10 +152,10 @@ Reglas que la validación impone:
 ## CLI
 
 ```text
-create-saint333-app --list-modules
-create-saint333-app --plan --modules=inventory,sales
-create-saint333-app --validate-config <ruta/platform.config.json>
-create-saint333-app mi-tienda --modules=core,products,inventory
+create-saintstack-app --list-modules
+create-saintstack-app --plan --modules=inventory,sales
+create-saintstack-app --validate-config <ruta/platform.config.json>
+create-saintstack-app mi-tienda --modules=core,products,inventory
 ```
 
 - `--list-modules` imprime presets y módulos con categoría, versión y dependencias.

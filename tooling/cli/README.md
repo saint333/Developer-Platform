@@ -1,19 +1,19 @@
-# @saint333/create-app
+# create-saintstack-app
 
 CLI que genera una aplicación independiente a partir de una composición de módulos del catálogo de
-la plataforma (ADR 038). Se distribuye como paquete npm `@saint333/create-app`; incluye el catálogo,
+la plataforma (ADR 038, ADR 043). Se distribuye como paquete npm `create-saintstack-app`; incluye el catálogo,
 las plantillas y las fuentes necesarias para generar, sin depender del repositorio.
 
 ```bash
-npm create @saint333/app tienda-1
+npm create saintstack-app@latest tienda-1
 # equivale a
-npx @saint333/create-app@latest tienda-1
+npx create-saintstack-app@latest tienda-1
 ```
 
 Desde el repositorio, durante el desarrollo:
 
 ```bash
-pnpm --filter @saint333/create-app build
+pnpm --filter create-saintstack-app build
 node dist/index.js --list-modules
 node dist/index.js mi-tienda --modules=core,products --out=..
 ```

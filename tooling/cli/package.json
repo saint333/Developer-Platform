@@ -1,13 +1,14 @@
 {
-  "name": "@saint333/create-app",
+  "name": "create-saintstack-app",
   "license": "UNLICENSED",
   "version": "0.1.1",
   "private": false,
   "type": "module",
   "bin": {
+    "create-saintstack-app": "./dist/index.js",
     "create-app": "./dist/index.js",
-    "create-saint333-app": "./dist/index.js",
-    "saint333": "./dist/saint333.js"
+    "saintstack": "./dist/saintstack.js",
+    "saint333": "./dist/saintstack.js"
   },
   "files": [
     "dist",

@@ -6,7 +6,7 @@ function lock(packages: Record<string, string>): PlatformLock {
   return {
     schemaVersion: 1,
     generatedAt: "2026-12-10T00:00:00.000Z",
-    platform: { version: "0.1.0", generator: "@saint333/create-app@0.1.0" },
+    platform: { version: "0.1.0", generator: "create-saintstack-app@0.1.0" },
     template: "app",
     tenancyMode: "multi",
     modules: {},
