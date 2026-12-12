@@ -41,7 +41,7 @@ describe("buildLock", () => {
     expect(lock.database.provider).toBe("postgresql");
     expect(lock.database.migrations).toEqual(input.migrations);
     expect(lock.database.schemaHash).toBe(sha256(input.schemaContent));
-    expect(lock.platform.generator).toMatch(/^@saint333\/create-app@/);
+    expect(lock.platform.generator).toMatch(/^create-saintstack-app@/);
   });
 
   it("registra el hash y el owner de cada archivo del proyecto", () => {

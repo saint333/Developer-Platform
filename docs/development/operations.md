@@ -46,7 +46,7 @@ son responsabilidad de la infraestructura de cada aplicación.
 pg_dump "$DATABASE_URL" -Fc -f backup.dump
 
 # 2. Verificación real: restaura en una base temporal y la elimina
-node tooling/cli/dist/saint333.js verify-backup --backup backup.dump --database-url "$DATABASE_URL"
+node tooling/cli/dist/saintstack.js verify-backup --backup backup.dump --database-url "$DATABASE_URL"
 
 # 3. Restauración manual en una base nueva (nunca sobre la original)
 createdb restore_check

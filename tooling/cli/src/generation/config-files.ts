@@ -141,7 +141,7 @@ export function buildEnvExample(
   const dbName = `${projectName.replaceAll("-", "_")}_db`;
   const lines: string[] = [
     "# Copiar a .env (no se versiona) y ajustar los valores locales.",
-    "# Generado por @saint333/create-app; no contiene secretos reales.",
+    "# Generado por create-saintstack-app; no contiene secretos reales.",
     "",
   ];
   const declared = new Set<string>();
@@ -461,7 +461,7 @@ export function buildReadme(options: ReadmeOptions): string {
       : "- La composición no incluye módulos con interfaz web.";
   return `# ${projectName}
 
-Aplicación empresarial generada con \`@saint333/create-app\` (Fase 4, ADR 029). Es independiente
+Aplicación empresarial generada con \`create-saintstack-app\` (Fase 4, ADR 029). Es independiente
 del monorepo de Developer Platform: tiene su propio repositorio, dependencias, base de datos y
 ciclo de desarrollo.
 

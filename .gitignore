@@ -34,6 +34,6 @@ apps/api/storage/
 .graphify-venv/
 graphify-out/
 
-# Copia de fuentes para el paquete npm (@saint333/create-app); se regenera en build.
+# Copia de fuentes para el paquete npm (create-saintstack-app); se regenera en build.
 tooling/cli/platform/
 *.tgz

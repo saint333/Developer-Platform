@@ -201,7 +201,7 @@ jobs:
       - name: Construir CLI, catálogo y paquetes publicables
         run: |
           pnpm --filter @saint333/module-catalog run build
-          pnpm --filter @saint333/create-app run build
+          pnpm --filter create-saintstack-app run build
           # Los .tgz se empaquetan en este mismo job: cada paquete debe tener su dist antes,
           # porque no se compila al instalarse en la aplicación.
           pnpm --filter @saint333/ui --filter @saint333/layouts --filter @saint333/api-client run build
@@ -269,10 +269,10 @@ jobs:
         run: |
           set -euo pipefail
           APP="$RUNNER_TEMP/lifecycle-ci"
-          node tooling/cli/dist/saint333.js doctor --dir "$APP"
+          node tooling/cli/dist/saintstack.js doctor --dir "$APP"
           # Sin trabajo pendiente: nada que aplicar, borrar o resolver. Las entradas keep-local son
           # los archivos propios de la prueba (pnpm-workspace.yaml con los overrides locales).
-          node tooling/cli/dist/saint333.js diff --json --dir "$APP" > "$RUNNER_TEMP/diff.json"
+          node tooling/cli/dist/saintstack.js diff --json --dir "$APP" > "$RUNNER_TEMP/diff.json"
           cat "$RUNNER_TEMP/diff.json"
           ! grep -qE '"kind": ?"(apply|delete|conflict)"' "$RUNNER_TEMP/diff.json"
 
@@ -286,14 +286,14 @@ jobs:
           pg_dump "${DATABASE_URL%%\?*}" -Fc -f "$RUNNER_TEMP/lifecycle.dump"
           # AUD-005: la copia no solo debe leerse, debe restaurarse. La verificación crea una base
           # temporal aislada, comprueba tablas y migraciones y la elimina.
-          node tooling/cli/dist/saint333.js verify-backup \
+          node tooling/cli/dist/saintstack.js verify-backup \
             --backup="$RUNNER_TEMP/lifecycle.dump" \
             --database-url="${DATABASE_URL%%\?*}" --json > "$RUNNER_TEMP/verify.json"
           cat "$RUNNER_TEMP/verify.json"
           grep -q '"restoreVerified": true' "$RUNNER_TEMP/verify.json"
           grep -q '"cleanedUp": true' "$RUNNER_TEMP/verify.json"
           grep -qE '"tables": [1-9][0-9]*' "$RUNNER_TEMP/verify.json"
-          node tooling/cli/dist/saint333.js upgrade --module=products --migrate \
+          node tooling/cli/dist/saintstack.js upgrade --module=products --migrate \
             --backup="$RUNNER_TEMP/lifecycle.dump" --database-url="${DATABASE_URL%%\?*}" \
             --dir "$APP"
           # Ninguna base temporal de verificación debe sobrevivir al comando.
@@ -319,10 +319,10 @@ jobs:
           APP="$RUNNER_TEMP/lifecycle-ci"
           test -d "$APP/apps/api/src/infrastructure/prisma/generated"
           ! grep -q '"apps/api/src/infrastructure/prisma/generated' "$APP/platform.lock.json"
-          node tooling/cli/dist/saint333.js doctor --dir "$APP"
+          node tooling/cli/dist/saintstack.js doctor --dir "$APP"
           # Sin trabajo pendiente: nada que aplicar, borrar o resolver. Las entradas keep-local son
           # los archivos propios de la prueba (pnpm-workspace.yaml con los overrides locales).
-          node tooling/cli/dist/saint333.js diff --json --dir "$APP" > "$RUNNER_TEMP/diff.json"
+          node tooling/cli/dist/saintstack.js diff --json --dir "$APP" > "$RUNNER_TEMP/diff.json"
           cat "$RUNNER_TEMP/diff.json"
           ! grep -qE '"kind": ?"(apply|delete|conflict)"' "$RUNNER_TEMP/diff.json"
 
@@ -377,7 +377,7 @@ jobs:
           cp README.md "$RUNNER_TEMP/readme.bak"
           echo '<!-- personalización del desarrollador -->' >> README.md
           snapshot > "$RUNNER_TEMP/before.sha"
-          output=$(node "$GITHUB_WORKSPACE/tooling/cli/dist/saint333.js" upgrade --dir .)
+          output=$(node "$GITHUB_WORKSPACE/tooling/cli/dist/saintstack.js" upgrade --dir .)
           echo "$output"
           echo "$output" | grep -q 'Ya está al día'
           snapshot > "$RUNNER_TEMP/after.sha"

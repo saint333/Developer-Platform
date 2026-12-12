@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Prepara `@saint333/create-app` para distribuirse fuera del monorepo (ADR 038).
+ * Prepara `create-saintstack-app` para distribuirse fuera del monorepo (ADR 038, ADR 043).
  *
  * - Empaqueta el CLI y el catálogo en `dist` con esbuild: el paquete instalado no necesita
  *   `@saint333/module-catalog` desde un registry.
@@ -25,7 +25,7 @@ const repoRoot = dirname(dirname(cliRoot));
 const platformRoot = join(cliRoot, "platform");
 
 await build({
-  entryPoints: [join(cliRoot, "src/index.ts"), join(cliRoot, "src/saint333.ts")],
+  entryPoints: [join(cliRoot, "src/index.ts"), join(cliRoot, "src/saintstack.ts")],
   outdir: join(cliRoot, "dist"),
   bundle: true,
   platform: "node",

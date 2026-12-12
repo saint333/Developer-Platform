@@ -352,7 +352,7 @@ function buildProject(options: GenerateOptions): BuiltProject {
   warnings.push(...composedMigrations.warnings);
   files.add(
     "apps/api/prisma/schema.prisma",
-    `// Esquema compuesto por @saint333/create-app para la composición ${plan.resolved.join(", ")}.\n${composedSchema.schema}`,
+    `// Esquema compuesto por create-saintstack-app para la composición ${plan.resolved.join(", ")}.\n${composedSchema.schema}`,
     "transformado:apps/api/prisma/schema.prisma",
   );
   for (const migration of composedMigrations.migrations) {
@@ -606,7 +606,7 @@ export function planGeneration(options: GenerateOptions): GenerationPreview {
 }
 
 /**
- * Proyecto compuesto con su contenido en memoria, sin escribir nada. Lo usa `saint333 diff` para
+ * Proyecto compuesto con su contenido en memoria, sin escribir nada. Lo usa `saintstack diff` para
  * obtener el árbol "theirs" de la versión destino sin generar en disco.
  */
 export function planProjectTree(options: GenerateOptions): {

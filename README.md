@@ -2,7 +2,7 @@
 
 Plataforma propia para construir aplicaciones empresariales reutilizables (inventario, compras y ventas, administración, dashboards) a partir de una base técnica común y módulos de negocio independientes.
 
-> **Estado: FASE 4 completada (ADR 019) y FASE 5 en cierre (ADR 030–032).** Entregados productos, categorías, variantes (ADR 020), clientes (ADR 021), proveedores (ADR 022), compras (ADR 023), ventas (ADR 024) y reportes (ADR 025), almacenes e inventario con backend NestJS, permisos RBAC, validación Zod, auditoría, pruebas y frontend Next.js en `/catalog` (con variantes), `/inventory`, `/customers`, `/suppliers`, `/purchases`, `/sales` y `/reports`. Los seis módulos aplazados tienen backend y frontend. El inventario usa movimientos con saldo derivado, rechazo de saldo negativo e idempotencia (ADR 014). Se mantienen la base de FASE 3 y el Design System de FASE 2. FASE 5 incorpora contrato OpenAPI, `packages/api-client` tipado, Changesets, CI ampliada, E2E con Playwright y publicación en GitHub Packages con scope `@saint333` (ADR 016). Los paquetes se publican compilados (`dist` + declaraciones) y su consumo está validado desde un proyecto externo (ADR 013). **FASE 6 cerrada:** CLI generador `@saint333/create-app` en `tooling/cli` con selección de plantilla y de módulos, validación de dependencias, configuración inicial en `platform.config.json`, instalación, Git y documentación (ADR 017). Verificado generando dos aplicaciones con perfiles de módulos distintos; en una de ellas se instalaron `@saint333/*` desde GitHub Packages y pasaron typecheck y build, incluidos archivos `.tsx`. **FASE 7 completada (ADR 018):** se generaron la aplicación de tienda de ropa y la de almacén de fábrica con los módulos del plan maestro, se instalaron desde GitHub Packages y pasaron typecheck y build.
+> **Estado: FASE 4 completada (ADR 019) y FASE 5 en cierre (ADR 030–032).** Entregados productos, categorías, variantes (ADR 020), clientes (ADR 021), proveedores (ADR 022), compras (ADR 023), ventas (ADR 024) y reportes (ADR 025), almacenes e inventario con backend NestJS, permisos RBAC, validación Zod, auditoría, pruebas y frontend Next.js en `/catalog` (con variantes), `/inventory`, `/customers`, `/suppliers`, `/purchases`, `/sales` y `/reports`. Los seis módulos aplazados tienen backend y frontend. El inventario usa movimientos con saldo derivado, rechazo de saldo negativo e idempotencia (ADR 014). Se mantienen la base de FASE 3 y el Design System de FASE 2. FASE 5 incorpora contrato OpenAPI, `packages/api-client` tipado, Changesets, CI ampliada, E2E con Playwright y publicación en GitHub Packages con scope `@saint333` (ADR 016). Los paquetes se publican compilados (`dist` + declaraciones) y su consumo está validado desde un proyecto externo (ADR 013). **FASE 6 cerrada:** CLI generador `create-saintstack-app` en `tooling/cli` con selección de plantilla y de módulos, validación de dependencias, configuración inicial en `platform.config.json`, instalación, Git y documentación (ADR 017). Verificado generando dos aplicaciones con perfiles de módulos distintos; en una de ellas se instalaron `@saint333/*` desde GitHub Packages y pasaron typecheck y build, incluidos archivos `.tsx`. **FASE 7 completada (ADR 018):** se generaron la aplicación de tienda de ropa y la de almacén de fábrica con los módulos del plan maestro, se instalaron desde GitHub Packages y pasaron typecheck y build.
 
 ## Documentación
 
@@ -86,12 +86,13 @@ pnpm run openapi:check     # Verifica que contrato y cliente estén sincronizado
 
 ## Generador de proyectos
 
-`@saint333/create-app` (`tooling/cli`) compone un proyecto independiente (backend NestJS, web Next.js,
+`create-saintstack-app` (`tooling/cli`) compone un proyecto independiente (backend NestJS, web Next.js,
 Prisma y migraciones reales, seed, navegación y configuración) a partir de la selección de módulos.
-Se ejecuta desde el repositorio (ADR 032).
+Se ejecuta desde el repositorio (ADR 032) o desde npm con `npx create-saintstack-app@latest`
+(ADR 038, ADR 043); el lifecycle sigue ejecutándose desde el repositorio.
 
 ```bash
-pnpm --filter @saint333/create-app run build
+pnpm --filter create-saintstack-app run build
 node tooling/cli/dist/index.js --plan --modules=core,products
 node tooling/cli/dist/index.js mi-app --modules=core,products --out=..
 ```

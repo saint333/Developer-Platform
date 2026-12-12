@@ -258,7 +258,7 @@ Los módulos aplazados se implementan de uno en uno (ADR 019). Estado de los inc
 
 Criterios del plan maestro y su verificación en [ADR 017](docs/decisions/017-project-generator.md):
 
-- **Comando de creación:** `create-saint333-app <nombre>` en `tooling/cli` (`@saint333/create-app`).
+- **Comando de creación:** `create-saintstack-app <nombre>` en `tooling/cli` (paquete npm homónimo, ADR 043).
 - **Selección de plantilla:** `--template=<nombre>` resuelve `tooling/templates/<nombre>` y rechaza
   nombres inválidos o plantillas inexistentes. Hoy solo existe `app`.
 - **Selección de módulos:** `--modules=core,users,...` con catálogo en `tooling/cli/src/modules.ts`
@@ -289,7 +289,7 @@ un catálogo propio. El detalle está en
 
 ### Generador de aplicaciones (ADR 029)
 
-`create-saint333-app <nombre> --modules=...` compone un proyecto independiente a partir del catálogo:
+`create-saintstack-app <nombre> --modules=...` compone un proyecto independiente a partir del catálogo:
 
 - **Backend y web:** copia los archivos declarados por cada módulo y registra sus módulos NestJS en
   `AppModule` en el orden resuelto.

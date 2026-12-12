@@ -11,7 +11,7 @@ borrar tablas, código o datos de forma implícita.
 ## Procedimiento manual permitido
 
 1. **Inventariar.** Localizar tablas, relaciones, permisos, rutas, navegación, archivos y pruebas del
-   módulo. Comprobar qué otros módulos dependen de él (`pnpm --filter @saint333/create-app exec ...`
+   módulo. Comprobar qué otros módulos dependen de él (`pnpm --filter create-saintstack-app exec ...`
    no aplica: usar el catálogo y `platform.config.json`).
 2. **Congelar.** Detener escrituras del módulo y hacer un backup verificable (formato custom y
    `pg_restore --list`) de la base de la aplicación.

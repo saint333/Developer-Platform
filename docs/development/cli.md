@@ -1,4 +1,4 @@
-# CLI `@saint333/create-app`
+# CLI `create-saintstack-app`
 
 Genera un proyecto independiente a partir de una selección de módulos del catálogo. La fuente
 única de módulos es `@saint333/module-catalog` (ADR 028); el CLI no declara módulos propios.
@@ -6,17 +6,18 @@ Genera un proyecto independiente a partir de una selección de módulos del cat�
 ## Requisitos
 
 - Node `>=20.19`; pnpm 11.24.0 si se instalan dependencias.
-- Instalado desde npm (`npm create @saint333/app`) o desde el repositorio con
-  `pnpm install && pnpm --filter @saint333/create-app build`.
+- Instalado desde npm (`npm create saintstack-app`) o desde el repositorio con
+  `pnpm install && pnpm --filter create-saintstack-app build`.
 - Git y pnpm disponibles en el `PATH` si se usan la inicialización y la instalación automáticas.
-- La distribución pública está implementada (ADR 038); el lifecycle (`diff`/`upgrade`) sigue
-  ejecutándose desde el repositorio porque necesita etiquetas Git de la plataforma.
+- La distribución pública está implementada (ADR 038) y el nombre público quedó fijado en
+  `create-saintstack-app` (ADR 043); el lifecycle (`diff`/`upgrade`) sigue ejecutándose desde el
+  repositorio porque necesita etiquetas Git de la plataforma.
 
 ## Comandos
 
 ```bash
-npm create @saint333/app mi-tienda -- --modules=core,products
-npx @saint333/create-app@latest mi-tienda
+npm create saintstack-app@latest mi-tienda -- --modules=core,products
+npx create-saintstack-app@latest mi-tienda
 node tooling/cli/dist/index.js --list-modules
 node tooling/cli/dist/index.js --plan --modules=inventory,sales
 node tooling/cli/dist/index.js --plan --modules=users # expande el grupo de identidad
@@ -61,17 +62,18 @@ con formato inválido o sin ningún módulo con migraciones se rechaza antes de 
 - Un destino existente con contenido nunca se sobrescribe; uno vacío se publica de forma atómica.
 - `--validate-config` comprueba que la plantilla exista en `tooling/templates`.
 
-## Ciclo de vida (`saint333`)
+## Ciclo de vida (`saintstack`)
 
-El binario `saint333` (mismo paquete, `tooling/cli/dist/saint333.js`) opera sobre una aplicación ya
-generada. No modifica nada del monorepo y se ejecuta dentro del proyecto:
+El binario `saintstack` (mismo paquete, `tooling/cli/dist/saintstack.js`) opera sobre una aplicación
+ya generada. Se mantiene `saint333` como alias de compatibilidad. No modifica nada del monorepo y se
+ejecuta dentro del proyecto:
 
 | Comando | Efecto |
 |---|---|
-| `saint333 doctor [--json] [--dir <ruta>]` | Estado de metadatos e integridad frente al lock; sale con `1` si hay problemas. |
-| `saint333 outdated [--offline]` | Compara los paquetes del lock con GitHub Packages y clasifica el riesgo. |
-| `saint333 diff [--to <X.Y.Z>]` | Plan de tres vías contra la etiqueta `platform-v<X.Y.Z>`; no escribe. |
-| `saint333 upgrade [--module <id>]... [--dry-run\|--check] [--migrate] [--backup <archivo>\|--allow-destructive] [--allow-major]` | Aplica el plan con copia previa, journal y restauración; con `--migrate` aplica migraciones, verifica el esquema, regenera Prisma y sincroniza permisos. |
+| `saintstack doctor [--json] [--dir <ruta>]` | Estado de metadatos e integridad frente al lock; sale con `1` si hay problemas. |
+| `saintstack outdated [--offline]` | Compara los paquetes del lock con GitHub Packages y clasifica el riesgo. |
+| `saintstack diff [--to <X.Y.Z>]` | Plan de tres vías contra la etiqueta `platform-v<X.Y.Z>`; no escribe. |
+| `saintstack upgrade [--module <id>]... [--dry-run\|--check] [--migrate] [--backup <archivo>\|--allow-destructive] [--allow-major]` | Aplica el plan con copia previa, journal y restauración; con `--migrate` aplica migraciones, verifica el esquema, regenera Prisma y sincroniza permisos. |
 
 Códigos de salida: `0` correcto o al día, `1` uso o metadatos inválidos, `2` escritura fallida y
 revertida o paso posterior fallido, `3` conflictos, `4` major sin `--allow-major`, `5` migración
