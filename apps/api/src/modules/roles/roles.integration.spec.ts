@@ -23,6 +23,7 @@ const A_PERMISSIONS = ["roles.manage", "roles.read", "users.read"];
 
 describeIfDb("RolesService (integración con PostgreSQL)", () => {
   let prisma: PrismaClient;
+  let db: PrismaService;
   let roles: RolesService;
   let userA: string;
   let userB: string;
@@ -30,7 +31,7 @@ describeIfDb("RolesService (integración con PostgreSQL)", () => {
 
   beforeAll(async () => {
     prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: testUrl ?? "" }) });
-    const db = prisma as unknown as PrismaService;
+    db = prisma as unknown as PrismaService;
     const audit = new AuditService(db);
     roles = new RolesService(db, audit, new PermissionsService(db, audit));
 
@@ -201,6 +202,98 @@ describeIfDb("RolesService (integración con PostgreSQL)", () => {
     await expect(
       roles.update(ORG_A, created.id, { description: "x" }, userB, ["roles.read"]),
     ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  describe("auditoría transaccional (AUD-022)", () => {
+    const failingAudit = {
+      record: () => Promise.reject(new Error("auditoría no disponible")),
+    } as unknown as AuditService;
+
+    function withFailingAudit(): RolesService {
+      return new RolesService(db, failingAudit, new PermissionsService(db, new AuditService(db)));
+    }
+
+    it("no deja el rol si la auditoría del alta falla", async () => {
+      const name = `${tag}_TX_CREATE`;
+      await expect(
+        withFailingAudit().create(ORG_A, { name, permissionCodes: [] }, userA, A_PERMISSIONS),
+      ).rejects.toThrow(/auditoría no disponible/);
+      expect(await prisma.role.count({ where: { name } })).toBe(0);
+    });
+
+    it("restaura el contenido anterior si la auditoría de la edición falla", async () => {
+      const created = await roles.create(
+        ORG_A,
+        { name: `${tag}_TX_UPDATE`, permissionCodes: [], description: "Antes" },
+        userA,
+        A_PERMISSIONS,
+      );
+      await expect(
+        withFailingAudit().update(ORG_A, created.id, { description: "Después" }, userA, A_PERMISSIONS),
+      ).rejects.toThrow(/auditoría no disponible/);
+      const after = await prisma.role.findUniqueOrThrow({ where: { id: created.id } });
+      expect(after.description).toBe("Antes");
+    });
+
+    it("conserva los permisos anteriores si la auditoría de setPermissions falla", async () => {
+      const created = await roles.create(
+        ORG_A,
+        { name: `${tag}_TX_PERMS`, permissionCodes: ["users.read"] },
+        userA,
+        A_PERMISSIONS,
+      );
+      await expect(
+        withFailingAudit().setPermissions(
+          ORG_A,
+          created.id,
+          { permissionCodes: [] },
+          userA,
+          A_PERMISSIONS,
+        ),
+      ).rejects.toThrow(/auditoría no disponible/);
+      const permissions = await prisma.rolePermission.count({ where: { roleId: created.id } });
+      expect(permissions).toBe(1);
+    });
+
+    it("no deja la asignación si la auditoría falla y no la retira si falla el borrado", async () => {
+      const created = await roles.create(
+        ORG_A,
+        { name: `${tag}_TX_ASSIGN`, permissionCodes: [] },
+        userA,
+        A_PERMISSIONS,
+      );
+      const failing = withFailingAudit();
+      await expect(
+        failing.assignToUser(ORG_A, created.id, userA, userA, A_PERMISSIONS),
+      ).rejects.toThrow(/auditoría no disponible/);
+      const assigned = await prisma.userRole.count({
+        where: { organizationId: ORG_A, roleId: created.id, userId: userA },
+      });
+      expect(assigned).toBe(0);
+
+      await roles.assignToUser(ORG_A, created.id, userA, userA, A_PERMISSIONS);
+      await expect(
+        failing.removeFromUser(ORG_A, created.id, userA, userA, A_PERMISSIONS),
+      ).rejects.toThrow(/auditoría no disponible/);
+      const stillAssigned = await prisma.userRole.count({
+        where: { organizationId: ORG_A, roleId: created.id, userId: userA },
+      });
+      expect(stillAssigned).toBe(1);
+    });
+
+    it("registra exactamente un evento de auditoría cuando la operación termina bien", async () => {
+      const name = `${tag}_TX_EVENT`;
+      const created = await roles.create(
+        ORG_A,
+        { name, permissionCodes: [] },
+        userA,
+        A_PERMISSIONS,
+      );
+      const events = await prisma.auditLog.count({
+        where: { organizationId: ORG_A, action: "role.created", entityId: created.id },
+      });
+      expect(events).toBe(1);
+    });
   });
 
   it("dos organizaciones pueden usar el mismo nombre de rol personalizado", async () => {

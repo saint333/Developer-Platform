@@ -16,7 +16,12 @@ describe("SessionService.rotate", () => {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       user: { findUnique: jest.fn().mockResolvedValue({ id: "u1", isActive: true }) },
+      $transaction: jest.fn(),
     };
+    // Transacción interactiva: el callback recibe el mismo cliente simulado.
+    prisma.$transaction.mockImplementation((operation: unknown): Promise<unknown> =>
+      typeof operation === "function" ? (operation as (tx: unknown) => Promise<unknown>)(prisma) : Promise.resolve(operation),
+    );
     const jwt = { signAsync: jest.fn().mockResolvedValue("access") };
     const service = new SessionService(prisma as unknown as PrismaService, jwt as unknown as JwtService);
     return { service, prisma };
@@ -52,16 +57,25 @@ describe("SessionService.rotate", () => {
     expect(prisma.session.create).not.toHaveBeenCalled();
   });
 
-  it("si otro refresco gana la carrera con el mismo token, revoca la familia y rechaza", async () => {
+  it("si otro refresco gana la carrera, rechaza sin revocar la familia ni emitir token", async () => {
     const { service, prisma } = build({
       id: "s1", userId: "u1", familyId: "f1", revokedAt: null, expiresAt: future,
     });
-    // La primera llamada a updateMany (revocación condicionada) no cambia nada: otra petición ya rotó el token.
+    // La revocación condicionada no cambia nada: otra petición rotó el token durante esta.
     prisma.session.updateMany.mockResolvedValueOnce({ count: 0 });
     await expect(service.rotate("raced-token", meta)).rejects.toBeInstanceOf(UnauthorizedException);
     expect(prisma.session.create).not.toHaveBeenCalled();
-    const [revokeArgs] = prisma.session.updateMany.mock.calls[1] as [{ where: { familyId: string } }];
-    expect(revokeArgs.where.familyId).toBe("f1");
+    // Una sola llamada a updateMany: no hay revocación de familia que destruya el sucesor válido.
+    expect(prisma.session.updateMany).toHaveBeenCalledTimes(1);
+  });
+
+  it("reclama el token y emite el sucesor en la misma transacción", async () => {
+    const { service, prisma } = build({
+      id: "s1", userId: "u1", familyId: "f1", revokedAt: null, expiresAt: future,
+    });
+    await service.rotate("valid-token", meta);
+    expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function));
+    expect(prisma.session.create).toHaveBeenCalledTimes(1);
   });
 
   it("rechaza sesiones expiradas sin emitir token nuevo", async () => {

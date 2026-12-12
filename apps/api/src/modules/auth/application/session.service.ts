@@ -2,6 +2,7 @@ import { randomBytes, createHash, randomUUID } from "node:crypto";
 import { Injectable, UnauthorizedException } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import { loadEnv } from "../../../config/env";
+import type { Prisma } from "../../../infrastructure/prisma/generated/client";
 import { PrismaService } from "../../../infrastructure/prisma/prisma.module";
 
 export interface TokenPair {
@@ -25,6 +26,8 @@ export function hashToken(token: string): string {
  * - Cada login crea una sesión con una familia nueva.
  * - Cada refresh revoca el token usado y emite otro en la misma familia.
  * - Si se reutiliza un token ya revocado, se revoca toda la familia.
+ * - Dos peticiones simultáneas con el mismo token son una carrera legítima (varias pestañas), no
+ *   una reutilización: solo una rota y la otra recibe 401 sin destruir el sucesor (ADR 044).
  */
 @Injectable()
 export class SessionService {
@@ -55,17 +58,22 @@ export class SessionService {
       await this.revokeFamily(current.familyId);
       throw new UnauthorizedException();
     }
-    // Revocación condicionada: solo una petición concurrente con el mismo token gana la carrera.
-    const claimed = await this.prisma.session.updateMany({
-      where: { id: current.id, revokedAt: null },
-      data: { revokedAt: new Date() },
+    // Reclamación y sucesor en la misma transacción: si la escritura del sucesor falla, el token
+    // no queda consumido y el cliente conserva una sesión utilizable.
+    return this.prisma.$transaction(async (tx) => {
+      // Revocación condicionada: solo una petición concurrente con el mismo token gana la carrera.
+      const claimed = await tx.session.updateMany({
+        where: { id: current.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      if (claimed.count !== 1) {
+        // El token estaba activo al leerlo: otra petición lo rotó durante esta. Es una carrera
+        // legítima, así que NO se revoca la familia y la petición perdedora solo recibe 401. La
+        // reutilización de un token ya revocado sí revoca la familia (rama `revokedAt`).
+        throw new UnauthorizedException();
+      }
+      return this.issue(current.userId, current.familyId, meta, tx);
     });
-    if (claimed.count !== 1) {
-      // Otro refresco ya rotó este token: reutilización. Se revoca la familia completa.
-      await this.revokeFamily(current.familyId);
-      throw new UnauthorizedException();
-    }
-    return this.issue(current.userId, current.familyId, meta);
   }
 
   /** Revoca la sesión asociada a un refresh token (logout). Idempotente. */
@@ -128,11 +136,13 @@ export class SessionService {
     userId: string,
     familyId: string,
     meta: { userAgent?: string; ipAddress?: string },
+    tx?: Prisma.TransactionClient,
   ): Promise<TokenPair> {
     const env = loadEnv();
     const refreshToken = randomBytes(48).toString("base64url");
     const expiresAt = new Date(Date.now() + env.REFRESH_TTL_DAYS * 24 * 60 * 60 * 1000);
-    const session = await this.prisma.session.create({
+    const client = tx ?? this.prisma;
+    const session = await client.session.create({
       data: {
         userId,
         familyId,

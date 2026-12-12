@@ -27,17 +27,23 @@ export class PermissionsService {
 
   async create(input: CreatePermissionInput, actorId: string): Promise<Permission> {
     try {
-      const permission = await this.prisma.permission.create({
-        data: { code: input.code, description: input.description ?? null },
+      // Alta y auditoría en la misma transacción: no queda un permiso sin su evento.
+      return await this.prisma.$transaction(async (tx) => {
+        const permission = await tx.permission.create({
+          data: { code: input.code, description: input.description ?? null },
+        });
+        await this.audit.record(
+          {
+            actorId,
+            action: "permission.created",
+            entityType: "permission",
+            entityId: permission.id,
+            metadata: { code: permission.code },
+          },
+          tx,
+        );
+        return permission;
       });
-      await this.audit.record({
-        actorId,
-        action: "permission.created",
-        entityType: "permission",
-        entityId: permission.id,
-        metadata: { code: permission.code },
-      });
-      return permission;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
         throw new ConflictException("El permiso ya existe");
