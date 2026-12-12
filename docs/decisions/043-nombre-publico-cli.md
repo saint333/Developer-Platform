@@ -55,10 +55,12 @@ sustituye únicamente el nombre del paquete y los binarios públicos.
 ## Estado de publicación
 
 El 2026-12-12 el workflow de publicación autenticó contra npm y envió `create-saintstack-app@0.1.1`.
-npm la dejó en **staged publishing** y creó el placeholder público `0.0.0-stage`; la versión no es
-instalable hasta que un mantenedor la apruebe con 2FA. El token de CI no puede ver ni aprobar la
-cola de staging. No se ha creado tag ni release del CLI. La verificación pendiente es
-`npm view create-saintstack-app@0.1.1`, `npm pack` y una generación real desde el paquete aprobado.
+npm la dejó inicialmente en **staged publishing** y creó el placeholder público `0.0.0-stage`; tras
+la aprobación con 2FA quedó pública. Verificado con `npm view create-saintstack-app@0.1.1` (versión
+`latest`), `npm pack` (368 archivos; integridad `sha512-sKoEmqC04OFx4...`) e instalación desde el
+tarball publicado: el binario listó los 19 módulos y generó una aplicación `core,products` de 171
+archivos, 13 modelos y sin `.env`. Etiqueta y release `create-saintstack-app@0.1.1` creadas sobre
+`8e684e9`.
 
 ## Consecuencias
 
@@ -68,5 +70,5 @@ cola de staging. No se ha creado tag ni release del CLI. La verificación pendie
   momento; ADR 038 queda superado solo en el nombre.
 - El alias `saint333` del lifecycle se mantiene para no romper guiones internos, pero la superficie
   documentada pasa a `saintstack`.
-- La publicación se verifica con `npm view create-saintstack-app@0.1.1`, `npm pack` y una generación
+- La publicación se verificó con `npm view create-saintstack-app@0.1.1`, `npm pack` y una generación
   real desde el paquete publicado.
