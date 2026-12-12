@@ -62,3 +62,28 @@ falsa sensación de aislamiento y rompería lecturas válidas. Por eso AUD-013 s
 mantiene la defensa por contexto y pruebas negativas, y el dictamen de producción sigue siendo no
 aprobado por este motivo. El diseño completo exige un ADR propio, una migración con ventana de
 mantenimiento y pruebas de aislamiento por módulo ejecutadas contra PostgreSQL real.
+
+## Addendum 2 (2026-12-12) — medido con PostgreSQL 17, decisión sin cambios
+
+El addendum anterior se escribió sin base de datos. Con PostgreSQL 17 real se ejecutó el experimento
+que faltaba (`docs/audits/2026-12-aislamiento-multiempresa-aud013.md`):
+
+- Rol de runtime sin `BYPASSRLS` ni propiedad de tablas, `ENABLE` + `FORCE ROW LEVEL SECURITY` y
+  contexto con `set_config('app.organization_id', …, true)` dentro de `$transaction` de Prisma.
+- **Funciona**: 10/10 comprobaciones, incluida la crítica —`prisma.product.findMany()` sin filtro
+  devuelve solo la organización del contexto—, el rechazo de escrituras cruzadas por `WITH CHECK`,
+  la desaparición del contexto al cerrar la transacción y el aislamiento entre transacciones
+  concurrentes sobre el mismo pool.
+- `organization_id` es `text`, no `uuid`: la función del contexto devuelve `text`.
+- El propietario de las tablas queda sujeto a las políticas por `FORCE`; el superusuario las omite.
+  Por tanto el usuario de migraciones y el de runtime deben ser distintos en cada entorno.
+
+Qué impide activarlo todavía, medido en el código: **121** llamadas a `this.prisma.*` en servicios
+y solo 44 métodos con `$transaction`; las lecturas de tenant tendrían que envolverse en transacción
+con contexto. A eso se suman las políticas por tabla (directas, indirectas y globales), la provisión
+del rol en Compose, CI y aplicaciones generadas, y los caminos especiales (login, refresh, seeds,
+bootstrap, `organizations.admin`).
+
+La decisión se mantiene: no se activa RLS mientras esas piezas no estén completas y probadas. Lo que
+cambia es que el bloqueo deja de ser «no se puede verificar» y pasa a ser «está verificado que
+funciona y falta implementarlo».
