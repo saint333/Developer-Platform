@@ -58,15 +58,29 @@ export function readCookie(name: string): string | undefined {
   return raw ? decodeURIComponent(raw) : undefined;
 }
 
+/**
+ * Renueva la sesión. Si otra pestaña rotó el token al mismo tiempo, la petición perdedora recibe
+ * 401 mientras el ganador ya escribió la cookie nueva: un segundo intento usa esa cookie y conserva
+ * la sesión (ADR 044). El número de intentos y la espera son fijos y acotados.
+ */
+export const REFRESH_ATTEMPTS = 2;
+export const REFRESH_RETRY_DELAY_MS = 250;
+
 export async function refreshSession(): Promise<string | null> {
-  const csrfToken = readCookie(CSRF_COOKIE);
-  if (!csrfToken) {
-    return null;
+  for (let attempt = 1; attempt <= REFRESH_ATTEMPTS; attempt += 1) {
+    const csrfToken = readCookie(CSRF_COOKIE);
+    if (!csrfToken) {
+      return null;
+    }
+    try {
+      const tokens = await refresh(csrfToken);
+      return tokens.accessToken;
+    } catch {
+      if (attempt === REFRESH_ATTEMPTS) {
+        return null;
+      }
+      await new Promise((resolve) => setTimeout(resolve, REFRESH_RETRY_DELAY_MS));
+    }
   }
-  try {
-    const tokens = await refresh(csrfToken);
-    return tokens.accessToken;
-  } catch {
-    return null;
-  }
+  return null;
 }
