@@ -52,13 +52,21 @@ jobs:
         if: inputs.publish
         env:
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ -z "$NPM_TOKEN" ]; then
             echo "::error::Falta el secreto NPM_TOKEN para publicar en npm."
             exit 1
           fi
-          echo "//registry.npmjs.org/:_authToken=$NPM_TOKEN" >> "$NPM_CONFIG_USERCONFIG"
-          npm whoami --registry=https://registry.npmjs.org/
+          NPMRC="$RUNNER_TEMP/npmrc"
+          {
+            echo "@saint333:registry=https://npm.pkg.github.com"
+            echo "//npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}"
+            echo "//registry.npmjs.org/:_authToken=${NPM_TOKEN}"
+          } > "$NPMRC"
+          chmod 600 "$NPMRC"
+          echo "NPM_CONFIG_USERCONFIG=$NPMRC" >> "$GITHUB_ENV"
+          NPM_CONFIG_USERCONFIG="$NPMRC" npm whoami --registry=https://registry.npmjs.org/
 
       - name: Versionar o publicar paquetes
         uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d # v1.9.0
