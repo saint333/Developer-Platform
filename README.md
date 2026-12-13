@@ -160,8 +160,10 @@ alternativas (publicar los paquetes en npm público o vendorizarlos) están eval
 
 ## Limitaciones abiertas
 
-1. **Aislamiento en base de datos.** No hay RLS. El aislamiento depende de que cada servicio reciba y
-   aplique `organizationId`; un módulo nuevo que lo omita no lo bloquea PostgreSQL (ADR 042).
+1. **Aislamiento en base de datos.** La plataforma y las aplicaciones generadas aplican RLS por
+   organización con un rol de runtime sin privilegios (ADR 046, `docs/development/rls.md`). Queda
+   pendiente ejecutar el job de CI en remoto, el E2E por UI en modo RLS y probar la composición
+   `comercio` (AUD-013 parcialmente resuelto).
 2. **Producción no desplegada.** No hay entorno real con TLS, secretos, backups automáticos ni
    monitorización desplegada; las alertas no se han probado con una notificación real.
 3. **Distribución de los paquetes de runtime.** Siguen en GitHub Packages, así que un usuario externo

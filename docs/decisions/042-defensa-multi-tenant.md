@@ -1,5 +1,8 @@
 # 042 — Defensa multi-tenant: contexto obligatorio hoy, RLS evaluado
 
+> **Actualización (ADR 046, 2026-12-13):** RLS ya está implementado en la plataforma con rol de
+> runtime separado. Esta decisión queda como antecedente; ver `046-rls-multiempresa.md`.
+
 ## Contexto
 
 Cada servicio de negocio recibe `organizationId` del contexto autenticado (`X-Organization-Id`
