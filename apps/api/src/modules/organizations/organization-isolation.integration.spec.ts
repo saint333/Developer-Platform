@@ -6,7 +6,10 @@ import type { PrismaService } from "../../infrastructure/prisma/prisma.module";
 import { AuditService } from "../audit/audit.service";
 import { CategoriesService } from "../categories/categories.service";
 import { CustomersService } from "../customers/customers.service";
+import { FilesService } from "../files/files.service";
+import type { FileStorage } from "../files/infrastructure/file-storage";
 import { InventoryService } from "../inventory/inventory.service";
+import { NotificationsService } from "../notifications/notifications.service";
 import { ProductsService } from "../products/products.service";
 import { PurchasesService } from "../purchases/purchases.service";
 import { ReportsService } from "../reports/reports.service";
@@ -14,8 +17,10 @@ import { SalesService } from "../sales/sales.service";
 import { SuppliersService } from "../suppliers/suppliers.service";
 import { PasswordService } from "../../common/security/password.service";
 import { UsersService } from "../users/users.service";
+import { VariantsService } from "../variants/variants.service";
 import { WarehousesService } from "../warehouses/warehouses.service";
 import { DEFAULT_ORGANIZATION_ID, OrganizationContextService } from "./organization-context.service";
+import { OrganizationsService } from "./organizations.service";
 
 /**
  * Pruebas de aislamiento multiempresa (ADR 026) contra PostgreSQL real.
@@ -30,6 +35,7 @@ const ORG_B = "00000000-0000-4000-8000-0000000000b2";
 const USER_A = "00000000-0000-4000-8000-00000000c001";
 const USER_B = "00000000-0000-4000-8000-00000000c002";
 const ACTOR_A = "00000000-0000-4000-8000-00000000a001";
+const USER_ONLY_B = "00000000-0000-4000-8000-00000000c003";
 
 describeIfDb("Aislamiento multiempresa (integración con PostgreSQL)", () => {
   let prisma: PrismaClient;
@@ -43,6 +49,11 @@ describeIfDb("Aislamiento multiempresa (integración con PostgreSQL)", () => {
   let purchases: PurchasesService;
   let sales: SalesService;
   let reports: ReportsService;
+  let variants: VariantsService;
+  let files: FilesService;
+  let notifications: NotificationsService;
+  let auditService: AuditService;
+  let organizations: OrganizationsService;
 
   const tag = `iso-${String(Date.now())}`;
   const originalMode = process.env["TENANCY_MODE"];
@@ -53,6 +64,9 @@ describeIfDb("Aislamiento multiempresa (integración con PostgreSQL)", () => {
   let supplierB: string;
   let saleB: string;
   let purchaseB: string;
+  let variantB: string;
+  let fileB: string;
+  let notificationB: string;
 
   beforeAll(async () => {
     prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: testUrl ?? "" }) });
@@ -75,9 +89,20 @@ describeIfDb("Aislamiento multiempresa (integración con PostgreSQL)", () => {
       create: { organizationId: ORG_B, userId: USER_B, status: "ACTIVE" },
     });
 
+    auditService = audit;
     context = new OrganizationContextService(db);
+    organizations = new OrganizationsService(db, audit);
     categories = new CategoriesService(db, audit);
     products = new ProductsService(db, audit, categories);
+    variants = new VariantsService(db, audit, products);
+    notifications = new NotificationsService(db);
+    // Almacenamiento de prueba: las pruebas de aislamiento fallan antes de tocar el disco.
+    const storage: FileStorage = {
+      save: () => Promise.resolve(),
+      read: () => Promise.resolve(Buffer.from("")),
+      delete: () => Promise.resolve(),
+    };
+    files = new FilesService(db, audit, storage);
     customers = new CustomersService(db, audit);
     suppliers = new SuppliersService(db, audit);
     warehouses = new WarehousesService(db, audit);
@@ -107,6 +132,39 @@ describeIfDb("Aislamiento multiempresa (integración con PostgreSQL)", () => {
       data: { organizationId: ORG_B, code: `${tag}-SB`, name: "Proveedor B" },
     });
     supplierB = sb.id;
+    // Un miembro que solo pertenece a B, para comprobar el aislamiento de membresías.
+    await prisma.user.upsert({
+      where: { id: USER_ONLY_B },
+      update: {},
+      create: {
+        id: USER_ONLY_B,
+        email: `iso-only-b-${tag}@test.local`,
+        passwordHash: "x",
+        name: "Usuario solo de B",
+      },
+    });
+    await prisma.organizationMember.upsert({
+      where: { organizationId_userId: { organizationId: ORG_B, userId: USER_ONLY_B } },
+      update: {},
+      create: { organizationId: ORG_B, userId: USER_ONLY_B, status: "ACTIVE" },
+    });
+    const variant = await prisma.productVariant.create({
+      data: { organizationId: ORG_B, productId: productB, sku: `${tag}-VB1`, name: "Variante B" },
+    });
+    variantB = variant.id;
+    const file = await prisma.storedFile.create({
+      data: {
+        organizationId: ORG_B,
+        ownerId: USER_B,
+        originalName: "nota-b.txt",
+        mimeType: "text/plain",
+        sizeBytes: 3,
+        storageKey: `${tag}-file-b`,
+      },
+    });
+    fileB = file.id;
+    const notification = await notifications.create(USER_B, { title: "Aviso B", body: "Solo B" });
+    notificationB = notification.id;
     await inventory.createMovement(
       ORG_B,
       { productId: productB, warehouseId: warehouseB, type: "IN", quantity: 5, idempotencyKey: `${tag}-in-b` },
@@ -151,9 +209,12 @@ describeIfDb("Aislamiento multiempresa (integración con PostgreSQL)", () => {
     await prisma.supplier.deleteMany({ where: { organizationId: ORG_B } });
     await prisma.product.deleteMany({ where: { organizationId: ORG_B } });
     await prisma.warehouse.deleteMany({ where: { organizationId: ORG_B } });
+    await prisma.productVariant.deleteMany({ where: { organizationId: ORG_B } });
+    await prisma.storedFile.deleteMany({ where: { organizationId: ORG_B } });
+    await prisma.notification.deleteMany({ where: { userId: USER_B } });
     await prisma.auditLog.deleteMany({ where: { organizationId: ORG_B } });
     await prisma.organizationMember.deleteMany({ where: { organizationId: ORG_B } });
-    await prisma.user.deleteMany({ where: { id: USER_B } });
+    await prisma.user.deleteMany({ where: { id: { in: [USER_B, USER_ONLY_B] } } });
     await prisma.organization.deleteMany({ where: { id: ORG_B } });
     await prisma.$disconnect();
   });
@@ -371,6 +432,67 @@ describeIfDb("Aislamiento multiempresa (integración con PostgreSQL)", () => {
       ).rejects.toBeInstanceOf(ForbiddenException);
       const unchanged = await prisma.user.findUniqueOrThrow({ where: { id: USER_B } });
       expect(unchanged.isActive).toBe(true);
+    });
+  });
+
+  describe("Variantes, archivos, notificaciones, auditoría y miembros", () => {
+    it("una variante de B no se lee, no se lista ni se modifica desde A", async () => {
+      await expect(variants.getById(ORG_A, variantB)).rejects.toBeInstanceOf(NotFoundException);
+      await expect(
+        variants.update(ORG_A, variantB, { name: "hack" }, ACTOR_A),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      await expect(
+        variants.updateStatus(ORG_A, variantB, { isActive: false }, ACTOR_A),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      const list = await variants.list(ORG_A, { productId: productB, page: 1, pageSize: 10 });
+      expect(list.total).toBe(0);
+      const unchanged = await prisma.productVariant.findUniqueOrThrow({ where: { id: variantB } });
+      expect(unchanged.name).toBe("Variante B");
+      expect(unchanged.isActive).toBe(true);
+    });
+
+    it("un archivo de B no se lista, no se lee ni se borra desde A", async () => {
+      const readerA = { id: USER_A, organizationId: ORG_A, permissions: ["files.read"] };
+      const adminA = { ...readerA, permissions: ["files.read", "files.delete"] };
+      await expect(files.getForUser(readerA, fileB)).rejects.toBeInstanceOf(NotFoundException);
+      await expect(files.downloadForUser(readerA, fileB)).rejects.toBeInstanceOf(NotFoundException);
+      await expect(files.deleteForUser(adminA, fileB)).rejects.toBeInstanceOf(NotFoundException);
+      const list = await files.listForUser(adminA, { page: 1, pageSize: 20 });
+      expect(list.items.some((item) => item.id === fileB)).toBe(false);
+      const stillThere = await prisma.storedFile.findUniqueOrThrow({ where: { id: fileB } });
+      expect(stillThere.organizationId).toBe(ORG_B);
+    });
+
+    it("una notificación de otra persona no se lista ni se marca como leída", async () => {
+      const list = await notifications.listForUser(USER_A, { skip: 0, take: 20 });
+      expect(list.some((item) => item.id === notificationB)).toBe(false);
+      await expect(notifications.markRead(USER_A, notificationB)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      const unchanged = await prisma.notification.findUniqueOrThrow({ where: { id: notificationB } });
+      expect(unchanged.readAt).toBeNull();
+    });
+
+    it("la auditoría de A no incluye eventos de B", async () => {
+      const listA = await auditService.list({ organizationId: ORG_A, skip: 0, take: 50 });
+      const listB = await auditService.list({ organizationId: ORG_B, skip: 0, take: 50 });
+      expect(listB.total).toBeGreaterThan(0);
+      expect(listA.items.filter((item) => item.organizationId === ORG_B)).toEqual([]);
+    });
+
+    it("una membresía de B no se lista, no se suspende ni se retira desde A", async () => {
+      const membersA = await organizations.listMembers(ORG_A);
+      expect(membersA.some((member) => member.user.id === USER_ONLY_B)).toBe(false);
+      await expect(
+        organizations.updateMemberStatus(ORG_A, USER_ONLY_B, { status: "SUSPENDED" }, ACTOR_A),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      await expect(organizations.removeMember(ORG_A, USER_ONLY_B, ACTOR_A)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      const unchanged = await prisma.organizationMember.findUniqueOrThrow({
+        where: { organizationId_userId: { organizationId: ORG_B, userId: USER_ONLY_B } },
+      });
+      expect(unchanged.status).toBe("ACTIVE");
     });
   });
 });

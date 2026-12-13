@@ -21,6 +21,15 @@ Cómo leer este informe:
 > **parcialmente corregido**. Se añadió `e2e/users-and-permissions.spec.ts`: alta de usuario, rol con
 > un solo permiso, comprobación de 200 y 403 y bloqueo al desactivar. Se ejecutó contra PostgreSQL 17,
 > la API y la web reales: 1 prueba en verde. La pantalla de usuarios sigue sin existir (P1-3).
+>
+> **Seguimiento 3 (misma fecha):** defecto funcional corregido. `addMember` concedía el rol de
+> sistema `VIEWER`, pero el seed no lo creaba: un miembro añadido quedaba sin permisos. El seed crea
+> ahora `SUPER_ADMIN` y `VIEWER` de forma idempotente; `VIEWER` agrupa 11 permisos de lectura (ADR
+> 039, addendum). Verificado ejecutando `db:sync-permissions` dos veces sobre PostgreSQL 17: dos
+> roles de sistema, 42 y 11 permisos, sin duplicados. Las pruebas de aislamiento por organización
+> cubren ahora variantes, archivos, notificaciones, auditoría y miembros (21 pruebas en verde); roles
+> ya estaba cubierto en `roles.integration.spec.ts`. La suite de integración completa pasa:
+> 82 pruebas en verde y 17 omitidas (RLS necesita el rol de runtime).
 
 ---
 

@@ -77,7 +77,7 @@ node --experimental-vm-modules node_modules/jest/bin/jest.js \
   --config jest.integration.config.js --runInBand src/infrastructure/prisma/rls.integration.spec.ts
 ```
 
-Resultado esperado: 17 pruebas en verde. `test:integration` completa suma esta suite (94 pruebas).
+Resultado esperado: 17 pruebas en verde. `test:integration` completa suma esta suite (99 pruebas).
 El job `rls-isolation` de `.github/workflows/ci.yml` ejecuta lo mismo con PostgreSQL 17.
 
 ## Aplicaciones generadas
