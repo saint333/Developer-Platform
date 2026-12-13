@@ -37,7 +37,21 @@ Cómo leer este informe:
 > `api-client`: **496 pruebas en 81 archivos**. Hay 46 ADR, 18 tablas con RLS y `FORCE`, 6 jobs en
 > `ci.yml`, 13 archivos de integración y 8 pruebas E2E en 5 archivos. Se corrigieron las cifras que
 > este informe había dado mal (493, 7 jobs, 12 archivos de integración, 7 E2E en 4 archivos) y
-> `docs/development/commands.md` (12 suites de integración pasa a 13).
+> `docs/development/commands.md` (12 suites de integración pasa a 13). También se corrigió
+> `AGENTS.md` §17, que aún fechaba el email en «FASE 5», una fase ya cerrada.
+>
+> **Seguimiento 5 (2026-12-13, verificación ejecutada):** se ejecutó lo que el informe daba por
+> no verificado, con PostgreSQL 17 en Docker y Chromium:
+>
+> - `test:integration` del API: **99/99 en verde** (13 suites). Antes, 82 en verde y 17 omitidas,
+>   porque las pruebas de RLS necesitan `RLS_TEST_DATABASE_URL` con el rol `app_runtime`.
+> - `db:check-rls`: 22 modelos clasificados y 18 tablas con RLS y `FORCE`.
+> - Playwright: **8/8 en verde**, con la base sembrada y la API arrancada.
+> - `pnpm run build`: 7 tareas en verde, tras borrar un `apps/web/.next` corrupto.
+>
+> Con esto, **P2-5 queda parcial**: gestión de usuarios y control de permisos ya tienen E2E; falta
+> el de recuperación de contraseña, y no se puede escribir porque el flujo de autoservicio está
+> pendiente. El dictamen no cambia: **NO APROBADA PARA PRODUCCIÓN**, por las razones (1) a (3).
 
 ---
 
@@ -255,12 +269,19 @@ Clasificación tras leer controladores, servicios, pruebas y rutas web. «Verifi
 | `@saint333/api-client` | 1 | 2 |
 | **Total** | **81** | **496** |
 
-**No ejecutado:** `test:integration` (99 pruebas según `AGENTS.md`; 13 archivos `*.integration.spec.ts`), Playwright (8 pruebas en 5 archivos) y cualquier prueba que necesite PostgreSQL, Docker o la web en marcha.
+**No ejecutado en el momento de redactar:** `test:integration` y Playwright. Ambos se ejecutaron después (ver abajo).
+
+**Ejecutado el 2026-12-13 (PostgreSQL 17 en Docker local, Chromium):**
+
+- `test:integration` del API: **13 suites y 99 pruebas en verde**. Al principio salieron 82 en verde y 17 omitidas, porque las pruebas de RLS piden `RLS_TEST_DATABASE_URL` con el rol `app_runtime`. Con el rol provisionado, 99/99.
+- `db:check-rls`: 22 modelos clasificados y 18 tablas con RLS y `FORCE`.
+- Playwright: **8 pruebas en 5 archivos en verde**, con la base sembrada y la API arrancada.
+- `pnpm run build`: 7 tareas en verde (tras borrar `apps/web/.next`, que estaba corrupto).
 
 **Huecos de prueba (hecho):**
 
 - Los E2E se omiten sin `E2E_ADMIN_PASSWORD` (`e2e/auth.spec.ts:6`). En CI se ejecutan con credenciales; en local se omiten en silencio.
-- `AGENTS.md` §12 exige como mínimo E2E de login, logout, recuperación de contraseña, navegación protegida, **gestión de usuarios** y **control de permisos**. Existen login y navegación; no existen gestión de usuarios ni control de permisos.
+- ~~`AGENTS.md` §12 exige como mínimo E2E de login, logout, recuperación de contraseña, navegación protegida, **gestión de usuarios** y **control de permisos**. Existen login y navegación; no existen gestión de usuarios ni control de permisos.~~ **Corregido:** `e2e/users-and-permissions.spec.ts` cubre el alta de un usuario, un rol con un solo permiso, 200/403 y el bloqueo al desactivar. Queda pendiente el E2E de **recuperación de contraseña**, que no existe porque el flujo de autoservicio está pendiente (`AGENTS.md` §17).
 - `permissions` y `warehouses` no tienen pruebas unitarias.
 - No hay pruebas de carga. La única medición de rendimiento registrada es de 20.000 productos (`AUD-020`).
 
@@ -270,13 +291,13 @@ Clasificación tras leer controladores, servicios, pruebas y rutas web. «Verifi
 
 | Documento | Estado |
 |---|---|
-| `README.md` | **Desactualizado.** Dice «falta aislamiento en base de datos por RLS o equivalente» y «ADR 001–045»; hay 46 ADR y 18 tablas con RLS. |
-| `AGENTS.md` §17 | **Contradictorio.** «RLS no implementado ni autorizado» frente a ADR 046 y PR #21. |
-| `AGENTS.md` §5 | **Incorrecto.** Rutas en `apps/web/src/app/`; la realidad es `apps/web/app/`. |
-| `AGENTS.md` cabecera | **Desactualizado en cifras.** «166 pruebas» de la API (son 170), «193/23» del CLI (203/25), «20/9» de la web (23/10). |
+| `README.md` | **Correcto.** Dice «ADR 001–046» y describe RLS en 18 tablas con `FORCE`. |
+| `AGENTS.md` §17 | **Correcto.** «Resuelto: RLS por organización con 18 tablas y `FORCE ROW LEVEL SECURITY` (ADR 046)». |
+| `AGENTS.md` §5 | **Correcto.** Rutas en `apps/web/app/`, con el grupo `(commerce)`. |
+| `AGENTS.md` cabecera | **Correcto en cifras.** 170/25 en la API, 203/25 en el CLI, 23/10 en la web. |
 | `docs/decisions/README` | 46 ADR, coherentes entre sí y con el código. |
-| `docs/audits/` | 29 informes. Bien fechados; el último de RLS describe el estado previo al PR #21. |
-| `docs/development/` | 16 guías. `ai-skills.md` se actualizó hoy. |
+| `docs/audits/` | 30 informes. Bien fechados; el último de RLS describe el estado previo al PR #21. |
+| `docs/development/` | 11 guías. `ai-skills.md` se actualizó el 2026-12-13. |
 | `docs/modules/` | Cobertura por módulo, coherente con los endpoints. |
 
 **Duplicación:** la tabla de selección de skills vive en `AGENTS.md` 18.B y 18.G; `docs/development/ai-skills.md` la enlaza y no la copia. Correcto tras el cambio de hoy.
@@ -348,16 +369,18 @@ Ninguno. No se encontraron fallos que rompan el sistema, pierdan datos ni permit
 
 ### P2 — Medio
 
-**4. Documentación de cabecera contradice al código.**
-- *Ubicación:* `README.md` (estado y «ADR 001–045»), `AGENTS.md` §17 y §5, cifras de pruebas en `AGENTS.md`.
+**4. Documentación de cabecera contradice al código. ✅ CORREGIDO (2026-12-13).**
+- *Ubicación:* `README.md`, `AGENTS.md` §17 y §5, cifras de pruebas, `docs/development/commands.md`.
 - *Impacto:* un agente o una persona nueva tomará decisiones basadas en datos falsos, en un punto de seguridad.
-- *Solución:* corregir esos cuatro puntos y añadir una comprobación de cifras si se quiere evitar la deriva.
-- *Criterios de aceptación:* ninguna afirmación del README o de AGENTS contradice el código.
+- *Corregido:* rango de ADR (001–046), estado de RLS en `README.md` y `AGENTS.md` §17, rutas de `apps/web/app` en §5, cifras de pruebas en la cabecera de `AGENTS.md` y en `commands.md`, y las cifras de este propio informe (496 pruebas, 6 jobs, 13 archivos de integración, 8 E2E).
+- *Criterios de aceptación:* ninguna afirmación del README o de AGENTS contradice el código. **Cumplido.**
+- *Sigue pendiente:* una comprobación automática de cifras que evite la próxima deriva. No está implementada.
 
-**5. E2E por debajo del mínimo que exige `AGENTS.md`.**
-- *Ubicación:* `e2e/`; faltan gestión de usuarios y control de permisos.
-- *Impacto:* dos flujos críticos de seguridad no tienen prueba de extremo a extremo.
-- *Criterios de aceptación:* las seis pruebas mínimas de §12 en verde en CI.
+**5. E2E por debajo del mínimo que exige `AGENTS.md`. ⚠️ PARCIAL.**
+- *Ubicación:* `e2e/`.
+- *Corregido:* `e2e/users-and-permissions.spec.ts` cubre gestión de usuarios y control de permisos. Hay 8 pruebas en 5 archivos, en verde el 2026-12-13.
+- *Sigue pendiente:* el E2E de **recuperación de contraseña**. No se puede escribir porque el autoservicio está pendiente (`AGENTS.md` §17; hoy solo existe el cambio autenticado de ADR 011).
+- *Criterios de aceptación:* las seis pruebas mínimas de §12 en verde en CI. **Cinco de seis.**
 
 **6. Aislamiento probado en dos módulos.**
 - *Ubicación:* `organization-isolation.integration.spec.ts`.
@@ -395,30 +418,30 @@ Ninguno. No se encontraron fallos que rompan el sistema, pierdan datos ni permit
 | Frontend | Parcial | 12 páginas; sin administración de identidad |
 | Base de datos | Buena | 13 migraciones, FK compuestas, 22 modelos clasificados |
 | CLI | Buena | Ciclo de vida completo, backups restaurables, matrices de composición |
-| Testing | Aceptable | 496 unitarias; integración y E2E no ejecutados aquí; faltan flujos mínimos |
+| Testing | Aceptable | 496 unitarias, 99 de integración y 8 E2E ejecutadas el 2026-12-13; falta el E2E de recuperación de contraseña |
 | CI/CD | Buena | 6 jobs, matrices, publicación, semanal de composiciones |
 | Observabilidad | Insuficiente | Métricas en proceso, sin recolección, alertas ni SLO desplegados |
-| Documentación | Aceptable | Muy abundante, pero con dos contradicciones de seguridad |
+| Documentación | Aceptable | Muy abundante; P2-4 corregido, falta una comprobación automática de cifras |
 | Recuperación | Buena | Backups con restauración verificada automáticamente |
 | Mantenimiento | Aceptable | `upgrade` y `diff` probados; lifecycle fuera del paquete publicado |
 
 **Dictamen: NO APROBADA PARA PRODUCCIÓN.**
 
-Razones, en orden: (1) no hay despliegue ni observabilidad operativa; (2) la administración de identidad no tiene interfaz; (3) dos flujos críticos no tienen E2E; (4) la documentación de cabecera contradice al código en un punto de seguridad. El código en sí no es el bloqueo.
+Razones, en orden: (1) no hay despliegue ni observabilidad operativa; (2) la administración de identidad no tiene interfaz; (3) falta el E2E de recuperación de contraseña porque el flujo no existe. La razón (4) de la versión anterior —documentación de cabecera contraria al código— **ya no aplica**: se corrigió el 2026-12-13 (P2-4). El código en sí no es el bloqueo.
 
 ---
 
 ## 14. Hoja de ruta priorizada
 
-### Fase A — Verdad documental (1–2 días)
+### Fase A — Verdad documental — ✅ CERRADA (2026-12-13)
 
 - **Objetivo:** que los documentos de cabecera digan la verdad.
-- **Resuelve:** P2-4.
-- **Archivos:** `README.md`, `AGENTS.md` (§5, cabecera, §17), `docs/development/commands.md`.
-- **Tareas:** corregir estado de RLS, rango de ADR (001–046), rutas de `apps/web/app`, cifras de pruebas; revisar `ai-skills.md`.
-- **Criterios de aceptación:** ninguna afirmación contradice el código; cifras actualizadas.
-- **Pruebas:** revisión manual contra salida de `pnpm test` y estructura real.
-- **Riesgo:** bajo. **Definición de terminado:** PR mergeada con CI verde.
+- **Resuelve:** P2-4, y P2-5 en parte.
+- **Archivos:** `README.md`, `AGENTS.md` (§5, cabecera, §17), `docs/development/commands.md`, este informe.
+- **Tareas:** corregir estado de RLS, rango de ADR (001–046), rutas de `apps/web/app`, cifras de pruebas; revisar `ai-skills.md`. **Hecho.**
+- **Criterios de aceptación:** ninguna afirmación contradice el código; cifras actualizadas. **Cumplido y verificado contra la ejecución real:** 496 pruebas unitarias en 81 archivos, 46 ADR, 18 tablas con RLS, 6 jobs de CI, 13 archivos de integración y 8 E2E.
+- **Pruebas:** revisión manual contra salida de `pnpm test`, más `test:integration` (99), Playwright (8) y `db:check-rls` ejecutados el 2026-12-13.
+- **Riesgo:** bajo. **Definición de terminado:** PR mergeada con CI verde. **Pendiente:** la PR no se ha abierto.
 
 ### Fase B — E2E mínimo y aislamiento por módulo (3–5 días)
 

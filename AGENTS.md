@@ -14,7 +14,7 @@ Instrucciones permanentes para cualquier agente de IA que trabaje en este reposi
 
 **Remediación de producción (2026-12-12, rama local):** cerrados dos defectos de integridad detectados por la auditoría. La carrera concurrente de refresh tokens ya no revoca la familia cuando pierde la rotación (ADR 044): la petición perdedora responde 401 sin destruir el sucesor, la reclamación del token y la emisión del nuevo van en una sola transacción y el cliente web reintenta una vez con la cookie que escribió la pestaña ganadora. Las cinco mutaciones de roles y el alta de permisos auditan dentro de la misma transacción que la mutación (AUD-022). RLS no se implementó en ese cambio: se aplazó con motivo técnico documentado en el addendum del ADR 042 y se implementó al día siguiente (ADR 046). Distribución de los paquetes de runtime evaluada sin ejecutar en ADR 045. Detalle en `docs/audits/2026-12-remediacion-integral-produccion.md`. Las pruebas de integración, Docker, E2E y las mediciones de carga no se pudieron ejecutar en esta sesión por falta de PostgreSQL y Docker en el entorno; la verificación se limita a pruebas unitarias, lint, typecheck y build.
 **Evidencia ejecutada (2026-12-12, PostgreSQL 17 y Docker locales, recursos temporales ya
-eliminados):** integración completa en verde (12 suites, 77 pruebas), `check:prisma-drift` en
+eliminados; cifras a esa fecha):** integración completa en verde (12 suites, 77 pruebas), `check:prisma-drift` en
 verde con su prueba negativa, E2E por navegador 7/7 (autenticación, selector de organización y
 flujo de negocio con dos organizaciones) y dos aplicaciones generadas verificadas de extremo a
 extremo (`core,products`: 84 pruebas; `comercio` de 10 módulos: 128 pruebas de API y 17 de web),
@@ -259,7 +259,7 @@ Roadmap: FASE 0 Diseño → FASE 1 Fundación técnica → FASE 2 Design System 
 | Estrategia CSRF concreta | Resuelto: double-submit cookie + Origin (ADR 010) |
 | Proveedor S3 y almacenamiento local | Almacenamiento local resuelto; S3 pendiente detrás de `FileStorage` (ADR 010) |
 | Estrategia de multi-tenant (RLS u otra) | Resuelto: RLS por organización con 18 tablas y `FORCE ROW LEVEL SECURITY` (ADR 046), sobre el contexto por organización de ADR 026/027 y ADR 042 |
-| Proveedor de email y reset de contraseña autoservicio | Pendiente, FASE 5; entretanto, cambio autenticado (ADR 011) |
+| Proveedor de email y reset de contraseña autoservicio | Pendiente, sin fase asignada (la FASE 5 está cerrada); entretanto, cambio autenticado (ADR 011) |
 | Convención de ramas y commits | Resuelto en FASE 1 · sección 13 (Conventional Commits) |
 
 ## 18. Uso automático de skills [DEFINITIVO]
