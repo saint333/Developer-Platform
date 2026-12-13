@@ -75,6 +75,21 @@ describe("planGeneration", () => {
     expect(byPath.get("apps/api/src/modules/products/products.service.ts")).toBe(
       "apps/api/src/modules/products/products.service.ts",
     );
+
+    // RLS multiempresa (ADR 046): contexto siempre, políticas solo de las tablas de la composición.
+    expect(paths.has("apps/api/src/infrastructure/prisma/prisma.service.ts")).toBe(true);
+    expect(paths.has("apps/api/src/infrastructure/prisma/tenant-context.ts")).toBe(true);
+    expect(paths.has("apps/api/src/common/interceptors/tenant-context.interceptor.ts")).toBe(true);
+    const rlsPaths = [...paths].filter((path) => path.includes("/2026121309000"));
+    expect(rlsPaths).toEqual(
+      expect.arrayContaining([
+        "apps/api/prisma/migrations/20261213090000_rls_context/migration.sql",
+        "apps/api/prisma/migrations/20261213090001_rls_categories/migration.sql",
+        "apps/api/prisma/migrations/20261213090001_rls_products/migration.sql",
+      ]),
+    );
+    // Sin el módulo de ventas no puede aparecer una migración de políticas para `sales`.
+    expect(rlsPaths.some((path) => path.includes("_rls_sales"))).toBe(false);
   });
 
   it("genera un perfil de producción con imágenes, healthchecks y CI propio (AUD-009)", () => {

@@ -32,6 +32,8 @@ import {
 } from "./generation/config-files.js";
 import { FileSet } from "./generation/files.js";
 import { composeMigrations, type ComposedMigration } from "./generation/migrations.js";
+import { transformPrismaService } from "./generation/prisma-service.js";
+import { RLS_MIGRATION_SOURCE, composeRlsMigrations } from "./generation/rls.js";
 import { GenerationError, findPlatformRoot, normalizeRelativePath } from "./generation/paths.js";
 import { composePrismaSchema, parsePrismaSchema } from "./generation/schema.js";
 import { LOCK_FILE, buildLock, serializeLock } from "./lifecycle/lock.js";
@@ -363,6 +365,35 @@ function buildProject(options: GenerateOptions): BuiltProject {
     );
   }
   files.addFromRepo(repoRoot, "apps/api/prisma/migrations/migration_lock.toml");
+
+  // El facade de Prisma se adapta a la composición: solo los delegados de los modelos presentes.
+  files.add(
+    "apps/api/src/infrastructure/prisma/prisma.service.ts",
+    transformPrismaService(
+      readRepo(repoRoot, "apps/api/src/infrastructure/prisma/prisma.service.ts"),
+      selectedModels,
+    ),
+    "transformado:apps/api/src/infrastructure/prisma/prisma.service.ts",
+  );
+
+  // 3b. RLS multiempresa (ADR 046): el SQL de la plataforma se reparte por módulo para que cada
+  // proyecto reciba políticas solo de las tablas de su composición, con nombres estables.
+  const rls = composeRlsMigrations({
+    sql: readRepo(repoRoot, `apps/api/prisma/migrations/${RLS_MIGRATION_SOURCE}/migration.sql`),
+    knownTables,
+    composedTables: new Set(composedSchema.tables),
+    tableModules,
+    moduleOrder: globalModuleOrder(),
+    modules: new Set(plan.resolved),
+  });
+  warnings.push(...rls.warnings);
+  for (const migration of rls.files) {
+    files.add(
+      `apps/api/prisma/migrations/${migration.name}/migration.sql`,
+      migration.sql,
+      `transformado:migración RLS ${migration.name}`,
+    );
+  }
 
   // 4. Seed: permisos reales filtrados; identidad completa o seed explicativo.
   const seedSource = readRepo(repoRoot, "apps/api/prisma/seed.ts");

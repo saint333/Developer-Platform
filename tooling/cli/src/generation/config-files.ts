@@ -100,10 +100,20 @@ const INFRASTRUCTURE_ENV = [
       ["POSTGRES_PASSWORD", "change-me"],
       ["POSTGRES_DB", "__PROJECT_DB_NAME__"],
       ["POSTGRES_PORT", "5433"],
+      // Runtime: rol sujeto a RLS (ADR 046). Se crea con `db:roles` después de migrar.
       [
         "DATABASE_URL",
+        '"postgresql://__PROJECT_RUNTIME_USER__:__PROJECT_RUNTIME_PASSWORD__@localhost:5433/__PROJECT_DB_NAME__?schema=public"',
+      ],
+      // Migraciones, seeds y provisión de roles: rol propietario del esquema.
+      [
+        "MIGRATE_DATABASE_URL",
         '"postgresql://__PROJECT_DB_USER__:change-me@localhost:5433/__PROJECT_DB_NAME__?schema=public"',
       ],
+      ["DB_RUNTIME_USER", "__PROJECT_RUNTIME_USER__"],
+      ["DB_RUNTIME_PASSWORD", "__PROJECT_RUNTIME_PASSWORD__"],
+      // true exige que toda tabla con organization_id tenga RLS activo antes de aceptar tráfico.
+      ["REQUIRE_RLS", "true"],
     ] as const,
   },
   {
@@ -142,6 +152,9 @@ export function buildEnvExample(
   const lines: string[] = [
     "# Copiar a .env (no se versiona) y ajustar los valores locales.",
     "# Generado por create-saintstack-app; no contiene secretos reales.",
+    "#",
+    "# El orden importa: `db:deploy` y `db:seed` usan MIGRATE_DATABASE_URL (rol propietario) y",
+    "# `db:roles` crea el rol de DATABASE_URL. Sin ese rol, la API no arranca con REQUIRE_RLS=true.",
     "",
   ];
   const declared = new Set<string>();
@@ -149,7 +162,11 @@ export function buildEnvExample(
     lines.push(`# ${group.group}`);
     for (const [name, value] of group.vars) {
       lines.push(
-        `${name}=${value.replaceAll("__PROJECT_DB_NAME__", dbName).replaceAll("__PROJECT_DB_USER__", "developer")}`,
+        `${name}=${value
+          .replaceAll("__PROJECT_DB_NAME__", dbName)
+          .replaceAll("__PROJECT_DB_USER__", "developer")
+          .replaceAll("__PROJECT_RUNTIME_USER__", "app_runtime")
+          .replaceAll("__PROJECT_RUNTIME_PASSWORD__", "change-me-runtime-2026")}`,
       );
       declared.add(name);
     }
@@ -418,7 +435,12 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     env:
-      DATABASE_URL: postgresql://ci:ci@localhost:5432/app_ci?schema=public
+      # Runtime con el rol sujeto a RLS; migraciones y seeds con el propietario (ADR 046).
+      DATABASE_URL: postgresql://app_runtime:ci-runtime-password-2026@localhost:5432/app_ci?schema=public
+      MIGRATE_DATABASE_URL: postgresql://ci:ci@localhost:5432/app_ci?schema=public
+      DB_RUNTIME_USER: app_runtime
+      DB_RUNTIME_PASSWORD: ci-runtime-password-2026
+      REQUIRE_RLS: "true"
       JWT_SECRET: ci-secret-with-at-least-32-characters
       NODE_ENV: test
     steps:
@@ -436,6 +458,9 @@ jobs:
         env:
           NODE_AUTH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
       - run: pnpm db:deploy
+      # Crea el rol de runtime y falla si alguna tabla con organization_id se queda sin RLS.
+      - run: pnpm db:roles
+      - run: pnpm db:check-rls
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
@@ -494,7 +519,9 @@ ${routeList}
 pnpm install                 # instala y genera el cliente Prisma (postinstall)
 cp .env.example .env         # ajusta POSTGRES_PORT si 5433 está ocupado
 docker compose up -d         # PostgreSQL propio del proyecto
-pnpm --filter ./apps/api db:deploy   # aplica las migraciones incluidas
+pnpm --filter ./apps/api db:deploy   # aplica las migraciones incluidas (rol propietario)
+pnpm --filter ./apps/api db:roles    # crea el rol de runtime sujeto a RLS (ADR 046)
+pnpm --filter ./apps/api db:check-rls # verifica que toda tabla con organización tiene políticas
 pnpm --filter ./apps/api db:seed     # administrador inicial (SEED_ADMIN_PASSWORD)
 pnpm --filter ./apps/api dev         # API en http://localhost:4000
 pnpm --filter ./apps/web dev         # Web en http://localhost:3000
@@ -508,6 +535,22 @@ pnpm test
 pnpm build
 \`\`\`
 
+## Aislamiento multiempresa (RLS)
+
+La base de datos aplica RLS de PostgreSQL (ADR 046) sobre las tablas con \`organization_id\`. Cada
+petición abre una transacción con \`set_config('app.organization_id', …, true)\` y los servicios
+de negocio usan el facade \`PrismaService\`, que enruta los modelos a esa transacción y falla si un
+modelo con organización se consulta fuera de ella.
+
+- \`DATABASE_URL\` usa el rol de runtime (\`DB_RUNTIME_USER\`): no es superusuario, no tiene
+  \`BYPASSRLS\` y no es propietario de las tablas.
+- \`MIGRATE_DATABASE_URL\` usa el rol propietario: migraciones, seeds y \`db:roles\`.
+- \`REQUIRE_RLS=true\` (obligatorio en producción) hace fallar el arranque si falta una política.
+- \`db:check-rls\` imprime la cobertura por tabla y falla si alguna queda sin políticas.
+
+Order de arranque: \`db:deploy\` → \`db:roles\` → \`db:seed\`. Si un módulo nuevo aporta tablas con
+organización, se añaden sus propias migraciones RLS y \`db:check-rls\` lo verifica.
+
 ## Producción
 
 \`\`\`bash
@@ -516,7 +559,10 @@ export NPMRC_FILE="$HOME/.npmrc"
 docker compose -f docker-compose.prod.yml up -d --build
 \`\`\`
 
-La API aplica las migraciones al arrancar y exige \`COOKIE_SECURE=true\`. Los secretos se pasan
+La API aplica las migraciones al arrancar y exige \`COOKIE_SECURE=true\`. El arranque también
+exige \`REQUIRE_RLS=true\` en producción: si una tabla con \`organization_id\` no tiene políticas,
+la API no acepta peticiones. El contenedor de la API usa \`DATABASE_URL\` (rol de runtime); las
+migraciones necesitan \`MIGRATE_DATABASE_URL\` con un rol propietario. Los secretos se pasan
 como secreto de BuildKit, no se copian dentro de la imagen. Antes de exponer el servicio, cambia
 \`POSTGRES_PASSWORD\` y \`JWT_SECRET\`, y sirve la web por HTTPS (el proxy debe confiar en
 \`X-Forwarded-For\` mediante \`TRUST_PROXY\`).

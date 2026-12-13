@@ -299,7 +299,7 @@ function main(argv: string[]): number {
   const nextSteps =
     `\nSiguientes pasos:\n  cd ${join(values.out, projectName)}\n` +
     "  cp .env.example .env   # ajusta POSTGRES_PORT si 5433 está ocupado\n" +
-    "  docker compose up -d\n  pnpm db:deploy\n  pnpm db:seed\n  pnpm dev\n";
+    "  docker compose up -d\n  pnpm db:deploy\n  pnpm db:roles        # rol de runtime sujeto a RLS (ADR 046)\n  pnpm db:seed\n  pnpm dev\n";
 
   if (!values["no-install"]) {
     process.stdout.write("Instalando dependencias con pnpm...\n");

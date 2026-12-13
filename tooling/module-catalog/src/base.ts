@@ -55,10 +55,17 @@ export const PLATFORM_SHARED_FILES: readonly BaseFile[] = [
   { file: "apps/api/src/common/security/security.module.ts" },
   { file: "apps/api/src/config/env.ts" },
   { file: "apps/api/src/infrastructure/prisma/prisma.module.ts" },
+  // RLS multiempresa (ADR 046): el contexto transaccional y el facade que exige organización.
+  { file: "apps/api/src/infrastructure/prisma/tenant-context.ts" },
+  { file: "apps/api/src/infrastructure/prisma/tenant-unit-of-work.ts" },
+  { file: "apps/api/src/common/interceptors/tenant-context.interceptor.ts" },
   { file: "apps/api/src/infrastructure/prisma/serializable-transaction.ts" },
   { file: "apps/api/src/infrastructure/prisma/serializable-transaction.spec.ts" },
   { file: "apps/api/src/openapi/document.ts" },
   { file: "apps/api/scripts/check-db.ts" },
+  // Provisión del rol de runtime y verificación de cobertura RLS (ADR 046).
+  { file: "apps/api/scripts/setup-db-roles.ts" },
+  { file: "apps/api/scripts/check-rls-coverage.ts" },
   { file: "apps/web/features/api/client.ts" },
   { file: "apps/web/test/setup.ts" },
 ];

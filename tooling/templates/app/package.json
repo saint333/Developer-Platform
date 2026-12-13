@@ -12,6 +12,8 @@
     "db:seed": "pnpm --filter ./apps/api db:seed",
     "db:sync-permissions": "pnpm --filter ./apps/api db:sync-permissions",
     "db:generate": "pnpm --filter ./apps/api db:generate",
+    "db:roles": "pnpm --filter ./apps/api db:roles",
+    "db:check-rls": "pnpm --filter ./apps/api db:check-rls",
     "clean": "pnpm --filter ./apps/api clean && pnpm --filter ./apps/web clean"
   },
   "engines": {
