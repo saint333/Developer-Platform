@@ -20,6 +20,8 @@
     "db:sync-permissions": "tsx prisma/seed.ts --permissions-only",
     "db:seed:e2e": "tsx prisma/e2e-organizations.ts",
     "db:check": "tsx scripts/check-db.ts",
+    "db:roles": "tsx scripts/setup-db-roles.ts",
+    "db:check-rls": "tsx scripts/check-rls-coverage.ts",
     "db:check-drift": "node -e \"if(!process.env.SHADOW_DATABASE_URL){console.error('SHADOW_DATABASE_URL es obligatoria para comprobar el drift de Prisma');process.exit(1)}\" && prisma migrate diff --from-migrations prisma/migrations --to-schema prisma/schema.prisma --exit-code",
     "openapi:export": "nest build && node dist/openapi/export.js"
   },

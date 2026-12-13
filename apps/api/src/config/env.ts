@@ -27,7 +27,15 @@ const envSchema = z
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
     API_PORT: z.coerce.number().int().positive().default(4000),
     API_CORS_ORIGIN: z.string().min(1).default("http://localhost:3000"),
+    /** Conexión de la aplicación: rol de runtime sujeto a RLS (ADR 046). */
     DATABASE_URL: z.string().startsWith("postgresql://"),
+    /** Conexión administrativa para migraciones y seeds. Si falta, se usa DATABASE_URL. */
+    MIGRATE_DATABASE_URL: z.string().startsWith("postgresql://").optional(),
+    /**
+     * Exige que la conexión de la aplicación esté sujeta a RLS (sin superusuario, sin BYPASSRLS y
+     * sin ser propietaria de las tablas protegidas). Por defecto solo en producción.
+     */
+    REQUIRE_RLS: z.enum(["true", "false"]).optional(),
     JWT_SECRET: z.string().min(32, "JWT_SECRET debe tener al menos 32 caracteres"),
     JWT_ACCESS_TTL_SECONDS: z.coerce.number().int().positive().default(900),
     REFRESH_TTL_DAYS: z.coerce.number().int().positive().default(14),
@@ -47,6 +55,13 @@ const envSchema = z
         message: "COOKIE_SECURE debe ser true en producción",
       });
     }
+    if (value.NODE_ENV === "production" && value.REQUIRE_RLS !== "true") {
+      context.addIssue({
+        code: "custom",
+        path: ["REQUIRE_RLS"],
+        message: "REQUIRE_RLS debe ser true en producción: el runtime tiene que estar sujeto a RLS",
+      });
+    }
     if (value.NODE_ENV === "production" && value.API_CORS_ORIGIN.includes("*")) {
       context.addIssue({
         code: "custom",
@@ -56,7 +71,7 @@ const envSchema = z
     }
   });
 
-export type Env = z.infer<typeof envSchema>;
+export type Env = Omit<z.infer<typeof envSchema>, "REQUIRE_RLS"> & { REQUIRE_RLS: boolean };
 
 /** Valida las variables de entorno al arrancar. Falla rápido si algo falta. */
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
@@ -65,5 +80,11 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     const fields = parsed.error.issues.map((issue) => issue.path.join(".")).join(", ");
     throw new Error(`Configuración de entorno inválida: ${fields}`);
   }
-  return parsed.data;
+  return {
+    ...parsed.data,
+    REQUIRE_RLS:
+      parsed.data.REQUIRE_RLS === undefined
+        ? parsed.data.NODE_ENV === "production"
+        : parsed.data.REQUIRE_RLS === "true",
+  };
 }

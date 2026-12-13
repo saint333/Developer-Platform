@@ -94,7 +94,7 @@ async function main(): Promise<void> {
   if (!permissionsOnly && (!adminPassword || adminPassword.length < 8)) {
     throw new Error("Define SEED_ADMIN_PASSWORD (mínimo 8 caracteres) para crear el administrador inicial.");
   }
-  const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: env.DATABASE_URL }) });
+  const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: env.MIGRATE_DATABASE_URL ?? env.DATABASE_URL }) });
   try {
     const role = await syncPermissions(prisma);
     if (permissionsOnly) {

@@ -5,6 +5,7 @@ import { ExtractJwt, Strategy } from "passport-jwt";
 import { loadEnv } from "../../../config/env";
 import { PrismaService } from "../../../infrastructure/prisma/prisma.module";
 import { OrganizationContextService } from "../../organizations/organization-context.service";
+import { TenantUnitOfWork } from "../../../infrastructure/prisma/tenant-unit-of-work";
 import { AccessTokenPayload, SessionService } from "../application/session.service";
 
 export interface AuthenticatedUser {
@@ -21,6 +22,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     private readonly sessions: SessionService,
     private readonly prisma: PrismaService,
     private readonly organizationContext: OrganizationContextService,
+    private readonly unitOfWork: TenantUnitOfWork,
   ) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
@@ -32,6 +34,14 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(request: Request, payload: AccessTokenPayload): Promise<AuthenticatedUser> {
+    // La comprobación de sesión y de membresía necesita contexto de usuario en PostgreSQL:
+    // las políticas de `organization_members` y `user_roles` se basan en `app.user_id` (ADR 046).
+    return this.unitOfWork.run({ userId: payload.sub, organizationId: null }, () =>
+      this.loadUser(request, payload),
+    );
+  }
+
+  private async loadUser(request: Request, payload: AccessTokenPayload): Promise<AuthenticatedUser> {
     const active = await this.sessions.isSessionActive(payload.sub, payload.sid);
     if (!active) {
       throw new UnauthorizedException();

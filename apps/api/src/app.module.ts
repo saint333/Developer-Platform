@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { APP_GUARD } from "@nestjs/core";
+import { APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { LoggerModule } from "nestjs-pino";
 import { AuthModule } from "./modules/auth";
@@ -23,6 +23,7 @@ import { WarehousesModule } from "./modules/warehouses";
 import { InventoryModule } from "./modules/inventory";
 import { PrismaModule } from "./infrastructure/prisma/prisma.module";
 import { SecurityModule } from "./common/security/security.module";
+import { TenantContextInterceptor } from "./common/interceptors/tenant-context.interceptor";
 
 @Module({
   imports: [
@@ -70,6 +71,10 @@ import { SecurityModule } from "./common/security/security.module";
     NotificationsModule,
     HealthModule,
   ],
-  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
+  providers: [
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    // Toda petición autenticada se ejecuta dentro de una unidad de trabajo con contexto RLS (ADR 046).
+    { provide: APP_INTERCEPTOR, useClass: TenantContextInterceptor },
+  ],
 })
 export class AppModule {}
