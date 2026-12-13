@@ -132,7 +132,7 @@ Para validar el artefacto sin publicar: `pnpm --filter @saint333/ui pack --pack-
 Los tests se separan por nombre de archivo (fase 1):
 
 - `pnpm run test` (en `apps/api`): unitarias. Excluye `*.integration.spec.ts`; no necesitan base de datos.
-- `pnpm run test:integration` (en `apps/api`): solo `*.integration.spec.ts` (12 suites) contra PostgreSQL. Exige `TEST_DATABASE_URL` y falla con error explícito si no está; nunca se omite en silencio.
+- `pnpm run test:integration` (en `apps/api`): solo `*.integration.spec.ts` (13 suites) contra PostgreSQL. Exige `TEST_DATABASE_URL` y falla con error explícito si no está; nunca se omite en silencio.
 
 Usa una base dedicada de pruebas (nunca la de desarrollo). Ejemplo local, con contraseña en variable de entorno (no escribirla en archivos):
 

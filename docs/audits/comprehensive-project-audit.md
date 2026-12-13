@@ -30,6 +30,14 @@ Cómo leer este informe:
 > cubren ahora variantes, archivos, notificaciones, auditoría y miembros (21 pruebas en verde); roles
 > ya estaba cubierto en `roles.integration.spec.ts`. La suite de integración completa pasa:
 > 82 pruebas en verde y 17 omitidas (RLS necesita el rol de runtime).
+>
+> **Seguimiento 4 (2026-12-13, cierre de la Fase A):** P2-4 queda **corregido y verificado**. Se
+> comprobó cada cifra de cabecera contra el código y la ejecución: 25 suites y 170 pruebas de API,
+> 25 archivos y 203 pruebas del CLI, 14/47 en `ui`, 10/23 en `web`, 6/51 en `module-catalog`, 1/2 en
+> `api-client`: **496 pruebas en 81 archivos**. Hay 46 ADR, 18 tablas con RLS y `FORCE`, 6 jobs en
+> `ci.yml`, 13 archivos de integración y 8 pruebas E2E en 5 archivos. Se corrigieron las cifras que
+> este informe había dado mal (493, 7 jobs, 12 archivos de integración, 7 E2E en 4 archivos) y
+> `docs/development/commands.md` (12 suites de integración pasa a 13).
 
 ---
 
@@ -37,7 +45,7 @@ Cómo leer este informe:
 
 **Qué es.** Una plataforma propia para construir aplicaciones empresariales: monorepo pnpm + Turborepo con una API NestJS (monolito modular), una web Next.js, paquetes de diseño compartidos, un catálogo de módulos y un CLI (`create-saintstack-app`) que genera aplicaciones independientes a partir de una composición de módulos.
 
-**Estado.** El proyecto está construido y automatizado: 163 commits, 46 ADR, 22 PR fusionadas, 4 releases publicadas, 493 pruebas unitarias en verde, lint y typecheck en verde y un CI de 7 jobs. Hoy mismo se fusionó el aislamiento por Row Level Security (RLS) en PostgreSQL (ADR 046) y su propagación al CLI.
+**Estado.** El proyecto está construido y automatizado: 163 commits, 46 ADR, 22 PR fusionadas, 4 releases publicadas, 496 pruebas unitarias en verde, lint y typecheck en verde y un CI de 6 jobs. Hoy mismo se fusionó el aislamiento por Row Level Security (RLS) en PostgreSQL (ADR 046) y su propagación al CLI.
 
 **Dictamen.** **NO APROBADA PARA PRODUCCIÓN.** No por el código, que está en buen estado, sino por lo que rodea a producción: no hay despliegue, TLS, monitorización desplegada, alertas ni SLO. Además hay huecos funcionales (administración de usuarios/roles sin interfaz), pruebas E2E del mínimo exigido por `AGENTS.md` incompletas, y documentación que contradice al código en dos puntos de seguridad.
 
@@ -111,7 +119,7 @@ Reconstruida desde `git log`, PRs y `docs/audits/`. Cada fase se contrastó con 
 | UI | `design-system` (tokens), `ui` (shadcn), `layouts`, Storybook | Correcto |
 | Contratos | `packages/api-client` con `schema.d.ts` generado desde OpenAPI | Parcial |
 | Generador | `create-saintstack-app` 0.1.1 + `@saint333/module-catalog` 0.1.0 | Correcto |
-| CI | `ci.yml` (7 jobs), `compositions.yml` semanal, `publish.yml` manual | Correcto |
+| CI | `ci.yml` (6 jobs), `compositions.yml` semanal, `publish.yml` manual | Correcto |
 
 **Cifras (hecho):** 1.061 archivos versionados, 462 archivos TypeScript/TSX, 49.546 líneas de TypeScript.
 
@@ -240,14 +248,14 @@ Clasificación tras leer controladores, servicios, pruebas y rutas web. «Verifi
 | Proyecto | Archivos/suites | Pruebas |
 |---|---|---|
 | `@saint333/api` | 25 | 170 |
-| `create-saintstack-app` | 25 | 200 |
+| `create-saintstack-app` | 25 | 203 |
 | `@saint333/ui` | 14 | 47 |
 | `@saint333/web` | 10 | 23 |
 | `@saint333/module-catalog` | 6 | 51 |
 | `@saint333/api-client` | 1 | 2 |
-| **Total** | **81** | **493** |
+| **Total** | **81** | **496** |
 
-**No ejecutado:** `test:integration` (94 pruebas según `AGENTS.md`; 12 archivos `*.integration.spec.ts`), Playwright (7 pruebas en 4 archivos) y cualquier prueba que necesite PostgreSQL, Docker o la web en marcha.
+**No ejecutado:** `test:integration` (99 pruebas según `AGENTS.md`; 13 archivos `*.integration.spec.ts`), Playwright (8 pruebas en 5 archivos) y cualquier prueba que necesite PostgreSQL, Docker o la web en marcha.
 
 **Huecos de prueba (hecho):**
 
@@ -265,7 +273,7 @@ Clasificación tras leer controladores, servicios, pruebas y rutas web. «Verifi
 | `README.md` | **Desactualizado.** Dice «falta aislamiento en base de datos por RLS o equivalente» y «ADR 001–045»; hay 46 ADR y 18 tablas con RLS. |
 | `AGENTS.md` §17 | **Contradictorio.** «RLS no implementado ni autorizado» frente a ADR 046 y PR #21. |
 | `AGENTS.md` §5 | **Incorrecto.** Rutas en `apps/web/src/app/`; la realidad es `apps/web/app/`. |
-| `AGENTS.md` cabecera | **Desactualizado en cifras.** «166 pruebas» de la API (son 170), «193/23» del CLI (200/25), «20/9» de la web (23/10). |
+| `AGENTS.md` cabecera | **Desactualizado en cifras.** «166 pruebas» de la API (son 170), «193/23» del CLI (203/25), «20/9» de la web (23/10). |
 | `docs/decisions/README` | 46 ADR, coherentes entre sí y con el código. |
 | `docs/audits/` | 29 informes. Bien fechados; el último de RLS describe el estado previo al PR #21. |
 | `docs/development/` | 16 guías. `ai-skills.md` se actualizó hoy. |
@@ -387,8 +395,8 @@ Ninguno. No se encontraron fallos que rompan el sistema, pierdan datos ni permit
 | Frontend | Parcial | 12 páginas; sin administración de identidad |
 | Base de datos | Buena | 13 migraciones, FK compuestas, 22 modelos clasificados |
 | CLI | Buena | Ciclo de vida completo, backups restaurables, matrices de composición |
-| Testing | Aceptable | 493 unitarias; integración y E2E no ejecutados aquí; faltan flujos mínimos |
-| CI/CD | Buena | 7 jobs, matrices, publicación, semanal de composiciones |
+| Testing | Aceptable | 496 unitarias; integración y E2E no ejecutados aquí; faltan flujos mínimos |
+| CI/CD | Buena | 6 jobs, matrices, publicación, semanal de composiciones |
 | Observabilidad | Insuficiente | Métricas en proceso, sin recolección, alertas ni SLO desplegados |
 | Documentación | Aceptable | Muy abundante, pero con dos contradicciones de seguridad |
 | Recuperación | Buena | Backups con restauración verificada automáticamente |
@@ -457,7 +465,7 @@ Razones, en orden: (1) no hay despliegue ni observabilidad operativa; (2) la adm
 ```text
 git status / git branch -a / git log / git tag / git rev-list --count
 gh release list / gh pr list / gh run list / gh pr checks
-pnpm test --force          → 493 pruebas, 81 archivos, todo en verde
+pnpm test --force          → 496 pruebas, 81 archivos, todo en verde
 pnpm typecheck             → 11 tareas en verde
 pnpm lint                  → 11 tareas en verde
 grep / awk sobre schema.prisma, migraciones y controladores
@@ -467,7 +475,7 @@ grep / awk sobre schema.prisma, migraciones y controladores
 
 **Limitaciones (no comprobado):**
 
-- Pruebas de integración (94 según la documentación) y E2E (7): requieren PostgreSQL y la web en marcha.
+- Pruebas de integración (99 según la documentación) y E2E (8): requieren PostgreSQL y la web en marcha.
 - Arranque real de las imágenes Docker y del compose de producción.
 - `db:seed` con un propietario no superusuario.
 - Versiones publicadas en GitHub Packages y npm.
