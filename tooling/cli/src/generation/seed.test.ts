@@ -22,6 +22,29 @@ describe("parseSeedPermissions", () => {
   });
 });
 
+describe("rol de sistema VIEWER del seed", () => {
+  const start = seed.indexOf("const VIEWER_PERMISSION_CODES = [");
+  const block = start === -1 ? "" : seed.slice(start, seed.indexOf("\n];", start));
+  const codes = [...block.matchAll(/^\s*"([^"]+)",$/gm)].map((match) => String(match[1]));
+
+  it("existe, porque addMember lo concede al añadir un miembro sin rol (ADR 039)", () => {
+    expect(block).not.toBe("");
+    expect(seed).toContain('"VIEWER"');
+    expect(seed).toContain('"Solo lectura"');
+    expect(codes.length).toBeGreaterThan(5);
+  });
+
+  it("solo concede permisos de lectura", () => {
+    expect(codes.filter((code) => !code.endsWith(".read"))).toEqual([]);
+  });
+
+  it("sobrevive al filtrado por módulos de la generación", () => {
+    const filtered = filterSeedPermissions(seed, ["products.read"]);
+    expect(filtered).toContain("VIEWER_PERMISSION_CODES");
+    expect(filtered).toContain('"Solo lectura"');
+  });
+});
+
 describe("filterSeedPermissions", () => {
   it("conserva solo los permisos de los módulos seleccionados", () => {
     const filtered = filterSeedPermissions(seed, ["products.read", "sales.confirm"]);
