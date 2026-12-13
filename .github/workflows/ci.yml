@@ -378,8 +378,12 @@ jobs:
           psql -h localhost -U ci -d lifecycle_ci -tAc \
             "SELECT count(*) FROM information_schema.columns WHERE table_name = 'products' AND column_name = 'organization_id'" \
             | grep -qx 1
-          psql -h localhost -U ci -d lifecycle_ci -tAc \
-            "SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL" | grep -qx 17
+          # El recuento esperado sale de la propia aplicación: la migración RLS se divide por
+          # módulo y el total cambia con la composición (no es un número fijo).
+          expected=$(find "$APP/apps/api/prisma/migrations" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')
+          applied=$(psql -h localhost -U ci -d lifecycle_ci -tAc \
+            "SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL" | tr -d ' ')
+          test "$applied" = "$expected"
           # Los permisos de los módulos nuevos están sincronizados sin repetir el seed.
           psql -h localhost -U ci -d lifecycle_ci -tAc \
             "SELECT count(*) FROM permissions WHERE code LIKE 'products.%' OR code LIKE 'categories.%'" \

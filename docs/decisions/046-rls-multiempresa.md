@@ -31,12 +31,16 @@ transacción.
    ejecuta en orden y el callback recibe el mismo `tx`), sin transacciones anidadas.
    `runSerializable` abre su propia transacción Serializable heredando el contexto: inventario,
    ventas y compras usan una segunda conexión por petición, riesgo de pool documentado.
-5. **Migración `20261213090000_rls_multi_tenant`.** Esquema `app` con `app.current_org()` y
-   `app.current_user()`; políticas de lectura y escritura por tabla; `ENABLE` + `FORCE ROW LEVEL
-   SECURITY`. El propietario del esquema también queda sujeto a RLS.
+5. **Migración `20261213090000_rls_multi_tenant`.** Esquema `app` con `app.current_org()`,
+   `app.current_user()` y `app.seeding()`; políticas de lectura y escritura por tabla; `ENABLE` +
+   `FORCE ROW LEVEL SECURITY`. El propietario del esquema también queda sujeto a RLS, así que la
+   semilla fija su contexto (`app.organization_id` de la organización predeterminada y
+   `app.seeding = 'on'`) y es la única que puede crear el rol de sistema global.
 6. **Roles.** `rlsowner` (propietario, migraciones y seeds, superusuario local) y `app_runtime`
    (runtime: `NOSUPERUSER`, `NOBYPASSRLS`, sin propiedad de tablas). `pnpm run db:roles` los
-   provisiona de forma idempotente; `pnpm run db:check-rls` verifica la cobertura.
+   provisiona de forma idempotente; `pnpm run db:check-rls` verifica la cobertura desde el CLI, y
+   el arranque (`PrismaService.onModuleInit`) comprueba todas las tablas con `organization_id`
+   (RLS + FORCE + al menos una política) además de rechazar superusuario, `BYPASSRLS` y propiedad.
 7. **Variables.** `MIGRATE_DATABASE_URL` para migraciones y seeds; `DATABASE_URL` para el rol de
    runtime. `REQUIRE_RLS=true` obliga a que el arranque falle si falta una política; en desarrollo
    solo avisa.
@@ -76,6 +80,9 @@ La protección viaja al proyecto generado sin mantener SQL duplicado:
   propietario, `DB_RUNTIME_USER`/`DB_RUNTIME_PASSWORD` y `REQUIRE_RLS=true`. El `package.json` del
   proyecto expone `db:roles` y `db:check-rls`, el README documenta el orden `db:deploy` → `db:roles`
   → `db:seed` y el CI del proyecto provisiona el rol y verifica la cobertura.
+- `docker-compose.prod.yml` construye `DATABASE_URL` con `DB_RUNTIME_USER`/`DB_RUNTIME_PASSWORD`
+  y `MIGRATE_DATABASE_URL` con `POSTGRES_USER`/`POSTGRES_PASSWORD`; el contenedor aplica las
+  migraciones, provisiona el rol de runtime y solo entonces arranca con el rol sujeto a RLS.
 
 ## Pendiente (no incluido)
 

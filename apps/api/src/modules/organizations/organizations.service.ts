@@ -7,6 +7,7 @@ import {
 } from "@nestjs/common";
 import { Prisma } from "../../infrastructure/prisma/generated/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.module";
+import { setTenantOrganization } from "../../infrastructure/prisma/tenant-context";
 import { slugify } from "../../common/utils/slug";
 import { AuditService } from "../audit";
 import type {
@@ -273,6 +274,10 @@ export class OrganizationsService {
           data: { name: input.name, slug },
           select: organizationSelect,
         });
+        // La organización nueva no es la del operador: la membresía, el rol y la auditoría se
+        // escriben con su contexto (si no, `organization_members` y `audit_logs` los rechazan).
+        // Solo afecta al resto de esta petición, que termina aquí.
+        await setTenantOrganization(tx, organization.id);
         await tx.organizationMember.create({
           data: { organizationId: organization.id, userId: actorId, status: "ACTIVE" },
         });
@@ -318,6 +323,9 @@ export class OrganizationsService {
           data: { isActive: input.isActive },
           select: organizationSelect,
         });
+        // Puede ser una organización distinta de la del operador: la auditoría debe quedar en la
+        // organización afectada para pasar la política de `audit_logs`.
+        await setTenantOrganization(tx, organizationId);
         await this.audit.record(
           {
             organizationId,

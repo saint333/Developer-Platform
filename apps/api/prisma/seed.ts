@@ -2,6 +2,7 @@ import { config } from "dotenv";
 import { PrismaPg } from "@prisma/adapter-pg";
 import * as argon2 from "argon2";
 import { PrismaClient } from "../src/infrastructure/prisma/generated/client";
+import type { Prisma } from "../src/infrastructure/prisma/generated/client";
 import { loadEnv } from "../src/config/env";
 
 config({ path: "../../.env" });
@@ -60,7 +61,7 @@ const PERMISSIONS = [
  * toca usuarios, roles existentes ni datos de negocio: `upgrade` lo ejecuta al añadir módulos
  * (F2, ADR 037) sin repetir el seed completo.
  */
-async function syncPermissions(prisma: PrismaClient): Promise<{ id: string }> {
+async function syncPermissions(prisma: Prisma.TransactionClient): Promise<{ id: string }> {
   const permissions = await Promise.all(
     PERMISSIONS.map((p) =>
       prisma.permission.upsert({ where: { code: p.code }, update: {}, create: p }),
@@ -95,43 +96,55 @@ async function main(): Promise<void> {
     throw new Error("Define SEED_ADMIN_PASSWORD (mínimo 8 caracteres) para crear el administrador inicial.");
   }
   const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: env.MIGRATE_DATABASE_URL ?? env.DATABASE_URL }) });
+  const adminEmail = process.env["SEED_ADMIN_EMAIL"] ?? "admin@example.com";
+  const password = adminPassword as string;
   try {
-    const role = await syncPermissions(prisma);
-    if (permissionsOnly) {
-      console.log(
-        `Permisos sincronizados (${String(PERMISSIONS.length)}), sin tocar usuarios ni datos de negocio.`,
-      );
-      return;
-    }
-    const adminEmail = process.env["SEED_ADMIN_EMAIL"] ?? "admin@example.com";
-    const password = adminPassword as string;
-    const user = await prisma.user.upsert({
-      where: { email: adminEmail },
-      update: {},
-      create: {
-        email: adminEmail,
-        name: "Administrador",
-        passwordHash: await argon2.hash(password, { type: argon2.argon2id }),
+    // RLS está en FORCE: el propietario también queda sujeto a las políticas. La semilla fija en
+    // su transacción el contexto de la organización predeterminada (filas de negocio) y la marca
+    // `app.seeding` (rol de sistema, que es global). Ambas son locales a esta transacción.
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`
+          SELECT set_config('app.organization_id', ${DEFAULT_ORGANIZATION_ID}, true),
+                 set_config('app.seeding', 'on', true)
+        `;
+        const role = await syncPermissions(tx);
+        if (permissionsOnly) {
+          console.log(
+            `Permisos sincronizados (${String(PERMISSIONS.length)}), sin tocar usuarios ni datos de negocio.`,
+          );
+          return;
+        }
+        const user = await tx.user.upsert({
+          where: { email: adminEmail },
+          update: {},
+          create: {
+            email: adminEmail,
+            name: "Administrador",
+            passwordHash: await argon2.hash(password, { type: argon2.argon2id }),
+          },
+        });
+        const organization = await tx.organization.upsert({
+          where: { id: DEFAULT_ORGANIZATION_ID },
+          update: {},
+          create: { id: DEFAULT_ORGANIZATION_ID, name: "Organización predeterminada", slug: "default" },
+        });
+        await tx.organizationMember.upsert({
+          where: { organizationId_userId: { organizationId: organization.id, userId: user.id } },
+          update: {},
+          create: { organizationId: organization.id, userId: user.id },
+        });
+        await tx.userRole.upsert({
+          where: {
+            userId_roleId_organizationId: { userId: user.id, roleId: role.id, organizationId: organization.id },
+          },
+          update: {},
+          create: { userId: user.id, roleId: role.id, organizationId: organization.id },
+        });
+        console.log(`Seed completado: administrador ${adminEmail} con rol SUPER_ADMIN.`);
       },
-    });
-    const organization = await prisma.organization.upsert({
-      where: { id: DEFAULT_ORGANIZATION_ID },
-      update: {},
-      create: { id: DEFAULT_ORGANIZATION_ID, name: "Organización predeterminada", slug: "default" },
-    });
-    await prisma.organizationMember.upsert({
-      where: { organizationId_userId: { organizationId: organization.id, userId: user.id } },
-      update: {},
-      create: { organizationId: organization.id, userId: user.id },
-    });
-    await prisma.userRole.upsert({
-      where: {
-        userId_roleId_organizationId: { userId: user.id, roleId: role.id, organizationId: organization.id },
-      },
-      update: {},
-      create: { userId: user.id, roleId: role.id, organizationId: organization.id },
-    });
-    console.log(`Seed completado: administrador ${adminEmail} con rol SUPER_ADMIN.`);
+      { timeout: 60_000, maxWait: 10_000 },
+    );
   } finally {
     await prisma.$disconnect();
   }

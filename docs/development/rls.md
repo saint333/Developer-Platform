@@ -49,6 +49,23 @@ DATABASE_URL="postgresql://app_runtime:<password>@host:5432/db" REQUIRE_RLS=true
 de una provisión anterior. `db:check-rls` falla si un modelo con `organization_id` no tiene RLS,
 `FORCE ROW LEVEL SECURITY`, política y `GRANT` para el rol de runtime.
 
+El arranque hace su propia comprobación (`PrismaService.onModuleInit`): recorre todas las tablas de
+la base con columna `organization_id` y falla si alguna no tiene RLS, `FORCE ROW LEVEL SECURITY` o
+alguna política. También rechaza un rol superusuario, con `BYPASSRLS` o propietario de esas tablas.
+No se limita a una lista de tablas conocidas: un módulo nuevo sin políticas no pasa inadvertido.
+
+## Semilla y operaciones de plataforma
+
+Con `FORCE ROW LEVEL SECURITY` el propietario también queda sujeto a las políticas:
+
+- `prisma/seed.ts` ejecuta todo en una transacción que fija `app.organization_id` en la organización
+  predeterminada y `app.seeding = 'on'`. Esa marca es local a la transacción y solo permite crear
+  filas globales (el rol de sistema con `organization_id` nulo); el runtime nunca la fija.
+- La auditoría toma la organización del contexto cuando la entrada no la indica, así que
+  `changePassword`, `revokeSession` o la creación de permisos escriben en la organización activa.
+- Alta de organización y cambio de estado (`organizations.admin`) cambian el contexto de la
+  transacción a la organización afectada antes de la membresía, el rol y la auditoría.
+
 ## Pruebas
 
 ```bash
@@ -75,7 +92,7 @@ pnpm db:check-rls   # falla si una tabla con organización no tiene políticas
 pnpm db:seed
 ```
 
-Verificado con una app `core,products` real: 21 migraciones aplicadas en PostgreSQL 17, `db:roles`
+Verificado con una app `core,products` real: 22 migraciones aplicadas en PostgreSQL 17, `db:roles`
 con 7/7 tablas protegidas, `db:check-rls` con 13 modelos y 9 tablas con RLS y FORCE, seed correcto,
 typecheck y build del API en verde, 84 pruebas del API en verde y aislamiento comprobado en la base
 del proyecto (sin contexto 0 filas, organización A 1 fila, organización B 0 filas, escritura cruzada

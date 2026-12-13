@@ -51,23 +51,44 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   /**
    * Comprueba que la conexión de la aplicación está sujeta a RLS (ADR 046). Con `REQUIRE_RLS`
    * (por defecto en producción) la aplicación no arranca si el rol es superusuario, tiene
-   * `BYPASSRLS` o es propietario de las tablas protegidas: sin eso, RLS no protege nada.
+   * `BYPASSRLS`, es propietario de una tabla con organización o si alguna tabla con
+   * `organization_id` no tiene RLS + FORCE RLS + al menos una política. La comprobación recorre la
+   * base, no una lista fija: un módulo nuevo sin políticas deja de pasar inadvertido.
    */
   private async assertRlsIsEnforced(): Promise<void> {
     const [row] = await this.base.$queryRaw<
-      { role: string; isSuperuser: boolean; bypassesRls: boolean; ownedTables: number; protectedTables: number }[]
+      {
+        role: string;
+        isSuperuser: boolean;
+        bypassesRls: boolean;
+        scopedTables: number;
+        unprotectedTables: string;
+        ownedTables: number;
+      }[]
     >`
+      WITH scoped AS (
+        SELECT c.oid, c.relname, c.relrowsecurity, c.relforcerowsecurity, c.relowner
+          FROM pg_class c
+          JOIN pg_namespace n ON n.oid = c.relnamespace
+         WHERE n.nspname = 'public'
+           AND c.relkind = 'r'
+           AND EXISTS (
+             SELECT 1 FROM pg_attribute a
+              WHERE a.attrelid = c.oid AND a.attname = 'organization_id'
+                AND a.attnum > 0 AND NOT a.attisdropped
+           )
+      )
       SELECT current_user AS "role",
              r.rolsuper AS "isSuperuser",
              r.rolbypassrls AS "bypassesRls",
-             (SELECT count(*)::int
-                FROM pg_class c JOIN pg_roles o ON o.oid = c.relowner
-               WHERE c.relname IN ('products', 'sales', 'organization_members')
-                 AND o.rolname = current_user) AS "ownedTables",
-             (SELECT count(*)::int
-                FROM pg_class
-               WHERE relname IN ('products', 'sales', 'organization_members')
-                 AND relrowsecurity) AS "protectedTables"
+             (SELECT count(*)::int FROM scoped) AS "scopedTables",
+             (SELECT coalesce(string_agg(s.relname, ', ' ORDER BY s.relname), '')
+                FROM scoped s
+               WHERE NOT s.relrowsecurity
+                  OR NOT s.relforcerowsecurity
+                  OR NOT EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = s.oid)) AS "unprotectedTables",
+             (SELECT count(*)::int FROM scoped s JOIN pg_roles o ON o.oid = s.relowner
+               WHERE o.rolname = current_user) AS "ownedTables"
       FROM pg_roles r
       WHERE r.rolname = current_user
     `;
@@ -77,8 +98,10 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
     const problems: string[] = [];
     if (row.isSuperuser) problems.push("el rol es superusuario");
     if (row.bypassesRls) problems.push("el rol tiene BYPASSRLS");
-    if (row.ownedTables > 0) problems.push("el rol es propietario de tablas protegidas");
-    if (row.protectedTables === 0) problems.push("las tablas protegidas no tienen RLS activo");
+    if (row.ownedTables > 0) problems.push("el rol es propietario de tablas con organización");
+    if (row.unprotectedTables !== "") {
+      problems.push(`sin RLS, FORCE RLS o políticas: ${row.unprotectedTables}`);
+    }
     if (problems.length === 0) {
       return;
     }

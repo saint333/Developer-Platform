@@ -73,6 +73,18 @@ export function runInTenantScope<T>(scope: TenantScope, fn: () => Promise<T>): P
  * transacción: al terminar (commit o rollback) la conexión vuelve al pool sin contexto residual.
  * Los valores se envían como parámetros, nunca concatenados en el SQL.
  */
+/**
+ * Cambia la organización del contexto dentro de la transacción en curso, sin tocar el usuario.
+ * Se usa en las operaciones de plataforma sobre otra organización (alta, cambio de estado): la
+ * auditoría y las tablas con RLS deben quedar en la organización afectada, no en la del operador.
+ */
+export async function setTenantOrganization(
+  client: Prisma.TransactionClient,
+  organizationId: string,
+): Promise<void> {
+  await client.$queryRaw`SELECT set_config('app.organization_id', ${organizationId}, true)`;
+}
+
 export async function applyTenantContext(
   client: Prisma.TransactionClient,
   context: TenantContext,

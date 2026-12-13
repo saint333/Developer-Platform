@@ -56,6 +56,8 @@ function createService() {
     user: { findUnique: jest.fn() },
     role: { findFirst: jest.fn() },
     userRole: { findFirst: jest.fn(), create: jest.fn(), deleteMany: jest.fn() },
+    // Cambio de organización del contexto dentro de la transacción (alta, cambio de estado).
+    $queryRaw: jest.fn().mockResolvedValue([{}]),
     $transaction: jest.fn(),
   };
   prisma.$transaction.mockImplementation((callback: (tx: typeof prisma) => unknown) =>
@@ -237,6 +239,10 @@ describe("OrganizationsService", () => {
     expect(prisma.userRole.create).toHaveBeenCalledWith({
       data: { organizationId: ORG_ID, userId: ACTOR_ID, roleId: "role-super" },
     });
+    // Membresía, rol y auditoría se escriben con el contexto de la organización nueva.
+    const [sql, organizationId] = prisma.$queryRaw.mock.calls[0] as [TemplateStringsArray, string];
+    expect(String(sql)).toContain("app.organization_id");
+    expect(organizationId).toBe(ORG_ID);
   });
 
   it("no permite desactivar la organización predeterminada", async () => {

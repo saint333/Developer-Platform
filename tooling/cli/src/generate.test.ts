@@ -112,11 +112,22 @@ describe("planGeneration", () => {
     const api = buildApiDockerfile();
     expect(api).toContain("AS build");
     expect(api).toContain("prisma migrate deploy");
+    // El arranque provisiona el rol de runtime antes de servir: REQUIRE_RLS lo exige (ADR 046).
+    expect(api).toContain("scripts/setup-db-roles.ts");
     expect(api).not.toContain("NODE_AUTH_TOKEN");
     expect(buildWebDockerfile()).toContain("NEXT_PUBLIC_API_URL");
     const compose = buildProductionCompose("produccion");
     expect(compose).toContain('COOKIE_SECURE: "true"');
     expect(compose).toContain("healthcheck");
+    // El runtime usa el rol sujeto a RLS y las migraciones el propietario, ambas en el servicio.
+    expect(compose).toContain(
+      "DATABASE_URL: postgresql://${DB_RUNTIME_USER}:${DB_RUNTIME_PASSWORD}@postgres:5432/",
+    );
+    expect(compose).toContain(
+      "MIGRATE_DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/",
+    );
+    // El runtime no puede usar el propietario: sería superusuario y RLS no protegería nada.
+    expect(compose).not.toContain("\n      DATABASE_URL: postgresql://${POSTGRES_USER}");
   });
 
   it("no cambia el contenido de las migraciones de core al añadir módulos (F1)", () => {

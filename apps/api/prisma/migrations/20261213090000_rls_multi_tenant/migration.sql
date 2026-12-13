@@ -22,6 +22,16 @@ COMMENT ON FUNCTION app.current_org() IS
 COMMENT ON FUNCTION app.current_user() IS
   'Usuario del contexto transaccional (NULL si no hay contexto).';
 
+-- Marca de la semilla: es el único proceso que escribe filas globales (roles de sistema) con
+-- `FORCE ROW LEVEL SECURITY`. La fija `prisma/seed.ts` en su propia transacción; el runtime nunca.
+CREATE OR REPLACE FUNCTION app.seeding() RETURNS boolean
+LANGUAGE sql STABLE PARALLEL SAFE AS $$
+  SELECT coalesce(current_setting('app.seeding', true), '') = 'on'
+$$;
+
+COMMENT ON FUNCTION app.seeding() IS
+  'True solo dentro de la transacción de la semilla (filas globales de plataforma).';
+
 -- Índice de apoyo para las políticas que filtran por usuario.
 CREATE INDEX IF NOT EXISTS organization_members_user_id_idx ON organization_members (user_id);
 
@@ -145,8 +155,15 @@ CREATE POLICY roles_read ON roles
 
 DROP POLICY IF EXISTS roles_write ON roles;
 CREATE POLICY roles_write ON roles
-  USING (organization_id = app.current_org())
-  WITH CHECK (organization_id = app.current_org());
+  USING (
+    organization_id = app.current_org()
+    OR (organization_id IS NULL AND app.seeding())
+  )
+  WITH CHECK (
+    organization_id = app.current_org()
+    -- La semilla crea el rol de sistema (organization_id NULL); es el único caso global.
+    OR (organization_id IS NULL AND app.seeding())
+  );
 
 -- ---------------------------------------------------------------------------
 -- Relación rol-permiso (tenant-scoped indirecto: no tiene organization_id).
@@ -167,11 +184,27 @@ CREATE POLICY role_permissions_write ON role_permissions
       SELECT 1 FROM roles r
       WHERE r.id = role_permissions.role_id AND r.organization_id = app.current_org()
     )
+    -- Segunda ejecución de la semilla: el `upsert` choca con la fila global existente.
+    OR (
+      app.seeding()
+      AND EXISTS (
+        SELECT 1 FROM roles r
+        WHERE r.id = role_permissions.role_id AND r.organization_id IS NULL
+      )
+    )
   )
   WITH CHECK (
     EXISTS (
       SELECT 1 FROM roles r
       WHERE r.id = role_permissions.role_id AND r.organization_id = app.current_org()
+    )
+    -- La semilla asocia permisos al rol de sistema, que no pertenece a ninguna organización.
+    OR (
+      app.seeding()
+      AND EXISTS (
+        SELECT 1 FROM roles r
+        WHERE r.id = role_permissions.role_id AND r.organization_id IS NULL
+      )
     )
   );
 

@@ -277,7 +277,9 @@ COPY --from=build /prod/api /app
 RUN mkdir -p /app/storage && chown -R node:node /app/storage
 USER node
 EXPOSE 4000
-CMD ["sh", "-c", "./node_modules/.bin/prisma migrate deploy && node dist/main.js"]
+# Migraciones y rol de runtime con el propietario (MIGRATE_DATABASE_URL); el proceso con el rol
+# sujeto a RLS (DATABASE_URL). Sin el rol, REQUIRE_RLS impide arrancar (ADR 046).
+CMD ["sh", "-c", "./node_modules/.bin/prisma migrate deploy && ./node_modules/.bin/tsx scripts/setup-db-roles.ts && node dist/main.js"]
 `;
 }
 
@@ -359,7 +361,10 @@ services:
       NODE_ENV: production
       COOKIE_SECURE: "true"
       API_PORT: "4000"
-      DATABASE_URL: postgresql://\${POSTGRES_USER}:\${POSTGRES_PASSWORD}@postgres:5432/\${POSTGRES_DB}?schema=public
+      # Runtime: rol con RLS (no propietario, sin BYPASSRLS). Requiere DB_RUNTIME_USER/PASSWORD.
+      DATABASE_URL: postgresql://\${DB_RUNTIME_USER}:\${DB_RUNTIME_PASSWORD}@postgres:5432/\${POSTGRES_DB}?schema=public
+      # Migraciones y provisión del rol de runtime: propietario del esquema (ADR 046).
+      MIGRATE_DATABASE_URL: postgresql://\${POSTGRES_USER}:\${POSTGRES_PASSWORD}@postgres:5432/\${POSTGRES_DB}?schema=public
     depends_on:
       postgres:
         condition: service_healthy
@@ -548,7 +553,7 @@ modelo con organización se consulta fuera de ella.
 - \`REQUIRE_RLS=true\` (obligatorio en producción) hace fallar el arranque si falta una política.
 - \`db:check-rls\` imprime la cobertura por tabla y falla si alguna queda sin políticas.
 
-Order de arranque: \`db:deploy\` → \`db:roles\` → \`db:seed\`. Si un módulo nuevo aporta tablas con
+Orden de arranque: \`db:deploy\` → \`db:roles\` → \`db:seed\`. Si un módulo nuevo aporta tablas con
 organización, se añaden sus propias migraciones RLS y \`db:check-rls\` lo verifica.
 
 ## Producción
@@ -561,8 +566,13 @@ docker compose -f docker-compose.prod.yml up -d --build
 
 La API aplica las migraciones al arrancar y exige \`COOKIE_SECURE=true\`. El arranque también
 exige \`REQUIRE_RLS=true\` en producción: si una tabla con \`organization_id\` no tiene políticas,
-la API no acepta peticiones. El contenedor de la API usa \`DATABASE_URL\` (rol de runtime); las
-migraciones necesitan \`MIGRATE_DATABASE_URL\` con un rol propietario. Los secretos se pasan
+la API no acepta peticiones. El contenedor aplica migraciones y provisiona el rol de runtime con
+\`MIGRATE_DATABASE_URL\` (rol propietario) y luego arranca el proceso con \`DATABASE_URL\` (rol de
+runtime); Docker Compose construye ambas con \`POSTGRES_USER\`/\`POSTGRES_PASSWORD\` y
+\`DB_RUNTIME_USER\`/\`DB_RUNTIME_PASSWORD\`, así que la base debe existir antes del primer arranque. La
+semilla es un paso manual después de arrancar:
+\`docker compose -f docker-compose.prod.yml exec api ./node_modules/.bin/tsx prisma/seed.ts\`.
+Los secretos se pasan
 como secreto de BuildKit, no se copian dentro de la imagen. Antes de exponer el servicio, cambia
 \`POSTGRES_PASSWORD\` y \`JWT_SECRET\`, y sirve la web por HTTPS (el proxy debe confiar en
 \`X-Forwarded-For\` mediante \`TRUST_PROXY\`).
