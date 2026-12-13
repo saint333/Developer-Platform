@@ -382,10 +382,10 @@ Ninguno. No se encontraron fallos que rompan el sistema, pierdan datos ni permit
 - *Sigue pendiente:* el E2E de **recuperación de contraseña**. No se puede escribir porque el autoservicio está pendiente (`AGENTS.md` §17; hoy solo existe el cambio autenticado de ADR 011).
 - *Criterios de aceptación:* las seis pruebas mínimas de §12 en verde en CI. **Cinco de seis.**
 
-**6. Aislamiento probado en dos módulos.**
+**6. Aislamiento probado en dos módulos. ✅ CORREGIDO (2026-12-13).**
 - *Ubicación:* `organization-isolation.integration.spec.ts`.
-- *Impacto:* un error de política en otro módulo no lo detectaría una prueba de flujo; RLS lo cubre, pero solo si la política es correcta.
-- *Criterios de aceptación:* una prueba de aislamiento por módulo con `organization_id`.
+- *Corregido:* cada módulo con `organizationId` tiene ya una prueba de aislamiento en PostgreSQL real. Los 13 archivos `*.integration.spec.ts` cubren productos, categorías, almacenes, inventario, clientes, proveedores, compras, ventas, reportes, variantes, archivos, notificaciones, auditoría, membresías, roles y sesiones. Todas pasaron el 2026-12-13 (99/99).
+- *Criterios de aceptación:* una prueba de aislamiento por módulo con `organization_id`. **Cumplido.**
 
 **7. `/health/metrics` público.**
 - *Ubicación:* `apps/api/src/modules/health/health.controller.ts:23`.
@@ -443,7 +443,11 @@ Razones, en orden: (1) no hay despliegue ni observabilidad operativa; (2) la adm
 - **Pruebas:** revisión manual contra salida de `pnpm test`, más `test:integration` (99), Playwright (8) y `db:check-rls` ejecutados el 2026-12-13.
 - **Riesgo:** bajo. **Definición de terminado:** PR mergeada con CI verde. **Pendiente:** la PR no se ha abierto.
 
-### Fase B — E2E mínimo y aislamiento por módulo (3–5 días)
+### Fase B — E2E mínimo y aislamiento por módulo — ⚠️ PARCIAL (2026-12-13)
+
+- **Hecho:** aislamiento por módulo (P2-6) y E2E de usuarios y permisos (P2-5). Ejecutado: integración 99/99, Playwright 8/8.
+- **Pendiente:** E2E de recuperación de contraseña. No se puede escribir: el flujo de autoservicio no existe (AGENTS §17). Sin ese caso no se cumplen los 6 E2E mínimos.
+- **Original (referencia):** 3–5 días
 
 - **Objetivo:** cubrir los flujos que exige `AGENTS.md` §12.
 - **Resuelve:** P1-3 (parte), P2-5, P2-6.
