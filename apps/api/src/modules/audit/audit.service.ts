@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { Prisma, type PrismaClient } from "../../infrastructure/prisma/generated/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.module";
+import { currentTenantContext } from "../../infrastructure/prisma/tenant-context";
 
 export interface AuditEntry {
   actorId?: string | null;
@@ -20,13 +21,15 @@ export class AuditService {
   /**
    * Registra la entrada. Con `tx`, se escribe dentro de la transacción de la operación de negocio
    * (confirmación, recepción, cancelación): si esa transacción revierte, la auditoría también.
+   * La organización sale del contexto de la petición cuando la entrada no la indica: la política de
+   * `audit_logs` exige la organización activa y un evento suelto no puede saltársela.
    */
   async record(entry: AuditEntry, tx?: Prisma.TransactionClient): Promise<void> {
     const client: Pick<PrismaClient, "auditLog"> = tx ?? this.prisma;
     await client.auditLog.create({
       data: {
         actorId: entry.actorId ?? null,
-        organizationId: entry.organizationId ?? null,
+        organizationId: entry.organizationId ?? currentTenantContext().organizationId,
         action: entry.action,
         entityType: entry.entityType,
         entityId: entry.entityId ?? null,

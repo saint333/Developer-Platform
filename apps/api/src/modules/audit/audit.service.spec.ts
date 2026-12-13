@@ -1,5 +1,6 @@
 import { Prisma } from "../../infrastructure/prisma/generated/client";
 import type { PrismaService } from "../../infrastructure/prisma/prisma.module";
+import { runInTenantScope } from "../../infrastructure/prisma/tenant-context";
 import { AuditService } from "./audit.service";
 
 describe("AuditService", () => {
@@ -50,6 +51,22 @@ describe("AuditService", () => {
         entityId: null,
         metadata: Prisma.JsonNull,
       },
+    });
+  });
+
+  it("toma la organización del contexto cuando la entrada no la indica (política de audit_logs)", async () => {
+    const { service } = build();
+    const tx = { auditLog: { create: jest.fn().mockResolvedValue({ id: "a3" }) } };
+    await runInTenantScope(
+      { userId: "u1", organizationId: "o9", client: tx as unknown as Prisma.TransactionClient },
+      () =>
+        service.record(
+          { actorId: "u1", action: "auth.change_password", entityType: "user", entityId: "u1" },
+          tx as unknown as Prisma.TransactionClient,
+        ),
+    );
+    expect(tx.auditLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ organizationId: "o9" }) as unknown,
     });
   });
 

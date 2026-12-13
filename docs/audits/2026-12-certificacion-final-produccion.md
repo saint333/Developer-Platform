@@ -60,7 +60,7 @@ explícitamente como **no verificadas** o **bloqueadas**.
 | AUD-010 | Verificado | Verificado (sin cambios) | No modificado; no re-ejecutado |
 | AUD-011 | Parcial | **Corregido y verificado** | DTOs corregidos, OpenAPI regenerado, todas las features tipadas desde el contrato (E) |
 | AUD-012 | Verificado | Verificado (sin cambios) | No modificado; no re-ejecutado |
-| AUD-013 | Parcial | Parcial | Contexto + 16 pruebas de aislamiento; RLS aplazado (ADR 042) (F) |
+| AUD-013 | **Parcial** | **Parcial** | RLS implementado y verificado en la plataforma (ADR 046, 17 pruebas RLS); pendiente en el generador y E2E por UI (F) |
 | AUD-014 | Verificado | Verificado (sin cambios) | No modificado; no re-ejecutado |
 | AUD-015 | Parcial | **Corregido y verificado** | E2E completo por UI con dos organizaciones (C) |
 | AUD-016 | Verificado | Verificado (sin cambios) | No modificado; no re-ejecutado |
@@ -136,9 +136,16 @@ Resultado contra PostgreSQL 17 real: **16 pruebas pasan**. Ya cubría productos,
 proveedores, ventas, compras, almacenes, stock, reportes, usuarios compartidos y contexto. Archivos,
 roles y organizaciones tienen sus propias suites de integración.
 
-No se implementó RLS. El motivo sigue siendo el de ADR 042: un rol propietario omite las políticas y
-daría una falsa sensación de aislamiento. La defensa actual es contexto obligatorio, filtros por
-organización y pruebas negativas. Un módulo nuevo que olvide el filtro no lo detecta la base.
+**Actualizado el 2026-12-13:** RLS de PostgreSQL implementado en la plataforma (ADR 046). Cada
+petición abre una transacción con `set_config('app.organization_id', …, true)`; los 22 modelos pasan
+por un facade que exige contexto y 18 tablas tienen políticas con `FORCE ROW LEVEL SECURITY`. El
+runtime usa un rol sin superusuario ni `BYPASSRLS`, provisionado por `pnpm run db:roles`.
+`db:check-rls` verifica 22 modelos y 18 tablas; las 17 pruebas de
+`rls.integration.spec.ts` y las 94 de integración pasan contra PostgreSQL 17, y un flujo HTTP real
+(inventario y venta) descuenta stock con las políticas activas. Sigue **parcial** porque las
+aplicaciones generadas no reciben todavía la migración ni los scripts: ahí la defensa continúa siendo
+contexto obligatorio, filtros por organización y pruebas negativas. Detalle en
+`docs/audits/2026-12-implementacion-rls-aud013.md`.
 
 ## G. CI, composiciones y drift (AUD-023, AUD-026)
 

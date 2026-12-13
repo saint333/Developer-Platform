@@ -66,6 +66,16 @@ describeIfDb("SessionService.rotate (integración con PostgreSQL)", () => {
     expect(inFamily.find((s) => s.id === original.id)?.revokedAt).not.toBeNull();
   });
 
+  it("tras una carrera, el cliente que ganó conserva un sucesor utilizable", async () => {
+    const token = await freshToken();
+    const results = await Promise.allSettled([service.rotate(token, meta), service.rotate(token, meta)]);
+    const winner = results.find((r) => r.status === "fulfilled") as PromiseFulfilledResult<{
+      refreshToken: string;
+    }>;
+    // ADR 044: la petición perdedora no revoca la familia, así que el sucesor sigue sirviendo.
+    await expect(service.rotate(winner.value.refreshToken, meta)).resolves.toBeDefined();
+  });
+
   it("reutilizar un token ya consumido revoca la familia y rechaza", async () => {
     const token = await freshToken();
     const first = await service.rotate(token, meta);

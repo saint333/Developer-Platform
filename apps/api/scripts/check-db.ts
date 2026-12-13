@@ -7,7 +7,7 @@ config({ path: "../../.env" });
 
 async function main(): Promise<void> {
   const env = loadEnv();
-  const adapter = new PrismaPg({ connectionString: env.DATABASE_URL });
+  const adapter = new PrismaPg({ connectionString: env.MIGRATE_DATABASE_URL ?? env.DATABASE_URL });
   const prisma = new PrismaClient({ adapter });
   try {
     const rows = await prisma.$queryRaw<{ ok: number }[]>`SELECT 1 AS ok`;

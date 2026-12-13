@@ -30,6 +30,7 @@ describe("RolesService", () => {
       role: {
         findMany: jest.fn().mockResolvedValue([role]),
         findFirst: jest.fn().mockResolvedValue(null),
+        findFirstOrThrow: jest.fn().mockResolvedValue(role),
         create: jest.fn().mockResolvedValue(role),
         update: jest.fn().mockResolvedValue(role),
       },
@@ -44,8 +45,14 @@ describe("RolesService", () => {
         upsert: jest.fn().mockResolvedValue({}),
         deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
-      $transaction: jest.fn().mockResolvedValue([]),
+      $transaction: jest.fn(),
     };
+    // Transacción interactiva: el callback recibe el mismo cliente simulado.
+    prisma.$transaction.mockImplementation((operation: unknown): Promise<unknown> =>
+      typeof operation === "function"
+        ? (operation as (tx: unknown) => Promise<unknown>)(prisma)
+        : Promise.resolve(operation),
+    );
     const audit = { record: jest.fn().mockResolvedValue(undefined) };
     const permissions = {
       findByCodes: jest.fn().mockResolvedValue([{ id: "p1", code: "users.read" }]),
@@ -102,7 +109,19 @@ describe("RolesService", () => {
     expect(createArgs.data.permissions.create).toEqual([{ permissionId: "p1" }]);
     expect(audit.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: "role.created", organizationId: ORG }),
+      expect.anything(),
     );
+  });
+
+  it("crea el rol y audita dentro de la misma transacción", async () => {
+    const { service, prisma } = build();
+    await service.create(
+      ORG,
+      { name: "MANAGER", permissionCodes: ["users.read"] },
+      "admin",
+      ADMIN_PERMISSIONS,
+    );
+    expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function));
   });
 
   it("impide crear un rol con el nombre de un rol de sistema", async () => {

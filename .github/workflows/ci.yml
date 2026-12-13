@@ -14,6 +14,78 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Aislamiento real por organización (ADR 046 / AUD-013).
+  # Migraciones y seeds con el rol propietario; la API y la suite RLS con el rol de runtime, que no
+  # es superusuario ni tiene BYPASSRLS: es el único modo de demostrar que las políticas se aplican.
+  rls-isolation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 11.24.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm --filter @saint333/api run db:generate
+
+      - name: Migraciones con el rol propietario
+        run: pnpm --filter @saint333/api run db:deploy
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+          MIGRATE_DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+
+      - name: Provisionar el rol de runtime
+        run: pnpm --filter @saint333/api run db:roles
+        env:
+          NODE_ENV: test
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+          MIGRATE_DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+          DB_RUNTIME_USER: app_runtime
+          DB_RUNTIME_PASSWORD: ci-runtime-password-2026
+          JWT_SECRET: ci-secret-with-at-least-32-characters
+
+      # Falla si un modelo nuevo con organization_id se queda sin política, sin FORCE o sin GRANT.
+      - name: Cobertura RLS de todas las tablas
+        run: pnpm --filter @saint333/api run db:check-rls
+        env:
+          NODE_ENV: test
+          DATABASE_URL: postgresql://app_runtime:ci-runtime-password-2026@localhost:5432/ci
+          MIGRATE_DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+          RLS_RUNTIME_ROLE: app_runtime
+          JWT_SECRET: ci-secret-with-at-least-32-characters
+
+      # Aislamiento, escrituras cruzadas, pool, concurrencia, rollback y privilegios.
+      - name: Pruebas de aislamiento con el rol de runtime
+        run: pnpm --filter @saint333/api exec node --experimental-vm-modules node_modules/jest/bin/jest.js --config jest.integration.config.js --runInBand src/infrastructure/prisma/rls.integration.spec.ts
+        env:
+          NODE_ENV: test
+          DATABASE_URL: postgresql://app_runtime:ci-runtime-password-2026@localhost:5432/ci
+          TEST_DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+          RLS_TEST_DATABASE_URL: postgresql://app_runtime:ci-runtime-password-2026@localhost:5432/ci
+          JWT_SECRET: ci-secret-with-at-least-32-characters
+
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -306,8 +378,12 @@ jobs:
           psql -h localhost -U ci -d lifecycle_ci -tAc \
             "SELECT count(*) FROM information_schema.columns WHERE table_name = 'products' AND column_name = 'organization_id'" \
             | grep -qx 1
-          psql -h localhost -U ci -d lifecycle_ci -tAc \
-            "SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL" | grep -qx 17
+          # El recuento esperado sale de la propia aplicación: la migración RLS se divide por
+          # módulo y el total cambia con la composición (no es un número fijo).
+          expected=$(find "$APP/apps/api/prisma/migrations" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')
+          applied=$(psql -h localhost -U ci -d lifecycle_ci -tAc \
+            "SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL" | tr -d ' ')
+          test "$applied" = "$expected"
           # Los permisos de los módulos nuevos están sincronizados sin repetir el seed.
           psql -h localhost -U ci -d lifecycle_ci -tAc \
             "SELECT count(*) FROM permissions WHERE code LIKE 'products.%' OR code LIKE 'categories.%'" \

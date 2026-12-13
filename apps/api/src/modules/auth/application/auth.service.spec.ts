@@ -4,6 +4,14 @@ import { PasswordService } from "../../../common/security/password.service";
 import type { AuditService } from "../../audit/audit.service";
 import { AuthService } from "./auth.service";
 import type { SessionService } from "./session.service";
+import type { TenantUnitOfWork } from "../../../infrastructure/prisma/tenant-unit-of-work";
+
+/** Unidad de trabajo de paso: el test no abre transacciones reales. */
+function passthroughUnitOfWork(): TenantUnitOfWork {
+  return {
+    run: <T>(_context: unknown, fn: () => Promise<T>) => fn(),
+  } as unknown as TenantUnitOfWork;
+}
 
 describe("AuthService.changePassword", () => {
   function build(valid: boolean) {
@@ -23,6 +31,7 @@ describe("AuthService.changePassword", () => {
       passwords,
       sessions as unknown as SessionService,
       audit as unknown as AuditService,
+      passthroughUnitOfWork(),
     );
     return { service, prisma, verify, sessions, audit };
   }

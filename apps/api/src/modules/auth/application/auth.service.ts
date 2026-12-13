@@ -1,5 +1,6 @@
 import { Injectable, UnauthorizedException } from "@nestjs/common";
 import { PrismaService } from "../../../infrastructure/prisma/prisma.module";
+import { TenantUnitOfWork } from "../../../infrastructure/prisma/tenant-unit-of-work";
 import { AuditService } from "../../audit/audit.service";
 import { PasswordService } from "../../../common/security/password.service";
 import { SessionService, TokenPair, hashToken } from "./session.service";
@@ -14,11 +15,22 @@ export class AuthService {
     private readonly passwords: PasswordService,
     private readonly sessions: SessionService,
     private readonly audit: AuditService,
+    private readonly unitOfWork: TenantUnitOfWork,
   ) {
     this.dummyHash = this.passwords.hash("dummy-password-for-timing");
   }
 
   async login(
+    email: string,
+    password: string,
+    meta: { userAgent?: string; ipAddress?: string },
+  ): Promise<TokenPair> {
+    return this.unitOfWork.run({ userId: null, organizationId: null }, () =>
+      this.authenticate(email, password, meta),
+    );
+  }
+
+  private async authenticate(
     email: string,
     password: string,
     meta: { userAgent?: string; ipAddress?: string },
@@ -40,6 +52,15 @@ export class AuthService {
   }
 
   async refresh(refreshToken: string, meta: { userAgent?: string; ipAddress?: string }): Promise<TokenPair> {
+    return this.unitOfWork.run({ userId: null, organizationId: null }, () =>
+      this.rotateSession(refreshToken, meta),
+    );
+  }
+
+  private async rotateSession(
+    refreshToken: string,
+    meta: { userAgent?: string; ipAddress?: string },
+  ): Promise<TokenPair> {
     try {
       return await this.sessions.rotate(refreshToken, meta);
     } catch (error) {
@@ -49,8 +70,10 @@ export class AuthService {
   }
 
   async logout(refreshToken: string): Promise<void> {
-    await this.sessions.revokeByRefreshToken(refreshToken);
-    await this.audit.record({ action: "auth.logout", entityType: "session" });
+    return this.unitOfWork.run({ userId: null, organizationId: null }, async () => {
+      await this.sessions.revokeByRefreshToken(refreshToken);
+      await this.audit.record({ action: "auth.logout", entityType: "session" });
+    });
   }
 
   /** Revoca una sesión concreta del usuario autenticado. */

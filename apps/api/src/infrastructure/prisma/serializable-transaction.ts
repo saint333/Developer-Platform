@@ -1,6 +1,7 @@
 import { ConflictException } from "@nestjs/common";
 import { Prisma } from "./generated/client";
 import type { PrismaService } from "./prisma.module";
+import { currentTenantContext, currentTenantScope } from "./tenant-context";
 
 /** Número máximo de intentos de una transacción Serializable que choca con otra (P2034). */
 export const SERIALIZABLE_MAX_ATTEMPTS = 3;
@@ -19,6 +20,13 @@ export async function runSerializable<T>(
 ): Promise<T> {
   for (let attempt = 1; ; attempt += 1) {
     try {
+      // Con unidad de trabajo activa la transacción es nueva (aislamiento propio) y hereda el
+      // contexto de organización; el reintento se hace aquí, nunca dentro de la transacción.
+      if (currentTenantScope()) {
+        return await prisma.$transactionInContext(currentTenantContext(), fn, {
+          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        });
+      }
       return await prisma.$transaction(fn, {
         isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
       });

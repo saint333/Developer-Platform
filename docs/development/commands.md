@@ -10,7 +10,7 @@ Todos los comandos se ejecutan desde la raíz del repositorio, salvo que se indi
 | `pnpm run build` | Compila todos los paquetes y apps | Verificado |
 | `pnpm run lint` | ESLint en todos los workspaces | Verificado |
 | `pnpm run typecheck` | `tsc --noEmit` en todos los workspaces | Verificado |
-| `pnpm run test` | Ejecuta `test` de cada workspace | Verificado: 122 pruebas Jest unitarias en `apps/api` (20 suites; la integración va en `test:integration`), 47 de `packages/ui` (14 archivos, Vitest + RTL), 2 de `packages/api-client` y 20 de `apps/web` (9 archivos) |
+| `pnpm run test` | Ejecuta `test` de cada workspace | Verificado: 168 pruebas Jest unitarias en `apps/api` (25 suites; la integración va en `test:integration`), 47 de `packages/ui` (14 archivos, Vitest + RTL), 2 de `packages/api-client` y 23 de `apps/web` (10 archivos) |
 | `pnpm run test:e2e` | Playwright contra `apps/web` en `http://localhost:3000` | Verificado: 5 pruebas (`e2e/auth.spec.ts` y `e2e/organization-selector.spec.ts`) con API y PostgreSQL reales; el selector requiere `db:seed:e2e`. Se omiten sin `E2E_ADMIN_PASSWORD` |
 | `pnpm run storybook` | Storybook en `http://localhost:6006` | Definido; no ejecutado en esta sesión |
 | `pnpm run build:storybook` | Build estático en `storybook-static/` | Verificado |
@@ -124,7 +124,7 @@ Para validar el artefacto sin publicar: `pnpm --filter @saint333/ui pack --pack-
 Los tests se separan por nombre de archivo (fase 1):
 
 - `pnpm run test` (en `apps/api`): unitarias. Excluye `*.integration.spec.ts`; no necesitan base de datos.
-- `pnpm run test:integration` (en `apps/api`): solo `*.integration.spec.ts` (8 suites) contra PostgreSQL. Exige `TEST_DATABASE_URL` y falla con error explícito si no está; nunca se omite en silencio.
+- `pnpm run test:integration` (en `apps/api`): solo `*.integration.spec.ts` (12 suites) contra PostgreSQL. Exige `TEST_DATABASE_URL` y falla con error explícito si no está; nunca se omite en silencio.
 
 Usa una base dedicada de pruebas (nunca la de desarrollo). Ejemplo local, con contraseña en variable de entorno (no escribirla en archivos):
 

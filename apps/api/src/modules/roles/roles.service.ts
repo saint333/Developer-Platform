@@ -38,6 +38,9 @@ function roleInclude(organizationId: string) {
 
 export type RoleRow = Prisma.RoleGetPayload<{ include: ReturnType<typeof roleInclude> }>;
 
+/** Cliente de la tabla de roles: sirve tanto el cliente normal como una transacción abierta. */
+type RoleClient = Pick<Prisma.TransactionClient, "role">;
+
 /** Roles configurables en datos (AGENTS §11). */
 @Injectable()
 export class RolesService {
@@ -74,28 +77,34 @@ export class RolesService {
   ): Promise<RoleRow> {
     this.assertCanManage(actorPermissions);
     const name = input.name.toUpperCase();
-    await this.assertNameAvailable(name);
     const permissionIds = await this.resolvePermissionIds(input.permissionCodes, actorPermissions);
     try {
-      const role = await this.prisma.role.create({
-        data: {
-          name,
-          description: input.description ?? null,
-          organizationId,
-          isSystem: false,
-          permissions: { create: permissionIds.map((permissionId) => ({ permissionId })) },
-        },
-        include: roleInclude(organizationId),
+      // Alta y auditoría en la misma transacción: no existe un rol sin su evento (AUD-022).
+      return await this.prisma.$transaction(async (tx) => {
+        await this.assertNameAvailable(name, undefined, tx);
+        const role = await tx.role.create({
+          data: {
+            name,
+            description: input.description ?? null,
+            organizationId,
+            isSystem: false,
+            permissions: { create: permissionIds.map((permissionId) => ({ permissionId })) },
+          },
+          include: roleInclude(organizationId),
+        });
+        await this.audit.record(
+          {
+            organizationId,
+            actorId,
+            action: "role.created",
+            entityType: "role",
+            entityId: role.id,
+            metadata: { permissions: input.permissionCodes },
+          },
+          tx,
+        );
+        return role;
       });
-      await this.audit.record({
-        organizationId,
-        actorId,
-        action: "role.created",
-        entityType: "role",
-        entityId: role.id,
-        metadata: { permissions: input.permissionCodes },
-      });
-      return role;
     } catch (error) {
       throw mapUniqueRole(error);
     }
@@ -109,28 +118,35 @@ export class RolesService {
     actorPermissions: string[],
   ): Promise<RoleRow> {
     this.assertCanManage(actorPermissions);
-    await this.getEditableRole(organizationId, id);
-    if (input.name) {
-      await this.assertNameAvailable(input.name.toUpperCase(), id);
-    }
     try {
-      const role = await this.prisma.role.update({
-        where: { id },
-        data: {
-          name: input.name?.toUpperCase(),
-          description: input.description,
-        },
-        include: roleInclude(organizationId),
+      // El ámbito, la disponibilidad del nombre y la mutación se comprueban dentro de la misma
+      // transacción que la auditoría: si la auditoría falla, el cambio no queda aplicado.
+      return await this.prisma.$transaction(async (tx) => {
+        await this.getEditableRole(organizationId, id, tx);
+        if (input.name) {
+          await this.assertNameAvailable(input.name.toUpperCase(), id, tx);
+        }
+        const role = await tx.role.update({
+          where: { id },
+          data: {
+            name: input.name?.toUpperCase(),
+            description: input.description,
+          },
+          include: roleInclude(organizationId),
+        });
+        await this.audit.record(
+          {
+            organizationId,
+            actorId,
+            action: "role.updated",
+            entityType: "role",
+            entityId: id,
+            metadata: { fields: Object.keys(input) },
+          },
+          tx,
+        );
+        return role;
       });
-      await this.audit.record({
-        organizationId,
-        actorId,
-        action: "role.updated",
-        entityType: "role",
-        entityId: id,
-        metadata: { fields: Object.keys(input) },
-      });
-      return role;
     } catch (error) {
       throw mapUniqueRole(error);
     }
@@ -144,23 +160,29 @@ export class RolesService {
     actorPermissions: string[],
   ): Promise<RoleRow> {
     this.assertCanManage(actorPermissions);
-    await this.getEditableRole(organizationId, id);
     const permissionIds = await this.resolvePermissionIds(input.permissionCodes, actorPermissions);
-    await this.prisma.$transaction([
-      this.prisma.rolePermission.deleteMany({ where: { roleId: id } }),
-      this.prisma.rolePermission.createMany({
+    return this.prisma.$transaction(async (tx) => {
+      await this.getEditableRole(organizationId, id, tx);
+      await tx.rolePermission.deleteMany({ where: { roleId: id } });
+      await tx.rolePermission.createMany({
         data: permissionIds.map((permissionId) => ({ roleId: id, permissionId })),
-      }),
-    ]);
-    await this.audit.record({
-      organizationId,
-      actorId,
-      action: "role.permissions_set",
-      entityType: "role",
-      entityId: id,
-      metadata: { permissions: input.permissionCodes },
+      });
+      await this.audit.record(
+        {
+          organizationId,
+          actorId,
+          action: "role.permissions_set",
+          entityType: "role",
+          entityId: id,
+          metadata: { permissions: input.permissionCodes },
+        },
+        tx,
+      );
+      return tx.role.findFirstOrThrow({
+        where: { id },
+        include: roleInclude(organizationId),
+      });
     });
-    return this.getById(organizationId, id);
   }
 
   async assignToUser(
@@ -171,54 +193,61 @@ export class RolesService {
     actorPermissions: string[],
   ): Promise<void> {
     this.assertCanManage(actorPermissions);
-    const [role, membership] = await Promise.all([
-      this.prisma.role.findFirst({
-        where: { id: roleId, isSystem: false, organizationId },
-        select: {
-          id: true,
-          permissions: { select: { permission: { select: { code: true } } } },
-        },
-      }),
-      this.prisma.organizationMember.findFirst({
-        where: { organizationId, userId, status: "ACTIVE" },
-        select: { id: true },
-      }),
-    ]);
-    if (!role) {
-      // Se distingue el rol de sistema (prohibido) del rol inexistente o de otra organización.
-      const systemRole = await this.prisma.role.findFirst({
-        where: { id: roleId, isSystem: true },
-        select: { id: true },
-      });
-      if (systemRole) {
-        throw new ForbiddenException("Los roles de sistema no se asignan desde la organización");
+    // Rol, membresía, asignación y auditoría en una transacción: una asignación confirmada
+    // siempre deja su evento.
+    await this.prisma.$transaction(async (tx) => {
+      const [role, membership] = await Promise.all([
+        tx.role.findFirst({
+          where: { id: roleId, isSystem: false, organizationId },
+          select: {
+            id: true,
+            permissions: { select: { permission: { select: { code: true } } } },
+          },
+        }),
+        tx.organizationMember.findFirst({
+          where: { organizationId, userId, status: "ACTIVE" },
+          select: { id: true },
+        }),
+      ]);
+      if (!role) {
+        // Se distingue el rol de sistema (prohibido) del rol inexistente o de otra organización.
+        const systemRole = await tx.role.findFirst({
+          where: { id: roleId, isSystem: true },
+          select: { id: true },
+        });
+        if (systemRole) {
+          throw new ForbiddenException("Los roles de sistema no se asignan desde la organización");
+        }
+        throw new NotFoundException("Rol no encontrado");
       }
-      throw new NotFoundException("Rol no encontrado");
-    }
-    if (!membership) {
-      throw new NotFoundException("Usuario no encontrado");
-    }
-    const granted = new Set(actorPermissions);
-    const excess = role.permissions
-      .map((entry) => entry.permission.code)
-      .filter((code) => !granted.has(code));
-    if (excess.length > 0) {
-      throw new ForbiddenException(
-        `No puedes asignar permisos que no tienes: ${excess.join(", ")}`,
+      if (!membership) {
+        throw new NotFoundException("Usuario no encontrado");
+      }
+      const granted = new Set(actorPermissions);
+      const excess = role.permissions
+        .map((entry) => entry.permission.code)
+        .filter((code) => !granted.has(code));
+      if (excess.length > 0) {
+        throw new ForbiddenException(
+          `No puedes asignar permisos que no tienes: ${excess.join(", ")}`,
+        );
+      }
+      await tx.userRole.upsert({
+        where: { userId_roleId_organizationId: { userId, roleId, organizationId } },
+        update: {},
+        create: { organizationId, userId, roleId },
+      });
+      await this.audit.record(
+        {
+          organizationId,
+          actorId,
+          action: "role.assigned",
+          entityType: "user",
+          entityId: userId,
+          metadata: { roleId },
+        },
+        tx,
       );
-    }
-    await this.prisma.userRole.upsert({
-      where: { userId_roleId_organizationId: { userId, roleId, organizationId } },
-      update: {},
-      create: { organizationId, userId, roleId },
-    });
-    await this.audit.record({
-      organizationId,
-      actorId,
-      action: "role.assigned",
-      entityType: "user",
-      entityId: userId,
-      metadata: { roleId },
     });
   }
 
@@ -230,23 +259,28 @@ export class RolesService {
     actorPermissions: string[],
   ): Promise<void> {
     this.assertCanManage(actorPermissions);
-    const role = await this.getRoleInScope(organizationId, roleId);
-    if (role.isSystem) {
-      throw new ForbiddenException("Los roles de sistema no se retiran desde la organización");
-    }
-    const result = await this.prisma.userRole.deleteMany({
-      where: { organizationId, userId, roleId },
-    });
-    if (result.count === 0) {
-      throw new NotFoundException("El usuario no tiene ese rol");
-    }
-    await this.audit.record({
-      organizationId,
-      actorId,
-      action: "role.unassigned",
-      entityType: "user",
-      entityId: userId,
-      metadata: { roleId },
+    await this.prisma.$transaction(async (tx) => {
+      const role = await this.getRoleInScope(organizationId, roleId, tx);
+      if (role.isSystem) {
+        throw new ForbiddenException("Los roles de sistema no se retiran desde la organización");
+      }
+      const result = await tx.userRole.deleteMany({
+        where: { organizationId, userId, roleId },
+      });
+      if (result.count === 0) {
+        throw new NotFoundException("El usuario no tiene ese rol");
+      }
+      await this.audit.record(
+        {
+          organizationId,
+          actorId,
+          action: "role.unassigned",
+          entityType: "user",
+          entityId: userId,
+          metadata: { roleId },
+        },
+        tx,
+      );
     });
   }
 
@@ -289,8 +323,12 @@ export class RolesService {
   }
 
   /** Rechaza nombres de roles de sistema: impide crear un equivalente a SUPER_ADMIN en un tenant. */
-  private async assertNameAvailable(name: string, excludeId?: string): Promise<void> {
-    const reserved = await this.prisma.role.findFirst({
+  private async assertNameAvailable(
+    name: string,
+    excludeId?: string,
+    client: RoleClient = this.prisma,
+  ): Promise<void> {
+    const reserved = await client.role.findFirst({
       where: {
         isSystem: true,
         name,
@@ -306,8 +344,9 @@ export class RolesService {
   private async getEditableRole(
     organizationId: string,
     id: string,
+    client: RoleClient = this.prisma,
   ): Promise<{ id: string; isSystem: boolean }> {
-    const role = await this.getRoleInScope(organizationId, id);
+    const role = await this.getRoleInScope(organizationId, id, client);
     if (role.isSystem) {
       throw new ForbiddenException("Los roles de sistema solo los administra la plataforma");
     }
@@ -317,8 +356,9 @@ export class RolesService {
   private async getRoleInScope(
     organizationId: string,
     id: string,
+    client: RoleClient = this.prisma,
   ): Promise<{ id: string; isSystem: boolean }> {
-    const role = await this.prisma.role.findFirst({
+    const role = await client.role.findFirst({
       where: { id, OR: [{ isSystem: true }, { organizationId }] },
       select: { id: true, isSystem: true },
     });

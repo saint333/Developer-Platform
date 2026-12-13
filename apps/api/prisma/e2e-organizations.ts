@@ -23,7 +23,7 @@ const WAREHOUSES = [
 
 async function main(): Promise<void> {
   const env = loadEnv();
-  const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: env.DATABASE_URL }) });
+  const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: env.MIGRATE_DATABASE_URL ?? env.DATABASE_URL }) });
   const adminEmail = process.env["SEED_ADMIN_EMAIL"] ?? "admin@example.com";
   try {
     const user = await prisma.user.findUniqueOrThrow({ where: { email: adminEmail } });

@@ -75,6 +75,21 @@ describe("planGeneration", () => {
     expect(byPath.get("apps/api/src/modules/products/products.service.ts")).toBe(
       "apps/api/src/modules/products/products.service.ts",
     );
+
+    // RLS multiempresa (ADR 046): contexto siempre, políticas solo de las tablas de la composición.
+    expect(paths.has("apps/api/src/infrastructure/prisma/prisma.service.ts")).toBe(true);
+    expect(paths.has("apps/api/src/infrastructure/prisma/tenant-context.ts")).toBe(true);
+    expect(paths.has("apps/api/src/common/interceptors/tenant-context.interceptor.ts")).toBe(true);
+    const rlsPaths = [...paths].filter((path) => path.includes("/2026121309000"));
+    expect(rlsPaths).toEqual(
+      expect.arrayContaining([
+        "apps/api/prisma/migrations/20261213090000_rls_context/migration.sql",
+        "apps/api/prisma/migrations/20261213090001_rls_categories/migration.sql",
+        "apps/api/prisma/migrations/20261213090001_rls_products/migration.sql",
+      ]),
+    );
+    // Sin el módulo de ventas no puede aparecer una migración de políticas para `sales`.
+    expect(rlsPaths.some((path) => path.includes("_rls_sales"))).toBe(false);
   });
 
   it("genera un perfil de producción con imágenes, healthchecks y CI propio (AUD-009)", () => {
@@ -97,11 +112,22 @@ describe("planGeneration", () => {
     const api = buildApiDockerfile();
     expect(api).toContain("AS build");
     expect(api).toContain("prisma migrate deploy");
+    // El arranque provisiona el rol de runtime antes de servir: REQUIRE_RLS lo exige (ADR 046).
+    expect(api).toContain("scripts/setup-db-roles.ts");
     expect(api).not.toContain("NODE_AUTH_TOKEN");
     expect(buildWebDockerfile()).toContain("NEXT_PUBLIC_API_URL");
     const compose = buildProductionCompose("produccion");
     expect(compose).toContain('COOKIE_SECURE: "true"');
     expect(compose).toContain("healthcheck");
+    // El runtime usa el rol sujeto a RLS y las migraciones el propietario, ambas en el servicio.
+    expect(compose).toContain(
+      "DATABASE_URL: postgresql://${DB_RUNTIME_USER}:${DB_RUNTIME_PASSWORD}@postgres:5432/",
+    );
+    expect(compose).toContain(
+      "MIGRATE_DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/",
+    );
+    // El runtime no puede usar el propietario: sería superusuario y RLS no protegería nada.
+    expect(compose).not.toContain("\n      DATABASE_URL: postgresql://${POSTGRES_USER}");
   });
 
   it("no cambia el contenido de las migraciones de core al añadir módulos (F1)", () => {

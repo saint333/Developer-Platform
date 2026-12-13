@@ -158,7 +158,7 @@ export function splitSqlStatements(sql: string): StatementChunk[] {
  * índices y restricciones por su nombre (`<tabla>_...`), que es la convención de Prisma: así
  * `DROP INDEX "product_variants_sku_key"` se atribuye a `product_variants`.
  */
-function referencedTables(text: string, knownTables: ReadonlySet<string>): string[] {
+export function referencedTables(text: string, knownTables: ReadonlySet<string>): string[] {
   const found = new Set<string>();
   for (const match of text.matchAll(/"([^"]+)"/g)) {
     const identifier = match[1];
@@ -197,7 +197,7 @@ function pickOwner(modules: readonly string[], order: ReadonlyMap<string, number
  * índice o restricción). Es la que manda para atribuir la sentencia: sus columnas tienen que
  * existir cuando se ejecuta, no las de la tabla referenciada.
  */
-function primaryTable(text: string, knownTables: ReadonlySet<string>): string | null {
+export function primaryTable(text: string, knownTables: ReadonlySet<string>): string | null {
   const patterns: readonly RegExp[] = [
     /ALTER\s+TABLE\s+"([^"]+)"/i,
     /UPDATE\s+"([^"]+)"/i,
