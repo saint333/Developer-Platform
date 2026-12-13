@@ -171,5 +171,6 @@ alternativas (publicar los paquetes en npm público o vendorizarlos) están eval
 4. **Ciclo de vida desde npm.** `diff` y `upgrade` necesitan las etiquetas del repositorio, por lo
    que se ejecutan desde el monorepo (ADR 038).
 5. **Cobertura.** El recorrido E2E por navegador cubre autenticación, selector de organización y el
-   flujo de negocio. La gestión de usuarios y permisos no tiene interfaz propia ni E2E.
+   flujo de negocio. La gestión de usuarios y permisos no tiene interfaz propia; su E2E se ejecuta
+   contra la API administrativa (`e2e/users-and-permissions.spec.ts`).
 6. **Sin proveedor de email:** no hay recuperación de contraseña autoservicio (ADR 011).

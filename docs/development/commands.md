@@ -11,7 +11,7 @@ Todos los comandos se ejecutan desde la raíz del repositorio, salvo que se indi
 | `pnpm run lint` | ESLint en todos los workspaces | Verificado |
 | `pnpm run typecheck` | `tsc --noEmit` en todos los workspaces | Verificado |
 | `pnpm run test` | Ejecuta `test` de cada workspace | Verificado: 170 pruebas Jest unitarias en `apps/api` (25 suites; la integración va en `test:integration`), 47 de `packages/ui` (14 archivos, Vitest + RTL), 2 de `packages/api-client` y 23 de `apps/web` (10 archivos) |
-| `pnpm run test:e2e` | Playwright contra `apps/web` en `http://localhost:3000` | Verificado: 7 pruebas en 4 archivos (`auth`, `organization-selector`, `business-flow` y `business-ui`) con API y PostgreSQL reales; el selector requiere `db:seed:e2e`. Se omiten sin `E2E_ADMIN_PASSWORD` |
+| `pnpm run test:e2e` | Playwright contra `apps/web` en `http://localhost:3000` | Verificado: 8 pruebas en 5 archivos (`auth`, `organization-selector`, `business-flow`, `business-ui` y `users-and-permissions`) con API y PostgreSQL reales; el selector requiere `db:seed:e2e`. Se omiten sin `E2E_ADMIN_PASSWORD` |
 | `pnpm run storybook` | Storybook en `http://localhost:6006` | Definido; no ejecutado en esta sesión |
 | `pnpm run build:storybook` | Build estático en `storybook-static/` | Verificado |
 | `pnpm run openapi:export` | Compila la API y exporta `packages/api-client/openapi.json` | Verificado |
@@ -68,7 +68,7 @@ solo se copian cuando la composición incluye todos sus módulos; si no, la gene
   locales (sin credenciales de GitHub Packages).
 - `upgrade-app`: ciclo completo sobre una app generada (migraciones, seed, upgrade, typecheck,
   tests, build, smoke HTTP y segundo upgrade) (ADR 037).
-- `e2e`: API y web reales con PostgreSQL 17, semilla de E2E y las 7 pruebas de Playwright.
+- `e2e`: API y web reales con PostgreSQL 17, semilla de E2E y las 8 pruebas de Playwright.
   La suite se ejecuta con el rol de pruebas del job, no contra el rol `app_runtime`.
 - `dependency-review`: bloquea dependencias con vulnerabilidades conocidas en las PR.
 - `compositions.yml` (programado): core en `single`, productos, inventario, compras, ventas,

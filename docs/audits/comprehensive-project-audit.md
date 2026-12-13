@@ -16,6 +16,11 @@ Cómo leer este informe:
 > corrigió en la rama `docs/fase-a-verdad-documental`: `README.md`, `AGENTS.md` (§5, cabecera,
 > §9 y §17), `DEVELOPER-PLATFORM-ARCHITECTURE.md` y `docs/development/commands.md`. El dictamen de
 > este informe no cambia: los P1 y el resto de P2 y P3 siguen abiertos.
+>
+> **Seguimiento 2 (misma fecha):** el hallazgo P2-5 (E2E del mínimo de `AGENTS.md` §12) queda
+> **parcialmente corregido**. Se añadió `e2e/users-and-permissions.spec.ts`: alta de usuario, rol con
+> un solo permiso, comprobación de 200 y 403 y bloqueo al desactivar. Se ejecutó contra PostgreSQL 17,
+> la API y la web reales: 1 prueba en verde. La pantalla de usuarios sigue sin existir (P1-3).
 
 ---
 
