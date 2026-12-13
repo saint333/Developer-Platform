@@ -4,13 +4,16 @@ Documento operativo de la política de skills definida en `AGENTS.md` (sección 
 
 ## 1. Skills instaladas
 
-Las skills locales están en `.agents/skills/`. Cada una es un directorio cuyo nombre coincide con el `name:` de su `SKILL.md`.
+Las skills locales están en `.agents/skills/`. Cada una es un directorio cuyo nombre coincide con el `name:` de su `SKILL.md`. Hay 29 y todas verifican `name:` = directorio.
 
-| Skill | Responsabilidad | Origen |
-|---|---|---|
-| `hallmark` | Diseño de sitios y páginas nuevas con aspecto diseñado, no genérico. | Local (`skills-lock.json`) |
-| `impeccable` | Diseño, crítica, auditoría, pulido y endurecimiento de interfaces: UX, accesibilidad, responsive, motion, design systems. | Local (sin entrada en `skills-lock.json`) |
-| `anatomy` | Figuras SVG isométricas interactivas para explicar sistemas y componentes. | Local (`skills-lock.json`) |
+| Origen | Skills |
+|---|---|
+| `addyosmani/agent-skills` (26, con entrada en `skills-lock.json`) | `accessibility-engineering`, `api-and-interface-design`, `browser-testing-with-devtools`, `ci-cd-and-automation`, `code-review-and-quality`, `code-simplification`, `constraint-driven-development`, `context-engineering`, `debugging-and-error-recovery`, `deprecation-and-migration`, `documentation-and-adrs`, `doubt-driven-development`, `frontend-ui-engineering`, `git-workflow-and-versioning`, `idea-refine`, `incremental-implementation`, `interview-me`, `observability-and-instrumentation`, `performance-optimization`, `planning-and-task-breakdown`, `security-and-hardening`, `shipping-and-launch`, `source-driven-development`, `spec-driven-development`, `test-driven-development`, `using-agent-skills` |
+| `Nutlope/hallmark` (con entrada en `skills-lock.json`) | `hallmark`: diseño de sitios y páginas nuevas con aspecto diseñado, no genérico |
+| `wheresryan22/anatomy` (con entrada en `skills-lock.json`) | `anatomy`: figuras SVG isométricas interactivas para explicar sistemas y componentes |
+| Sin entrada en `skills-lock.json` | `impeccable`: diseño, crítica, auditoría y pulido de interfaces |
+
+La correspondencia entre tareas y skills está en `AGENTS.md` 18.B (diseño) y 18.G (ingeniería). No se copia aquí.
 
 Las skills `ponytail`, `ponytail-review`, `ponytail-audit`, `ponytail-debt`, `ponytail-gain` y `ponytail-help` **no están en el proyecto**. Están instaladas de forma global en `C:\Users\SAINT\.agents\skills\`, con `name:` coincidente con su directorio y frontmatter válido. Si Freebuff no las lista en una sesión, la política de `AGENTS.md` se aplica sin ellas.
 
@@ -25,6 +28,7 @@ En una sesión de Freebuff iniciada desde la raíz del proyecto, el usuario ha v
 | Auditoría y refinamiento de UI/UX | impeccable |
 | Accesibilidad y responsive design | impeccable |
 | Diagramas de arquitectura | anatomy |
+| Resto de tareas (especificación, plan, implementación, pruebas, depuración, revisión, seguridad, documentación, CI, entrega) | ver `AGENTS.md` 18.G |
 | Revisión de código | ponytail-review (global, si existe) |
 | Auditoría técnica | ponytail-audit (global, si existe) |
 | Deuda técnica | ponytail-debt (global, si existe) |
@@ -59,6 +63,10 @@ No se copia el contenido de las skills dentro de `AGENTS.md`.
 3. Añadirla a la tabla de la sección 18.B de `AGENTS.md` y a la sección 2 de este documento, en el mismo cambio.
 
 ## 6. Cómo verificar que una skill está disponible
+
+Forma directa: pedir al agente que cargue la skill con el mecanismo nativo `skill`. Si responde con el contenido del `SKILL.md` y la ruta del directorio, la skill se descubre. Prueba hecha el 2026-12-13 con `incremental-implementation`: devolvió su contenido y la ruta `.agents/skills/incremental-implementation/`.
+
+Comprobaciones de archivos:
 
 - Comprobar que existe `.agents/skills/<nombre>/SKILL.md`.
 - Comprobar que `name:` coincide con el directorio:
@@ -104,5 +112,5 @@ Esta comprobación de archivos no demuestra que Freebuff la detecte de forma nat
 
 ## 11. Limitaciones
 
-- No se ha comprobado la detección nativa de skills en Freebuff. La configuración se basa en `AGENTS.md`, en la lectura directa de `SKILL.md` y en la descripción de cada skill.
+- La detección nativa está comprobada con el mecanismo `skill` de Freebuff: devuelve el `SKILL.md` de la skill pedida y su directorio base. Lo que no se puede forzar es que el modelo elija la skill correcta: depende de su `description:` y de la política de `AGENTS.md`.
 - Los comandos slash (`/skill:nombre`) y los hooks de Claude Code o Codex no se asumen como disponibles en Freebuff.

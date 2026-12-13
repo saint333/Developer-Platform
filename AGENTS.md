@@ -302,3 +302,54 @@ Las skills no sustituyen las reglas del proyecto. Aplican siempre las secciones 
 ### E. Ejecución autónoma
 
 Si los requisitos son suficientes, analizar, planificar brevemente, seleccionar skills, implementar, validar y documentar sin detenerse a preguntar qué skill usar. Preguntar solo ante bloqueos según la sección 15.
+
+### F. Reglas de uso de las skills
+
+Aplican a todas las skills, locales (`addyosmani/agent-skills` en `.agents/skills/`) y globales.
+
+- Antes de comenzar una tarea, identificar las skills relevantes.
+- Leer las instrucciones completas de las skills seleccionadas antes de actuar.
+- Para funcionalidades nuevas, usar especificación y planificación antes de implementar.
+- Para cambios de código, usar implementación incremental.
+- Para funcionalidades que requieran pruebas, aplicar TDD cuando corresponda.
+- Ante errores, aplicar depuración sistemática.
+- Antes de terminar, verificar pruebas, tipos, lint y criterios de aceptación aplicables (sección 12).
+- Para cambios importantes, hacer revisión de código y de seguridad.
+- Para entregas, actualizar la documentación correspondiente.
+- Respetar la arquitectura, las convenciones y los ADR existentes (secciones 2, 5–9 y 14).
+- No cargar todas las skills: solo las que aporten valor a la tarea.
+- No duplicar procedimientos entre skills: cada regla vive en un solo sitio y las demás la enlazan.
+- No afirmar que se usó una skill si no se leyó su `SKILL.md`.
+
+### G. Correspondencia entre tareas y skills de ingeniería
+
+Las skills de diseño siguen la tabla de 18.B. La tabla siguiente cubre el resto de `.agents/skills/`.
+
+| Tipo de tarea | Skill |
+|---|---|
+| Requisitos ambiguos o alcance sin decidir | `interview-me`, `idea-refine` |
+| Funcionalidad nueva: especificación antes de código | `spec-driven-development` → `planning-and-task-breakdown` |
+| Lógica nueva o corrección de errores con pruebas | `test-driven-development` |
+| Implementar un cambio que toca varios archivos | `incremental-implementation` |
+| Error, prueba en rojo o comportamiento inesperado | `debugging-and-error-recovery` |
+| Decisión no trivial, de alto riesgo o irreversible | `doubt-driven-development` |
+| API REST, contrato o límite entre módulos | `api-and-interface-design` |
+| Interfaz de usuario, componentes, formularios o layout | `frontend-ui-engineering` |
+| Verificar en navegador real (DOM, consola, red) | `browser-testing-with-devtools` (solo si el MCP de Chrome DevTools está configurado) |
+| Accesibilidad WCAG 2.2 AA | `accessibility-engineering` |
+| Rendimiento de frontend, backend, consultas o base de datos | `performance-optimization` |
+| Entrada no confiable, sesiones, dependencias o datos personales | `security-and-hardening` |
+| Revisión de código antes de fusionar | `code-review-and-quality` |
+| Simplificar código que ya funciona | `code-simplification` |
+| ADR, documentación y detección de deriva | `documentation-and-adrs` |
+| Commits, ramas, PR, versiones y changelog | `git-workflow-and-versioning` |
+| CI, quality gates y despliegue automatizado | `ci-cd-and-automation` |
+| Logs, métricas, trazas y alertas | `observability-and-instrumentation` |
+| Preparar una entrega o un despliegue | `shipping-and-launch` |
+| Deprecar o migrar una API o un esquema | `deprecation-and-migration` |
+| Fijar umbrales de calidad y evitar que se relajen | `constraint-driven-development` |
+| Verificar una decisión contra la documentación oficial | `source-driven-development` |
+| Preparar contexto, reglas y archivos de instrucciones | `context-engineering` |
+| Decidir qué skill usar | `using-agent-skills` |
+
+Cadena habitual en una funcionalidad nueva: `spec-driven-development` → `planning-and-task-breakdown` → `incremental-implementation` (+ `test-driven-development` por incremento) → `code-review-and-quality` → `documentation-and-adrs`. La revisión de seguridad se suma cuando el cambio toca autenticación, permisos, datos de entrada, multiempresa o archivos.
