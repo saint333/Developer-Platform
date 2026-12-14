@@ -40,8 +40,7 @@ export async function refresh(csrfToken: string): Promise<TokenResponse> {
   return data;
 }
 
-export async function logout(csrfToken: string): Promise<void> {
-  const { response } = await client.POST("/auth/logout", {
+export async function logout(csrfToken: string): Promise<void> {  const { response } = await client.POST("/auth/logout", {
     headers: { [CSRF_HEADER]: csrfToken },
   });
   if (!response.ok) {
@@ -83,4 +82,22 @@ export async function refreshSession(): Promise<string | null> {
     }
   }
   return null;
+}
+
+/** Solicita el enlace de recuperación. El backend responde 204 exista o no la cuenta. */
+export async function requestPasswordReset(email: string): Promise<void> {
+  const { response } = await client.POST("/auth/forgot-password", { body: { email } });
+  if (!response.ok) {
+    throw new ApiError(`Error ${String(response.status)}`, response.status);
+  }
+}
+
+/** Consume el token y fija la contraseña nueva. */
+export async function confirmPasswordReset(token: string, newPassword: string): Promise<void> {
+  const { error, response } = await client.POST("/auth/reset-password", {
+    body: { token, newPassword },
+  });
+  if (!response.ok) {
+    throw toApiError(error, response.status);
+  }
 }

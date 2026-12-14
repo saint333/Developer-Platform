@@ -22,6 +22,13 @@ Cómo leer este informe:
 > un solo permiso, comprobación de 200 y 403 y bloqueo al desactivar. Se ejecutó contra PostgreSQL 17,
 > la API y la web reales: 1 prueba en verde. La pantalla de usuarios sigue sin existir (P1-3).
 >
+> **Seguimiento 4 (2026-12-13):** el hallazgo P1-3 (administración de identidad sin interfaz) queda
+> **corregido en la web**: pantallas `/settings/users`, `/settings/roles` y `/settings/audit`, con
+> su navegación y los permisos `users.*`, `roles.*` y `audit.read` aplicados en la UI y en la API.
+> Se añadió el DTO de respuesta de `GET /audit` al contrato OpenAPI. Verificado: typecheck, lint y
+> tests de `apps/web` (23/23) y de la API (lint, typecheck y 5 pruebas de auditoría). **No verificado:**
+> no se abrieron las pantallas en un navegador ni se ejecutó el E2E de gestión de usuarios contra ellas.
+>
 > **Seguimiento 3 (misma fecha):** defecto funcional corregido. `addMember` concedía el rol de
 > sistema `VIEWER`, pero el seed no lo creaba: un miembro añadido quedaba sin permisos. El seed crea
 > ahora `SUPER_ADMIN` y `VIEWER` de forma idempotente; `VIEWER` agrupa 11 permisos de lectura (ADR
@@ -30,6 +37,19 @@ Cómo leer este informe:
 > cubren ahora variantes, archivos, notificaciones, auditoría y miembros (21 pruebas en verde); roles
 > ya estaba cubierto en `roles.integration.spec.ts`. La suite de integración completa pasa:
 > 82 pruebas en verde y 17 omitidas (RLS necesita el rol de runtime).
+>
+> **Seguimiento 5 (2026-12-14, Fase B):** el pendiente de proveedor de correo y reset autoservicio
+> queda **cerrado**. Proveedor: **Resend** (plan gratuito permanente, 3.000 correos/mes, API HTTP
+> sin SDK). Transporte abstracto `MailService` con `ResendMailService` y `LogMailService`: sin
+> `RESEND_API_KEY`, o con `MAIL_PROVIDER=log`, el correo va al log y el flujo sigue siendo
+> utilizable en local y en CI. El reset usa la tabla global `PasswordResetToken` (hash SHA-256,
+> caducidad, uso único, fuera de RLS) en vez de un JWT firmado, y revoca todas las sesiones del
+> usuario al confirmar. Endpoints `POST /auth/forgot-password` (204 siempre, sin oráculo de cuentas)
+> y `POST /auth/reset-password`, ambos con `@Throttle`. Pantallas `/forgot-password` y
+> `/reset-password` en `apps/web` y enlace desde el login. **Verificado:** API 8 pruebas unitarias y
+> 5 de integración contra PostgreSQL 17; `apps/web` 5 pruebas de Vitest; **E2E de Playwright 5/5 en
+> navegador real**; y flujo real por HTTP (solicitud 204, consumo 204, reuso 400, login con la clave
+> nueva 200, con la anterior 401, clave original restaurada). Decisión en ADR 047.
 >
 > **Seguimiento 4 (2026-12-13, cierre de la Fase A):** P2-4 queda **corregido y verificado**. Se
 > comprobó cada cifra de cabecera contra el código y la ejecución: 25 suites y 170 pruebas de API,
@@ -415,7 +435,7 @@ Ninguno. No se encontraron fallos que rompan el sistema, pierdan datos ni permit
 | Seguridad | Buena | Argon2id, refresh rotativo, CSRF, rate limit, helmet, autorización en backend |
 | Multi-tenancy | Buena | RLS con FORCE en 18 tablas, contexto obligatorio, rol de runtime validado al arrancar |
 | Backend | Buena | Controladores delgados, DTOs, transacciones y reintentos |
-| Frontend | Parcial | 12 páginas; sin administración de identidad |
+| Frontend | Buena | Administración de usuarios, roles y auditoría en la web (P1-3 corregido) |
 | Base de datos | Buena | 13 migraciones, FK compuestas, 22 modelos clasificados |
 | CLI | Buena | Ciclo de vida completo, backups restaurables, matrices de composición |
 | Testing | Aceptable | 496 unitarias, 99 de integración y 8 E2E ejecutadas el 2026-12-13; falta el E2E de recuperación de contraseña |
@@ -427,7 +447,7 @@ Ninguno. No se encontraron fallos que rompan el sistema, pierdan datos ni permit
 
 **Dictamen: NO APROBADA PARA PRODUCCIÓN.**
 
-Razones, en orden: (1) no hay despliegue ni observabilidad operativa; (2) la administración de identidad no tiene interfaz; (3) falta el E2E de recuperación de contraseña porque el flujo no existe. La razón (4) de la versión anterior —documentación de cabecera contraria al código— **ya no aplica**: se corrigió el 2026-12-13 (P2-4). El código en sí no es el bloqueo.
+Razones, en orden: (1) no hay despliegue ni observabilidad operativa; (2) la administración de identidad ya tiene interfaz (P1-3, seguimiento 4); (3) falta el E2E de recuperación de contraseña porque el flujo no existe. La razón (4) de la versión anterior —documentación de cabecera contraria al código— **ya no aplica**: se corrigió el 2026-12-13 (P2-4). El código en sí no es el bloqueo.
 
 ---
 

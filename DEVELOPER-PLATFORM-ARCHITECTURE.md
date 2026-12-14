@@ -392,6 +392,7 @@ Los diagramas de módulos de negocio (inventario, compras, ventas) se crearán e
 | [044](docs/decisions/044-carrera-refresh-tokens.md) | La carrera concurrente de refresh tokens no revoca la familia | Aceptado |
 | [045](docs/decisions/045-distribucion-paquetes-runtime.md) | Distribución de los paquetes de runtime de las aplicaciones generadas | Aceptado |
 | [046](docs/decisions/046-rls-multiempresa.md) | RLS multiempresa obligatorio (AUD-013) | Aceptado |
+| [047](docs/decisions/047-recuperacion-contrasena-correo.md) | Recuperación de contraseña por correo (Resend) | Aceptado |
 
 ## 10. Pendientes (no decididos)
 
@@ -403,7 +404,7 @@ Los diagramas de módulos de negocio (inventario, compras, ventas) se crearán e
 | Biblioteca de rate limiting | Resuelto: `@nestjs/throttler` (ADR 010) |
 | Estrategia CSRF concreta | Resuelto: double-submit cookie + Origin (ADR 010) |
 | Proveedor S3 y almacenamiento local | Almacenamiento local resuelto; S3 pendiente (ADR 010) |
-| Proveedor de email y reset de contraseña | FASE 5; entretanto, cambio autenticado (ADR 011) |
+| Proveedor de email y reset de contraseña | Resuelto: Resend con degradación a log; token en base de uso único (ADR 047) |
 | Esquemas Zod compartidos (`packages/validation`) | Cuando existan consumidores reales (ADR 011) |
 | Versiones exactas de Next.js, React, NestJS, Prisma, TypeScript | Resuelto en FASE 1 (ver `package.json`) |
 | Aislamiento multi-tenant en la base de datos | Resuelto: RLS por organización en 18 tablas con `FORCE` (ADR 046) |

@@ -10,7 +10,7 @@ Todos los comandos se ejecutan desde la raíz del repositorio, salvo que se indi
 | `pnpm run build` | Compila todos los paquetes y apps | Verificado |
 | `pnpm run lint` | ESLint en todos los workspaces | Verificado |
 | `pnpm run typecheck` | `tsc --noEmit` en todos los workspaces | Verificado |
-| `pnpm run test` | Ejecuta `test` de cada workspace | Verificado: 170 pruebas Jest unitarias en `apps/api` (25 suites; la integración va en `test:integration`), 47 de `packages/ui` (14 archivos, Vitest + RTL), 2 de `packages/api-client` y 23 de `apps/web` (10 archivos) |
+| `pnpm run test` | Ejecuta `test` de cada workspace | Verificado: 178 pruebas Jest unitarias en `apps/api` (26 suites; la integración va en `test:integration`), 47 de `packages/ui` (14 archivos, Vitest + RTL), 2 de `packages/api-client` y 28 de `apps/web` (11 archivos) |
 | `pnpm run test:e2e` | Playwright contra `apps/web` en `http://localhost:3000` | Verificado: 8 pruebas en 5 archivos (`auth`, `organization-selector`, `business-flow`, `business-ui` y `users-and-permissions`) con API y PostgreSQL reales; el selector requiere `db:seed:e2e`. Se omiten sin `E2E_ADMIN_PASSWORD` |
 | `pnpm run storybook` | Storybook en `http://localhost:6006` | Definido; no ejecutado en esta sesión |
 | `pnpm run build:storybook` | Build estático en `storybook-static/` | Verificado |
