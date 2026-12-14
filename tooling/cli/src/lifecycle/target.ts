@@ -1,9 +1,10 @@
 import { execFileSync, execSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { GenerationError } from "../generation/paths.js";
 import { parseSemver } from "./semver.js";
+import { PLATFORM_VERSION } from "./version.js";
 
 /**
  * Versión destino de `saint333 diff`: el árbol de la plataforma tal como estaba en una etiqueta
@@ -56,6 +57,47 @@ export interface TargetOptions {
   readonly version?: string;
 }
 
+function isGitRepository(root: string): boolean {
+  try {
+    execFileSync("git", ["rev-parse", "--git-dir"], {
+      cwd: root,
+      stdio: ["ignore", "ignore", "ignore"],
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Destino cuando el CLI está instalado desde el paquete y no hay repositorio: la copia `platform/`
+ * que viaja junto a `dist` es el árbol de la versión instalada (ADR 038). No se copia ni se borra:
+ * se usa en el sitio y el `cleanup` no hace nada.
+ */
+function bundledTarget(options: TargetOptions): TargetTree {
+  const { repoRoot, version } = options;
+  if (!existsSync(join(repoRoot, "apps/api/prisma/schema.prisma"))) {
+    throw new GenerationError([
+      `No hay repositorio con etiquetas ${TARGET_TAG_PREFIX}<X.Y.Z> en ${repoRoot} ni copia de la ` +
+        "plataforma junto al paquete: no existe una versión destino con la que comparar.",
+    ]);
+  }
+  if (version !== undefined && version !== PLATFORM_VERSION) {
+    throw new GenerationError([
+      `La versión ${version} no está disponible: esta instalación incluye la plataforma ` +
+        `${PLATFORM_VERSION}. Actualiza el paquete para obtener otra versión.`,
+    ]);
+  }
+  return {
+    version: PLATFORM_VERSION,
+    tag: `${TARGET_TAG_PREFIX}${PLATFORM_VERSION}`,
+    root: repoRoot,
+    cleanup: () => {
+      // La copia es la del paquete instalado: no se borra.
+    },
+  };
+}
+
 export function materializeTarget(options: TargetOptions): TargetTree {
   const { repoRoot, version } = options;
   if (version !== undefined && !VERSION.test(version)) {
@@ -64,18 +106,23 @@ export function materializeTarget(options: TargetOptions): TargetTree {
     ]);
   }
 
+  if (!isGitRepository(repoRoot)) {
+    return bundledTarget({ repoRoot, version });
+  }
+
   const tags = listTargetTags(repoRoot);
-  const tag = version ? `${TARGET_TAG_PREFIX}${version}` : tags[tags.length - 1];
-  if (!tag) {
+  const latest = version ? `${TARGET_TAG_PREFIX}${version}` : tags[tags.length - 1];
+  if (!latest) {
     throw new GenerationError([
       `No hay ninguna etiqueta ${TARGET_TAG_PREFIX}<X.Y.Z> en ${repoRoot}: no existe una versión destino con la que comparar.`,
     ]);
   }
-  if (!tags.includes(tag)) {
+  if (!tags.includes(latest)) {
     throw new GenerationError([
-      `La etiqueta ${tag} no existe. Disponibles: ${tags.length > 0 ? tags.join(", ") : "ninguna"}.`,
+      `La etiqueta ${latest} no existe. Disponibles: ${tags.length > 0 ? tags.join(", ") : "ninguna"}.`,
     ]);
   }
+  const tag = latest;
 
   const root = mkdtempSync(join(tmpdir(), "saint333-target-"));
   const cleanup = (): void => {

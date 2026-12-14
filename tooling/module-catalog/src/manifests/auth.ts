@@ -16,6 +16,8 @@ export const authManifest = defineModule({
     files: [
       "apps/api/src/modules/auth/application/auth.service.spec.ts",
       "apps/api/src/modules/auth/application/auth.service.ts",
+      "apps/api/src/modules/auth/application/password-reset.service.spec.ts",
+      "apps/api/src/modules/auth/application/password-reset.service.ts",
       "apps/api/src/modules/auth/application/session.service.integration.spec.ts",
       "apps/api/src/modules/auth/application/session.service.spec.ts",
       "apps/api/src/modules/auth/application/session.service.ts",
@@ -29,6 +31,7 @@ export const authManifest = defineModule({
       "apps/api/src/modules/auth/presentation/auth.controller.ts",
       "apps/api/src/modules/auth/presentation/dto/change-password.dto.ts",
       "apps/api/src/modules/auth/presentation/dto/login.dto.ts",
+      "apps/api/src/modules/auth/presentation/dto/password-reset.dto.ts",
       "apps/api/src/modules/auth/presentation/dto/session-context.dto.ts",
       "apps/api/src/modules/auth/presentation/dto/session-response.dto.ts",
       "apps/api/src/modules/auth/presentation/dto/token-response.dto.ts",
@@ -53,9 +56,9 @@ export const authManifest = defineModule({
     services: ["apps/web/features/auth/api.ts"],
   },
   database: {
-    models: ["Session"],
-    relations: ["Session → User"],
-    migrations: ["20261130004323_init_core"],
+    models: ["Session", "PasswordResetToken"],
+    relations: ["Session → User", "PasswordResetToken → User"],
+    migrations: ["20261130004323_init_core", "20261214000750_add_password_reset_tokens"],
   },
   security: {
     policies: ["access token corto en cookie HttpOnly", "refresh rotativo revocable"],
@@ -91,6 +94,22 @@ export const authManifest = defineModule({
         name: "LOGIN_THROTTLE_LIMIT",
         required: false,
         description: "Intentos de login permitidos por ventana.",
+      },
+      {
+        name: "MAIL_PROVIDER",
+        required: false,
+        description:
+          "Transporte del correo de recuperación: resend usa la API HTTP y cae al log si falta la clave; log escribe en el log (ADR 047).",
+      },
+      {
+        name: "RESEND_API_KEY",
+        required: false,
+        description: "Clave de Resend para enviar correos reales; sin ella el mensaje va al log.",
+      },
+      {
+        name: "MAIL_FROM",
+        required: false,
+        description: "Remitente del correo de recuperación.",
       },
     ],
   },

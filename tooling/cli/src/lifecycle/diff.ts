@@ -196,10 +196,13 @@ export function collectPlan(appRoot: string, options: DiffOptions = {}): Collect
           preservedMigrations.push(path);
         }
       } else if (recorded?.owner === "user-owned") {
-        // Código del desarrollador: nunca se sobrescribe ni se borra automáticamente.
+        // Código del desarrollador: nunca se sobrescribe ni se borra automáticamente. Si el
+        // contenido ya coincide con el destino no hay nada que conservar y no se lista.
         kind =
           ours !== null
-            ? "keep-local"
+            ? ours === next
+              ? "unchanged"
+              : "keep-local"
             : base !== null
               ? "keep-deleted"
               : classifyMerge(base, ours, next);

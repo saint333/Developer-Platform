@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import {
   CATALOG,
   PLATFORM_CONFIGURATION_FILES,
+  PLATFORM_MIGRATION_FILES,
   PLATFORM_SHARED_FILES,
   PLATFORM_TEMPLATE_FILES,
   PLATFORM_TRANSFORMED_FILES,
@@ -44,6 +45,7 @@ for (const file of PLATFORM_TEMPLATE_FILES) add(`tooling/templates/app/${file}`)
 for (const entry of PLATFORM_SHARED_FILES) add(entry.file);
 for (const file of PLATFORM_CONFIGURATION_FILES) add(file);
 for (const entry of PLATFORM_TRANSFORMED_FILES) add(entry.file);
+for (const file of PLATFORM_MIGRATION_FILES) add(file);
 add("apps/api/prisma/migrations/migration_lock.toml");
 
 for (const manifest of CATALOG) {

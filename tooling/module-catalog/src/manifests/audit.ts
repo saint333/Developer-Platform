@@ -14,6 +14,7 @@ export const auditManifest = defineModule({
       "apps/api/src/modules/audit/audit.controller.ts",
       "apps/api/src/modules/audit/audit.module.ts",
       "apps/api/src/modules/audit/audit.service.ts",
+      "apps/api/src/modules/audit/dto/audit-log-response.dto.ts",
       "apps/api/src/modules/audit/index.ts",
     ],
     controllers: ["AuditController"],

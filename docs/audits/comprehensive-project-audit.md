@@ -463,10 +463,10 @@ Razones, en orden: (1) no hay despliegue ni observabilidad operativa; (2) la adm
 - **Pruebas:** revisión manual contra salida de `pnpm test`, más `test:integration` (99), Playwright (8) y `db:check-rls` ejecutados el 2026-12-13.
 - **Riesgo:** bajo. **Definición de terminado:** PR mergeada con CI verde. **Pendiente:** la PR no se ha abierto.
 
-### Fase B — E2E mínimo y aislamiento por módulo — ⚠️ PARCIAL (2026-12-13)
+### Fase B — E2E mínimo y aislamiento por módulo — ✅ CERRADA (2026-12-14)
 
 - **Hecho:** aislamiento por módulo (P2-6) y E2E de usuarios y permisos (P2-5). Ejecutado: integración 99/99, Playwright 8/8.
-- **Pendiente:** E2E de recuperación de contraseña. No se puede escribir: el flujo de autoservicio no existe (AGENTS §17). Sin ese caso no se cumplen los 6 E2E mínimos.
+- **Cerrado el 2026-12-14:** el E2E de recuperación de contraseña existe y pasa. Antes hubo que crear el flujo de autoservicio (ADR 047: Resend, token de uso único en base, pantallas en `apps/web`). Ejecutado: `e2e/password-reset.spec.ts` **5/5 en navegador real** con la API y la web levantadas, y los 6 casos mínimos de `AGENTS.md` §12 cubiertos.
 - **Original (referencia):** 3–5 días
 
 - **Objetivo:** cubrir los flujos que exige `AGENTS.md` §12.
@@ -476,14 +476,14 @@ Razones, en orden: (1) no hay despliegue ni observabilidad operativa; (2) la adm
 - **Criterios de aceptación:** 6 E2E mínimos en verde; aislamiento probado en todos los módulos tenant.
 - **Pruebas:** `pnpm test:e2e` y `test:integration` en CI.
 
-### Fase C — Administración de identidad en la web (1–2 semanas)
+### Fase C — Administración de identidad en la web — ✅ CERRADA (2026-12-14)
 
 - **Objetivo:** operar usuarios y roles desde la interfaz.
 - **Resuelve:** P1-3.
 - **Archivos:** `apps/web/features/{users,roles,audit}`, `apps/web/app/(commerce)/settings/`.
-- **Tareas:** listado y edición de usuarios, asignación de roles, vista de auditoría con permisos efectivos.
-- **Criterios de aceptación:** CRUD completo con permisos aplicados en backend y mensajes de error.
-- **Pruebas:** Vitest por pantalla + E2E de la Fase B.
+- **Tareas:** listado y edición de usuarios, asignación de roles, vista de auditoría con permisos efectivos. **Hecho:** `/settings/users`, `/settings/roles` y `/settings/audit`, con enlace en los tres shells y permisos aplicados en UI y API.
+- **Criterios de aceptación:** CRUD completo con permisos aplicados en backend y mensajes de error. **Cumplido:** `apps/web` 11 archivos y 28 pruebas de Vitest en verde, typecheck y lint limpios, build correcto.
+- **Pruebas:** Vitest por pantalla + E2E de la Fase B. Las pantallas no se recorrieron a mano en un navegador; el E2E de usuarios y permisos ejerce la API, no la interfaz.
 
 ### Fase D — Operación real (1 semana)
 
@@ -494,12 +494,30 @@ Razones, en orden: (1) no hay despliegue ni observabilidad operativa; (2) la adm
 - **Criterios de aceptación:** HTTPS, dashboard con datos, alerta disparada en prueba, carga sin errores de pool.
 - **Pruebas:** prueba de caída controlada y de carga.
 
-### Fase E — Lifecycle en el paquete publicado (1 semana)
+### Fase E — Lifecycle en el paquete publicado — ✅ CERRADA (2026-12-14)
 
 - **Objetivo:** que una app generada se pueda actualizar desde el CLI instalado.
 - **Resuelve:** P2-8.
 - **Tareas:** exponer `upgrade`, `diff` y `doctor` en el binario publicado; verificar con una app real.
 - **Criterios de aceptación:** `npx create-saintstack-app upgrade` sobre una app generada, con CI.
+- **Hecho:** cinco defectos corregidos en el origen (ADR 048), no en el empaquetado:
+  `prisma.service.ts` y la migración de RLS no viajaban en `platform/`; el lock no declaraba las
+  migraciones de RLS; `diff` y `upgrade` exigían un repositorio git; faltaban en los manifiestos
+  `common/mail/*` (ADR 047), `password-reset.{service,dto}`, `audit-log-response.dto`, la migración
+  `20261214000750_add_password_reset_tokens` y el modelo `PasswordResetToken`, con lo que el API
+  generado no compilaba; y `diff` listaba `README.md` como cambio en una app intacta.
+  `packaging.test.ts` impide que vuelva a pasar: cada ruta que lee el generador debe estar en el
+  catálogo y cada import relativo debe apuntar a un archivo empaquetado.
+- **Verificado desde el tarball** (`npm pack`, 284 archivos de plataforma): generación de
+  `core,products`, `pnpm install`, `db:deploy` con las 21 migraciones (incluidas las de RLS por
+  módulo), `db:roles` (7/7 tablas protegidas), `db:seed`, `nest build` sin errores, `saint333
+  doctor` sin incidencias, `diff` y `upgrade --check` «ya está al día», y API arrancada con
+  `/health` 200, login 200, `/auth/session` con permisos y `/products` 200 con `X-Organization-Id`.
+  Pruebas: `tooling/cli` 207/26 y `tooling/module-catalog` 51/6 en verde.
+- **Bloqueante fuera de la fase:** `pnpm build` de la web generada falla porque el proyecto fija
+  `@saint333/api-client@0.2.0`, publicado y anterior a las rutas de recuperación de contraseña y a
+  los DTOs actuales. Publicar `0.3.0` y subir el pin del generador es un solo paso pendiente de
+  autorización de release; no es un defecto del lifecycle.
 
 **Orden:** A antes que B y C (evita construir sobre documentos falsos). D al final: sin ella no hay dictamen de producción.
 
