@@ -1,5 +1,12 @@
 # @saint333/web
 
+## 0.0.6
+
+### Patch Changes
+
+- Updated dependencies
+  - @saint333/api-client@0.4.0
+
 ## 0.0.5
 
 ### Patch Changes

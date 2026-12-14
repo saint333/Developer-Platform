@@ -1,5 +1,11 @@
 # @saint333/api-client
 
+## 0.4.0
+
+### Minor Changes
+
+- Añade los contratos de recuperación de contraseña (`/auth/forgot-password`, `/auth/reset-password`) y corrige los DTOs de categoría y producto: `description` y `price` vuelven a ser `string | null` y `number | null` en lugar de objetos vacíos.
+
 ## 0.3.0
 
 ### Minor Changes

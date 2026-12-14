@@ -1,7 +1,7 @@
 {
   "name": "@saint333/api-client",
   "license": "UNLICENSED",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "files": [
     "dist"

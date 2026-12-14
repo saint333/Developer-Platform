@@ -11,7 +11,7 @@ import { GenerationError } from "./paths.js";
 export const PUBLISHED_VERSIONS: Readonly<Record<string, string>> = {
   "@saint333/ui": "0.1.2",
   "@saint333/layouts": "0.1.2",
-  "@saint333/api-client": "0.2.0",
+  "@saint333/api-client": "0.4.0",
 };
 
 type Json = Record<string, unknown>;
