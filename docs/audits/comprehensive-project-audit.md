@@ -514,10 +514,12 @@ Razones, en orden: (1) no hay despliegue ni observabilidad operativa; (2) la adm
   doctor` sin incidencias, `diff` y `upgrade --check` «ya está al día», y API arrancada con
   `/health` 200, login 200, `/auth/session` con permisos y `/products` 200 con `X-Organization-Id`.
   Pruebas: `tooling/cli` 207/26 y `tooling/module-catalog` 51/6 en verde.
-- **Bloqueante fuera de la fase:** `pnpm build` de la web generada falla porque el proyecto fija
-  `@saint333/api-client@0.2.0`, publicado y anterior a las rutas de recuperación de contraseña y a
-  los DTOs actuales. Publicar `0.3.0` y subir el pin del generador es un solo paso pendiente de
-  autorización de release; no es un defecto del lifecycle.
+- **Bloqueante fuera de la fase:** `pnpm build` de la web generada falla porque el pin apunta a
+  `@saint333/api-client@0.2.0`; `0.3.0`, ya publicada, tampoco incluye las rutas de recuperación de
+  contraseña (se publicó antes de ADR 047). Con el `dist` del monorepo copiado sobre el paquete
+  instalado, la web generada compila y prerenderiza sus cuatro rutas, así que el único problema es
+  la versión publicada: falta publicar el cliente y subir el pin, un paso de release pendiente de
+  autorización, no un defecto del lifecycle.
 
 **Orden:** A antes que B y C (evita construir sobre documentos falsos). D al final: sin ella no hay dictamen de producción.
 

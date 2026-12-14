@@ -8,11 +8,13 @@ tarball, migrada contra PostgreSQL 17 y arrancada. Cierra la Fase E del informe
 `docs/audits/comprehensive-project-audit.md`. La publicación de la versión corregida queda pendiente
 de un `version`/`publish` nuevo.
 
-**Bloqueante conocido:** el frontend de la aplicación generada no compila contra
-`@saint333/api-client@0.2.0`, que es la última publicada. Falta publicar `0.3.0` (rutas
-`/auth/forgot-password` y `/auth/reset-password`, `description` de categoría y producto). El
-arreglo no es del lifecycle: es una publicación pendiente, y el pin del generador debe subir a
-`0.3.0` en el mismo cambio.
+**Bloqueante conocido:** el frontend de la aplicación generada no compila porque el pin apunta a
+`@saint333/api-client@0.2.0` y esa versión es anterior al contrato actual. `0.3.0`, ya publicada,
+tampoco basta: se publicó antes de ADR 047 y no incluye `/auth/forgot-password` ni
+`/auth/reset-password`. Comprobado con el `dist` del monorepo copiado sobre el paquete instalado:
+la web generada compila y prerenderiza sus cuatro rutas, así que el único problema es la versión
+publicada. Falta publicar una versión nueva del cliente y subir el pin de `PUBLISHED_VERSIONS` en
+el mismo cambio. No es un defecto del lifecycle y no se publica sin autorización de release.
 
 Complementa a ADR 033 (lock, diff y upgrade), ADR 038 (el CLI como paquete npm) y ADR 046 (RLS en
 las aplicaciones generadas).
