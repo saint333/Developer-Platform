@@ -3,7 +3,7 @@
 import { Button, ThemeToggle } from "@saint333/ui";
 import { DashboardLayout, type NavItem, type RenderLink } from "@saint333/layouts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Boxes, LogOut, Settings, Warehouse, ArrowLeftRight } from "lucide-react";
+import { Boxes, LogOut, Settings, Users, Shield, ScrollText, Warehouse, ArrowLeftRight } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -62,6 +62,27 @@ function InventoryFrame({ children }: { children: ReactNode }) {
       icon: Settings,
       active: pathname.startsWith("/settings/organization"),
       permission: "organizations.read",
+    },
+    {
+      label: "Usuarios",
+      href: "/settings/users",
+      icon: Users,
+      active: pathname.startsWith("/settings/users"),
+      permission: "users.read",
+    },
+    {
+      label: "Roles",
+      href: "/settings/roles",
+      icon: Shield,
+      active: pathname.startsWith("/settings/roles"),
+      permission: "roles.read",
+    },
+    {
+      label: "Auditoría",
+      href: "/settings/audit",
+      icon: ScrollText,
+      active: pathname.startsWith("/settings/audit"),
+      permission: "audit.read",
     },
   ];
   const navItems = entries.filter(
