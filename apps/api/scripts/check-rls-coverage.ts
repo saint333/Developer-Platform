@@ -18,6 +18,7 @@ const GLOBAL_TABLES: Record<string, string> = {
   sessions: "identidad global: el refresh busca por hash antes de tener organización",
   organizations: "catálogo de organizaciones; la pertenencia se comprueba en organization_members",
   permissions: "catálogo global de permisos",
+  password_reset_tokens: "token de un solo uso por usuario; se busca por hash antes de tener organización",
 };
 
 const IGNORED_TABLES = new Set(["_prisma_migrations", "spatial_ref_sys"]);
