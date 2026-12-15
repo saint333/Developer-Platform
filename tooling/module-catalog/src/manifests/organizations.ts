@@ -75,6 +75,7 @@ export const organizationsManifest = defineModule({
           "sales",
           "suppliers",
           "users",
+          "variants",
           "warehouses",
         ],
       },

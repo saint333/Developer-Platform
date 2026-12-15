@@ -383,6 +383,16 @@ Los diagramas de módulos de negocio (inventario, compras, ventas) se crearán e
 | [035](docs/decisions/035-migraciones-y-recuperacion.md) | Migraciones incrementales y recuperación | Aceptado |
 | [036](docs/decisions/036-versionado-compatibilidad.md) | Versionado y compatibilidad de plataforma y módulos | Aceptado |
 | [037](docs/decisions/037-migraciones-estaticas-y-actualizacion-segura.md) | Migraciones estáticas y actualización segura | Aceptado |
+| [038](docs/decisions/038-distribucion-publica-cli.md) | Distribución pública del CLI como paquete npm | Aceptado |
+| [039](docs/decisions/039-administracion-organizaciones-permisos-efectivos.md) | Administración de organizaciones y permisos efectivos en el frontend | Aceptado |
+| [040](docs/decisions/040-restauracion-verificable-de-backups.md) | Restauración verificable de backups antes de una migración destructiva | Aceptado |
+| [041](docs/decisions/041-observabilidad-metricas-red.md) | Métricas RED en proceso, sin dependencias nuevas | Aceptado |
+| [042](docs/decisions/042-defensa-multi-tenant.md) | Defensa multi-tenant: contexto obligatorio en la aplicación | Aceptado |
+| [043](docs/decisions/043-nombre-publico-cli.md) | Nombre público del CLI: `create-saintstack-app` | Aceptado |
+| [044](docs/decisions/044-carrera-refresh-tokens.md) | La carrera concurrente de refresh tokens no revoca la familia | Aceptado |
+| [045](docs/decisions/045-distribucion-paquetes-runtime.md) | Distribución de los paquetes de runtime de las aplicaciones generadas | Aceptado |
+| [046](docs/decisions/046-rls-multiempresa.md) | RLS multiempresa obligatorio (AUD-013) | Aceptado |
+| [047](docs/decisions/047-recuperacion-contrasena-correo.md) | Recuperación de contraseña por correo (Resend) | Aceptado |
 
 ## 10. Pendientes (no decididos)
 
@@ -394,6 +404,7 @@ Los diagramas de módulos de negocio (inventario, compras, ventas) se crearán e
 | Biblioteca de rate limiting | Resuelto: `@nestjs/throttler` (ADR 010) |
 | Estrategia CSRF concreta | Resuelto: double-submit cookie + Origin (ADR 010) |
 | Proveedor S3 y almacenamiento local | Almacenamiento local resuelto; S3 pendiente (ADR 010) |
-| Proveedor de email y reset de contraseña | FASE 5; entretanto, cambio autenticado (ADR 011) |
+| Proveedor de email y reset de contraseña | Resuelto: Resend con degradación a log; token en base de uso único (ADR 047) |
 | Esquemas Zod compartidos (`packages/validation`) | Cuando existan consumidores reales (ADR 011) |
 | Versiones exactas de Next.js, React, NestJS, Prisma, TypeScript | Resuelto en FASE 1 (ver `package.json`) |
+| Aislamiento multi-tenant en la base de datos | Resuelto: RLS por organización en 18 tablas con `FORCE` (ADR 046) |

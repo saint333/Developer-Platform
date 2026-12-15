@@ -7,6 +7,7 @@ import { RequirePermissions } from "../../common/decorators/require-permissions.
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import type { AuthenticatedUser } from "../auth/infrastructure/jwt.strategy";
 import { AuditService } from "./audit.service";
+import { AuditLogResponseDto, PaginatedAuditLogsDto } from "./dto/audit-log-response.dto";
 
 @ApiTags("audit")
 @ApiBearerAuth()
@@ -18,18 +19,25 @@ export class AuditController {
   @Get()
   @RequirePermissions("audit.read")
   @ApiPaginationQuery()
-  @ApiOkResponse({ description: "Eventos de auditoría paginados, más recientes primero" })
+  @ApiOkResponse({
+    type: PaginatedAuditLogsDto,
+    description: "Eventos de auditoría paginados, más recientes primero",
+  })
   @ApiForbiddenResponse({ description: "Falta el permiso audit.read" })
-  list(
+  async list(
     @CurrentUser() actor: AuthenticatedUser,
     @Query("page", new DefaultValuePipe(1), ParseIntPipe) page: number,
     @Query("pageSize", new DefaultValuePipe(20), ParseIntPipe) pageSize: number,
-  ) {
+  ): Promise<PaginatedAuditLogsDto> {
     const size = Math.min(Math.max(pageSize, 1), 100);
-    return this.audit.list({
+    const result = await this.audit.list({
       organizationId: actor.organizationId,
       skip: (Math.max(page, 1) - 1) * size,
       take: size,
+    });
+    return Object.assign(new PaginatedAuditLogsDto(), {
+      items: result.items.map((item) => Object.assign(new AuditLogResponseDto(), item)),
+      total: result.total,
     });
   }
 }

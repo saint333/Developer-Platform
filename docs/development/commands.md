@@ -10,8 +10,8 @@ Todos los comandos se ejecutan desde la raíz del repositorio, salvo que se indi
 | `pnpm run build` | Compila todos los paquetes y apps | Verificado |
 | `pnpm run lint` | ESLint en todos los workspaces | Verificado |
 | `pnpm run typecheck` | `tsc --noEmit` en todos los workspaces | Verificado |
-| `pnpm run test` | Ejecuta `test` de cada workspace | Verificado: 168 pruebas Jest unitarias en `apps/api` (25 suites; la integración va en `test:integration`), 47 de `packages/ui` (14 archivos, Vitest + RTL), 2 de `packages/api-client` y 23 de `apps/web` (10 archivos) |
-| `pnpm run test:e2e` | Playwright contra `apps/web` en `http://localhost:3000` | Verificado: 5 pruebas (`e2e/auth.spec.ts` y `e2e/organization-selector.spec.ts`) con API y PostgreSQL reales; el selector requiere `db:seed:e2e`. Se omiten sin `E2E_ADMIN_PASSWORD` |
+| `pnpm run test` | Ejecuta `test` de cada workspace | Verificado: 178 pruebas Jest unitarias en `apps/api` (26 suites; la integración va en `test:integration`), 47 de `packages/ui` (14 archivos, Vitest + RTL), 2 de `packages/api-client` y 28 de `apps/web` (11 archivos) |
+| `pnpm run test:e2e` | Playwright contra `apps/web` en `http://localhost:3000` | Verificado: 8 pruebas en 5 archivos (`auth`, `organization-selector`, `business-flow`, `business-ui` y `users-and-permissions`) con API y PostgreSQL reales; el selector requiere `db:seed:e2e`. Se omiten sin `E2E_ADMIN_PASSWORD` |
 | `pnpm run storybook` | Storybook en `http://localhost:6006` | Definido; no ejecutado en esta sesión |
 | `pnpm run build:storybook` | Build estático en `storybook-static/` | Verificado |
 | `pnpm run openapi:export` | Compila la API y exporta `packages/api-client/openapi.json` | Verificado |
@@ -23,7 +23,7 @@ Todos los comandos se ejecutan desde la raíz del repositorio, salvo que se indi
 | `pnpm run dev` | Arranca `dev` de las apps y `tsc --watch` de `ui`, `layouts` y `api-client` (persistente) | Verificado: web en `:3000`, API en `:4000` (`GET /health` → 200) |
 | `pnpm run clean` | Limpia artefactos y `node_modules` | Definido; no ejecutado |
 | `pnpm --filter create-saintstack-app run build` | Compila el CLI generador a `tooling/cli/dist` | Verificado (ADR 017) |
-| `pnpm --filter create-saintstack-app run test` | Pruebas del generador (composición Prisma, migraciones, seed, `AppModule`, navegación, rutas seguras, escritura atómica, pruebas condicionales, matriz Tier 1 y ciclo de vida) | Verificado: 145 pruebas en 17 archivos |
+| `pnpm --filter create-saintstack-app run test` | Pruebas del generador (composición Prisma, migraciones, seed, `AppModule`, navegación, rutas seguras, escritura atómica, pruebas condicionales, matriz Tier 1 y ciclo de vida) | Verificado: 203 pruebas en 25 archivos |
 | `pnpm --filter @saint333/module-catalog run test` | Contrato, catálogo, resolver y verificación de manifiestos contra el repositorio | Verificado: 51 pruebas en 6 archivos |
 | `pnpm run test:scripts` | Pruebas de los scripts de empaquetado (`fix-esm-imports`) | Verificado: 4 pruebas |
 | `pnpm run check:esm` | Importa `ui`, `layouts` y `api-client` como ESM desde el workspace; `--packed` verifica también los `.tgz` (usar `node scripts/check-esm.mjs --packed`) | Verificado: 3 paquetes en workspace y empaquetados |
@@ -51,7 +51,7 @@ Dentro del proyecto creado (fuera del monorepo, con sus propias dependencias):
 | `cp .env.example .env` | Crea el entorno local; ajusta `POSTGRES_PORT` si 5433 está ocupado |
 | `docker compose up -d postgres` | Levanta su PostgreSQL |
 | `pnpm db:deploy` | Aplica las migraciones compuestas |
-| `pnpm db:seed` | Crea permisos, rol `SUPER_ADMIN` y administrador (requiere `SEED_ADMIN_PASSWORD`) |
+| `pnpm db:seed` | Crea permisos, roles de sistema (`SUPER_ADMIN` y `VIEWER`) y administrador (requiere `SEED_ADMIN_PASSWORD`) |
 | `pnpm dev` | Arranca API y web |
 | `pnpm -r run typecheck`, `pnpm -r run test`, `pnpm -r run build` | Verificaciones del proyecto |
 
@@ -62,10 +62,18 @@ solo se copian cuando la composición incluye todos sus módulos; si no, la gene
 
 - `verify`: lint, typecheck, tests, integración, build, `check:esm`, Storybook y `openapi:check` en
   `ubuntu-latest`, más un negativo que comprueba que una composición inválida no escribe archivos.
+- `rls-isolation`: PostgreSQL 17 con el rol `app_runtime`, `db:roles`, `db:check-rls`, las 17 pruebas
+  de aislamiento y las de integración (ADR 046).
 - `generated-app`: `core,products` y `core,inventory` pasan Tier 2 con PostgreSQL 17 y `.tgz`
   locales (sin credenciales de GitHub Packages).
-- `compositions.yml` (programado): core en `single`, productos, inventario y la composición completa;
-  esta última ejecuta la integración en una base dedicada. Detalle en [compositions.md](compositions.md).
+- `upgrade-app`: ciclo completo sobre una app generada (migraciones, seed, upgrade, typecheck,
+  tests, build, smoke HTTP y segundo upgrade) (ADR 037).
+- `e2e`: API y web reales con PostgreSQL 17, semilla de E2E y las 8 pruebas de Playwright.
+  La suite se ejecuta con el rol de pruebas del job, no contra el rol `app_runtime`.
+- `dependency-review`: bloquea dependencias con vulnerabilidades conocidas en las PR.
+- `compositions.yml` (programado): core en `single`, productos, inventario, compras, ventas,
+  reportes y la composición `comercio`; esta última ejecuta la integración en una base dedicada.
+  Detalle en [compositions.md](compositions.md).
 
 ## Registry (GitHub Packages)
 
@@ -117,14 +125,14 @@ Para validar el artefacto sin publicar: `pnpm --filter @saint333/ui pack --pack-
 | `pnpm --filter @saint333/api run db:check` | Comprueba la conexión real con PostgreSQL | Verificado |
 | `pnpm --filter @saint333/api run db:migrate` | Crea y aplica migraciones de desarrollo | Verificado: `20261130004323_init_core` y `20261201025739_add_catalog` aplicadas |
 | `pnpm --filter @saint333/api run db:deploy` | Aplica migraciones pendientes sin generar nuevas (CI y despliegue) | Verificado |
-| `pnpm --filter @saint333/api run db:seed` | Crea permisos, rol `SUPER_ADMIN` y administrador | Verificado con `SEED_ADMIN_PASSWORD` definida; idempotente |
+| `pnpm --filter @saint333/api run db:seed` | Crea permisos, roles de sistema (`SUPER_ADMIN` y `VIEWER`) y administrador | Verificado con `SEED_ADMIN_PASSWORD` definida; idempotente |
 | `pnpm --filter @saint333/api run db:seed:e2e` | Datos de las E2E del selector: segunda organización, membresía y almacén propio | Verificado; idempotente; requiere el seed previo |
-| `pnpm --filter @saint333/api run db:sync-permissions` | Solo upserts de permisos y de su asignación a `SUPER_ADMIN` (sin usuarios ni datos de negocio); lo usa `saint333 upgrade --migrate` | Verificado (ADR 037) |
+| `pnpm --filter @saint333/api run db:sync-permissions` | Solo upserts de permisos y de la composición de `SUPER_ADMIN` y `VIEWER` (sin usuarios ni datos de negocio); lo usa `saint333 upgrade --migrate` | Verificado (ADR 037 y ADR 039) |
 
 Los tests se separan por nombre de archivo (fase 1):
 
 - `pnpm run test` (en `apps/api`): unitarias. Excluye `*.integration.spec.ts`; no necesitan base de datos.
-- `pnpm run test:integration` (en `apps/api`): solo `*.integration.spec.ts` (12 suites) contra PostgreSQL. Exige `TEST_DATABASE_URL` y falla con error explícito si no está; nunca se omite en silencio.
+- `pnpm run test:integration` (en `apps/api`): solo `*.integration.spec.ts` (13 suites) contra PostgreSQL. Exige `TEST_DATABASE_URL` y falla con error explícito si no está; nunca se omite en silencio.
 
 Usa una base dedicada de pruebas (nunca la de desarrollo). Ejemplo local, con contraseña en variable de entorno (no escribirla en archivos):
 

@@ -41,6 +41,13 @@ const envSchema = z
     REFRESH_TTL_DAYS: z.coerce.number().int().positive().default(14),
     COOKIE_SECURE: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
     LOGIN_THROTTLE_LIMIT: z.coerce.number().int().positive().default(5),
+    /** Proveedor de correo. `resend` usa la API HTTP; sin clave se escribe en el log. */
+    MAIL_PROVIDER: z.enum(["resend", "log"]).default("resend"),
+    RESEND_API_KEY: z.string().min(1).optional(),
+    MAIL_FROM: z.string().min(3).default("SaintStack <onboarding@resend.dev>"),
+    /** URL pública de la web: base del enlace de recuperación de contraseña. */
+    WEB_ORIGIN: z.url().default("http://localhost:3000"),
+    PASSWORD_RESET_TTL_MINUTES: z.coerce.number().int().positive().default(30),
     FILES_STORAGE_DIR: z.string().min(1).default("./storage"),
     FILES_MAX_SIZE_BYTES: z.coerce.number().int().positive().default(5 * 1024 * 1024),
     /** single: una organización predeterminada sin selector. multi: X-Organization-Id validado (ADR 026). */

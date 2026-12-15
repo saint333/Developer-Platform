@@ -41,8 +41,8 @@
    SEED_ADMIN_PASSWORD='una-contraseña-local' pnpm --filter @saint333/api run db:seed
    ```
 
-   El seed crea el rol `SUPER_ADMIN`, el catálogo de permisos y el administrador. Es
-   idempotente.
+   El seed crea los roles de sistema `SUPER_ADMIN` (acceso completo) y `VIEWER` (solo lectura),
+   el catálogo de permisos y el administrador. Es idempotente.
 
 6. Verificar el monorepo:
 

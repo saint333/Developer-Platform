@@ -14,6 +14,7 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import {
+  ApiBadRequestResponse,
   ApiBearerAuth,
   ApiBody,
   ApiCookieAuth,
@@ -28,6 +29,7 @@ import type { Request, Response } from "express";
 import { randomBytes } from "node:crypto";
 import { loadEnv } from "../../../config/env";
 import { AuthService } from "../application/auth.service";
+import { PasswordResetService } from "../application/password-reset.service";
 import { SessionService } from "../application/session.service";
 import { CSRF_COOKIE, CsrfGuard } from "../infrastructure/csrf.guard";
 import { JwtAuthGuard } from "../../../common/guards/jwt-auth.guard";
@@ -36,6 +38,14 @@ import type { AuthenticatedUser } from "../infrastructure/jwt.strategy";
 import { TokenResponseDto } from "./dto/token-response.dto";
 import { LoginDto, LoginInput, loginSchema } from "./dto/login.dto";
 import { changePasswordSchema, type ChangePasswordInput } from "./dto/change-password.dto";
+import {
+  ConfirmPasswordResetDto,
+  confirmPasswordResetSchema,
+  RequestPasswordResetDto,
+  requestPasswordResetSchema,
+  type ConfirmPasswordResetInput,
+  type RequestPasswordResetInput,
+} from "./dto/password-reset.dto";
 import { SessionResponseDto } from "./dto/session-response.dto";
 import { SessionContextDto } from "./dto/session-context.dto";
 import { ZodValidationPipe } from "../../../common/pipes/zod-validation.pipe";
@@ -48,6 +58,7 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly sessions: SessionService,
+    private readonly passwordReset: PasswordResetService,
   ) {}
 
   @Post("login")
@@ -150,8 +161,34 @@ export class AuthController {
     await this.auth.changePassword(user.id, user.sessionId, body.currentPassword, body.newPassword);
   }
 
-  private setCookies(res: Response, refreshToken: string): void {
-    const secure = loadEnv().COOKIE_SECURE;
+  /**
+   * Solicita el enlace de recuperación. Responde 204 siempre, exista o no la cuenta, para no
+   * permitir enumerar usuarios. Limitado por IP además del límite global de login.
+   */
+  @Post("forgot-password")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Throttle({ default: { limit: loadEnv().LOGIN_THROTTLE_LIMIT, ttl: 15 * 60 * 1000 } })
+  @ApiBody({ type: RequestPasswordResetDto })
+  @ApiNoContentResponse({ description: "Solicitud aceptada; si la cuenta existe se envía el correo" })
+  async forgotPassword(
+    @Body(new ZodValidationPipe(requestPasswordResetSchema)) body: RequestPasswordResetInput,
+  ): Promise<void> {
+    await this.passwordReset.request(body.email);
+  }
+
+  @Post("reset-password")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Throttle({ default: { limit: loadEnv().LOGIN_THROTTLE_LIMIT, ttl: 15 * 60 * 1000 } })
+  @ApiBody({ type: ConfirmPasswordResetDto })
+  @ApiNoContentResponse({ description: "Contraseña actualizada; las sesiones se revocaron" })
+  @ApiBadRequestResponse({ description: "Enlace no válido, ya usado o caducado" })
+  async resetPassword(
+    @Body(new ZodValidationPipe(confirmPasswordResetSchema)) body: ConfirmPasswordResetInput,
+  ): Promise<void> {
+    await this.passwordReset.confirm(body.token, body.newPassword);
+  }
+
+  private setCookies(res: Response, refreshToken: string): void {    const secure = loadEnv().COOKIE_SECURE;
     res.cookie(REFRESH_COOKIE, refreshToken, {
       httpOnly: true,
       secure,

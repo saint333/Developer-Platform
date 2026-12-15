@@ -2,7 +2,7 @@ import { CATALOG, type CompositionPlan, type ModuleManifest, type TenancyMode } 
 import type { FileSet } from "./files.js";
 import { sha256 } from "../lifecycle/hash.js";
 import { LOCK_FILE, isMetadataPath, parsePlatformLock } from "../lifecycle/lock.js";
-import type { ComposedMigration } from "./migrations.js";
+
 import { normalizeRelativePath } from "./paths.js";
 import { parsePrismaSchema } from "./schema.js";
 import type { NavigationEntry } from "./web.js";
@@ -19,7 +19,8 @@ export interface GeneratedValidationInput {
   readonly manifests: readonly ModuleManifest[];
   readonly schemaModels: readonly string[];
   readonly schemaTables: readonly string[];
-  readonly migrations: readonly ComposedMigration[];
+  /** Todas las migraciones escritas en el proyecto, incluidas las de RLS (ADR 046). */
+  readonly migrations: readonly { readonly name: string }[];
   readonly navigation: readonly NavigationEntry[];
   readonly tenancyMode: TenancyMode;
   readonly selectedPermissions: readonly string[];

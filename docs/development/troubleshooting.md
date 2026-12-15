@@ -43,7 +43,7 @@ y ejecutar:
 pnpm --filter @saint333/api run db:seed
 ```
 
-El seed es idempotente: hace upsert de permisos, del rol `SUPER_ADMIN` y del administrador.
+El seed es idempotente: hace upsert de permisos, de los roles de sistema `SUPER_ADMIN` y `VIEWER` y del administrador.
 No cambia la contraseña de un usuario que ya existe.
 
 ## Los tests de la API fallan al resolver dependencias de Nest

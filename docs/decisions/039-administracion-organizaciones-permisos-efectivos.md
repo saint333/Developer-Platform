@@ -56,3 +56,12 @@ archivos sin propietario obligatorio y sin clave foránea, y las trazas no se po
   endpoint podía leer. Debe ejecutarse con copia de seguridad en producción.
 - Siguen pendientes las notificaciones por email, RLS/capa obligatoria de contexto, métricas RED y
   SLOs.
+
+## Addendum (2026-12-13)
+
+El punto 2 concedía `VIEWER`, pero el seed no creaba ese rol: el miembro añadido quedaba sin ningún
+permiso y no podía ni consultar datos. El seed crea ahora los dos roles de sistema de forma
+idempotente. `VIEWER` agrupa solo permisos de lectura de los módulos de negocio y del propio tenant
+(`organizations.read`: ver organización y miembros); no incluye `users.read`, `roles.read`,
+`audit.read` ni `files.read`, que son de administración. En una composición sin un módulo, su
+permiso no existe y se omite.

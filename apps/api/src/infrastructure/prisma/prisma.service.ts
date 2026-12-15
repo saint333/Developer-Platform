@@ -222,6 +222,11 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
     return this.delegate("session");
   }
 
+  /** Tokens de recuperación de contraseña: tabla global de identidad, sin políticas RLS. */
+  get passwordResetToken(): PrismaClient["passwordResetToken"] {
+    return this.delegate("passwordResetToken");
+  }
+
   get organizationMember(): PrismaClient["organizationMember"] {
     return this.delegate("organizationMember");
   }

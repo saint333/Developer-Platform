@@ -57,9 +57,46 @@ const PERMISSIONS = [
 ];
 
 /**
- * Sincroniza los permisos declarados y su asignación al rol SUPER_ADMIN. Es idempotente y no
- * toca usuarios, roles existentes ni datos de negocio: `upgrade` lo ejecuta al añadir módulos
- * (F2, ADR 037) sin repetir el seed completo.
+ * Permisos del rol de sistema `VIEWER`, siempre de lectura. Un miembro añadido a una organización
+ * sin rol recibe este rol (ADR 039); sin sus permisos no podría ni consultar datos.
+ */
+const VIEWER_PERMISSION_CODES = [
+  "organizations.read",
+  "products.read",
+  "categories.read",
+  "variants.read",
+  "warehouses.read",
+  "inventory.read",
+  "customers.read",
+  "suppliers.read",
+  "purchases.read",
+  "sales.read",
+  "reports.read",
+];
+
+/** Busca el rol de sistema por su marca; el nombre no es único global desde AUD-006. */
+async function ensureSystemRole(
+  prisma: Prisma.TransactionClient,
+  name: string,
+  description: string,
+): Promise<{ id: string }> {
+  const existing = await prisma.role.findFirst({
+    where: { name, isSystem: true },
+    select: { id: true },
+  });
+  return (
+    existing ??
+    (await prisma.role.create({
+      data: { name, description, isSystem: true },
+      select: { id: true },
+    }))
+  );
+}
+
+/**
+ * Sincroniza los permisos declarados y la composición de los roles de sistema (`SUPER_ADMIN` y
+ * `VIEWER`). Es idempotente y no toca usuarios, roles existentes ni datos de negocio: `upgrade` lo
+ * ejecuta al añadir módulos (F2, ADR 037) sin repetir el seed completo.
  */
 async function syncPermissions(prisma: Prisma.TransactionClient): Promise<{ id: string }> {
   const permissions = await Promise.all(
@@ -67,22 +104,24 @@ async function syncPermissions(prisma: Prisma.TransactionClient): Promise<{ id: 
       prisma.permission.upsert({ where: { code: p.code }, update: {}, create: p }),
     ),
   );
-  // El nombre no es único global desde AUD-006: el rol de sistema se busca por su marca.
-  const existing = await prisma.role.findFirst({
-    where: { name: "SUPER_ADMIN", isSystem: true },
-    select: { id: true },
-  });
-  const role =
-    existing ??
-    (await prisma.role.create({
-      data: { name: "SUPER_ADMIN", description: "Acceso completo", isSystem: true },
-      select: { id: true },
-    }));
+  const role = await ensureSystemRole(prisma, "SUPER_ADMIN", "Acceso completo");
   for (const permission of permissions) {
     await prisma.rolePermission.upsert({
       where: { roleId_permissionId: { roleId: role.id, permissionId: permission.id } },
       update: {},
       create: { roleId: role.id, permissionId: permission.id },
+    });
+  }
+  const viewer = await ensureSystemRole(prisma, "VIEWER", "Solo lectura");
+  const byCode = new Map(permissions.map((permission) => [permission.code, permission.id]));
+  for (const code of VIEWER_PERMISSION_CODES) {
+    // En una composición sin ese módulo el permiso no existe y se omite.
+    const permissionId = byCode.get(code);
+    if (!permissionId) continue;
+    await prisma.rolePermission.upsert({
+      where: { roleId_permissionId: { roleId: viewer.id, permissionId } },
+      update: {},
+      create: { roleId: viewer.id, permissionId },
     });
   }
   return role;

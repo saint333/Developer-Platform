@@ -148,8 +148,8 @@ hay `node_modules`, avisa y deja el comando para después de `pnpm install` (que
 `postinstall`).
 
 Los permisos de los módulos nuevos se sincronizan con `pnpm db:sync-permissions`, que ejecuta
-`prisma/seed.ts --permissions-only`: solo hace upserts de permisos y de su asignación a
-`SUPER_ADMIN`. Es idempotente y no crea usuarios, no toca datos de negocio y no reinicia nada; no se
+`prisma/seed.ts --permissions-only`: solo hace upserts de permisos y de la composición de los roles
+de sistema (`SUPER_ADMIN` y `VIEWER`). Es idempotente y no crea usuarios, no toca datos de negocio y no reinicia nada; no se
 ejecuta el seed completo.
 
 ### Archivos derivados

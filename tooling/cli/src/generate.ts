@@ -395,6 +395,9 @@ function buildProject(options: GenerateOptions): BuiltProject {
     );
   }
 
+  // Migraciones escritas en el proyecto: las de la composición más las de RLS de este generador.
+  const projectMigrations = [...composedMigrations.migrations, ...rls.files];
+
   // 4. Seed: permisos reales filtrados; identidad completa o seed explicativo.
   const seedSource = readRepo(repoRoot, "apps/api/prisma/seed.ts");
   const availablePermissions = parseSeedPermissions(seedSource);
@@ -588,7 +591,7 @@ function buildProject(options: GenerateOptions): BuiltProject {
     tenancyMode,
     modules: manifests.map((manifest) => ({ id: manifest.id, version: manifest.version })),
     packages: PUBLISHED_VERSIONS,
-    migrations: composedMigrations.migrations.map((migration) => migration.name),
+    migrations: projectMigrations.map((migration) => migration.name),
     schemaContent: files.content("apps/api/prisma/schema.prisma") ?? "",
     files: files.list().map((file) => ({ path: file.path, content: files.content(file.path) ?? "" })),
   });
@@ -604,7 +607,7 @@ function buildProject(options: GenerateOptions): BuiltProject {
     manifests,
     schemaModels: composedSchema.models,
     schemaTables: composedSchema.tables,
-    migrations: composedMigrations.migrations,
+    migrations: projectMigrations,
     navigation,
     tenancyMode,
     selectedPermissions,

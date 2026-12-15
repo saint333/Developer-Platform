@@ -14,6 +14,7 @@ import {
   Input,
 } from "@saint333/ui";
 import { useForm } from "react-hook-form";
+import Link from "next/link";
 import { z } from "zod";
 
 import { errorMessage } from "../api/client";
@@ -83,6 +84,9 @@ export function LoginForm() {
             <Button type="submit" isLoading={form.formState.isSubmitting}>
               Entrar
             </Button>
+            <Link className="text-sm text-muted-foreground underline" href="/forgot-password">
+              ¿Olvidaste tu contraseña?
+            </Link>
           </form>
         </CardContent>
       </Card>

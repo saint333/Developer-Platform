@@ -1,3 +1,4 @@
+import { PLATFORM_RLS_MIGRATION } from "@saint333/module-catalog";
 import { GenerationError } from "./paths.js";
 import { primaryTable, referencedTables, splitSqlStatements } from "./migrations.js";
 
@@ -15,8 +16,11 @@ import { primaryTable, referencedTables, splitSqlStatements } from "./migrations
  *   sentencias huérfanas que romperían `migrate deploy`.
  */
 
-/** Marca temporal de la migración de RLS en la plataforma (`apps/api/prisma/migrations`). */
-export const RLS_MIGRATION_SOURCE = "20261213090000_rls_multi_tenant";
+/**
+ * Marca temporal de la migración de RLS en la plataforma (`apps/api/prisma/migrations`). Vive en el
+ * catálogo porque el paquete publicado debe incluir ese archivo (ADR 038).
+ */
+export const RLS_MIGRATION_SOURCE = PLATFORM_RLS_MIGRATION;
 
 const RLS_CONTEXT_MIGRATION = "20261213090000_rls_context";
 const RLS_POLICIES_PREFIX = "20261213090001_rls";
