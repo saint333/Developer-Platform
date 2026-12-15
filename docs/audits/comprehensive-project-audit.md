@@ -518,8 +518,7 @@ Razones, en orden: (1) no hay despliegue ni observabilidad operativa; (2) la adm
   `@saint333/api-client@0.2.0`; `0.3.0`, ya publicada, tampoco incluye las rutas de recuperación de
   contraseña (se publicó antes de ADR 047). Con el `dist` del monorepo copiado sobre el paquete
   instalado, la web generada compila y prerenderiza sus cuatro rutas, así que el único problema es
-  la versión publicada: falta publicar el cliente y subir el pin, un paso de release pendiente de
-  autorización, no un defecto del lifecycle.
+  la versión publicada. Resuelto el 2026-12-14: `@saint333/api-client@0.4.0` publicado y pin subido; la web generada compila. El problema era de release, no un defecto del lifecycle.
 
 **Orden:** A antes que B y C (evita construir sobre documentos falsos). D al final: sin ella no hay dictamen de producción.
 
