@@ -13,8 +13,7 @@ de un `version`/`publish` nuevo.
 tampoco basta: se publicó antes de ADR 047 y no incluye `/auth/forgot-password` ni
 `/auth/reset-password`. Comprobado con el `dist` del monorepo copiado sobre el paquete instalado:
 la web generada compila y prerenderiza sus cuatro rutas, así que el único problema es la versión
-publicada. Falta publicar una versión nueva del cliente y subir el pin de `PUBLISHED_VERSIONS` en
-el mismo cambio. No es un defecto del lifecycle y no se publica sin autorización de release.
+publicada. Resuelto el 2026-12-14: `@saint333/api-client@0.4.0` se publicó en GitHub Packages y el pin de `PUBLISHED_VERSIONS` apunta a esa versión. Una app `core,products` generada desde el tarball compila la API (`nest build`) y la web (`next build`).
 
 Complementa a ADR 033 (lock, diff y upgrade), ADR 038 (el CLI como paquete npm) y ADR 046 (RLS en
 las aplicaciones generadas).
