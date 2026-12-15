@@ -101,7 +101,7 @@ node -e '
   const source = fs.readFileSync(path, "utf8");
   const index = source.indexOf("model ");
   const close = source.indexOf("}", index);
-  fs.writeFileSync(path, source.slice(0, close) + "  driftProbe String?\\n" + source.slice(close));
+  fs.writeFileSync(path, source.slice(0, close) + "  driftProbe String?\n" + source.slice(close));
 '
 if pnpm --filter ./apps/api db:check-drift; then
   echo "La comprobación de drift no detectó el campo sin migración"

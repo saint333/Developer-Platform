@@ -177,6 +177,7 @@ describe("planGeneration", () => {
         "purchases",
         "sales",
         "reports",
+        "variants",
       ],
       repoRoot,
     });
