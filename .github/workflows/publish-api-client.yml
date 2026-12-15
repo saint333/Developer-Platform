@@ -1,0 +1,39 @@
+name: Publicación puntual del cliente
+
+# Workflow temporal (ADR 048): publica solo `@saint333/api-client` en GitHub Packages
+# para que las aplicaciones generadas fijen una versión con el contrato actual.
+# No publica en npm. Se retira en el commit siguiente a la publicación.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: packages
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 11.24.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: pnpm
+          registry-url: https://npm.pkg.github.com
+          scope: "@saint333"
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm --filter @saint333/api-client build
+
+      - name: Publicar en GitHub Packages
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: pnpm --filter @saint333/api-client publish --no-git-checks --access restricted
