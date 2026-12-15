@@ -83,7 +83,7 @@ Cómo leer este informe:
 
 **Dictamen.** **NO APROBADA PARA PRODUCCIÓN.** No por el código, que está en buen estado, sino por lo que rodea a producción: no hay despliegue, TLS, monitorización desplegada, alertas ni SLO. Además hay huecos funcionales (administración de usuarios/roles sin interfaz), pruebas E2E del mínimo exigido por `AGENTS.md` incompletas, y documentación que contradice al código en dos puntos de seguridad.
 
-**Riesgo principal.** No es un fallo técnico aislado: es que el estado real del proyecto no se puede leer con confianza en los documentos de cabecera. El `README.md` dice que falta RLS; `AGENTS.md` (sección 17) dice que RLS «no implementado ni autorizado»; el código tiene 18 tablas con RLS y FORCE. Una persona o un agente que se fíe de los documentos tomará decisiones equivocadas.
+**Riesgo principal (foto inicial de la auditoría, antes del seguimiento 5; hoy README y AGENTS.md ya describen RLS).** No es un fallo técnico aislado: es que el estado real del proyecto no se puede leer con confianza en los documentos de cabecera. El `README.md` dice que falta RLS; `AGENTS.md` (sección 17) dice que RLS «no implementado ni autorizado»; el código tiene 18 tablas con RLS y FORCE. Una persona o un agente que se fíe de los documentos tomará decisiones equivocadas.
 
 **Lo que no se pudo comprobar.** Nada que necesite PostgreSQL, Docker, la web en marcha o el registro npm: pruebas de integración, E2E, arranque real de imágenes, `db:seed` con propietario no superusuario y versiones publicadas.
 
